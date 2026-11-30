@@ -351,8 +351,10 @@ function createPanelHarness(accountsData, opts = {}, hooks = {}) {
     refreshAccountCredentials: id => { hooks.onRefreshCredentials?.(id); return Promise.resolve({ ok: true }); },
     switchAccount: id => (hooks.switchAccountImpl ? hooks.switchAccountImpl(id) : Promise.resolve({ ok: true })),
     startAddAccount: alias => (hooks.startAddAccountImpl ? hooks.startAddAccountImpl(alias) : Promise.resolve({ ok: true })),
-    loginSession: () => (hooks.loginSession ? hooks.loginSession() : { active: false, authUrl: '', mode: 'none' }),
+    loginSession: () => (hooks.loginSession ? hooks.loginSession() : { active: false, authUrl: '', mode: 'none', canSwitchToAuthCode: false }),
     onLoginSessionChange: cb => (hooks.onLoginSessionChange ? hooks.onLoginSessionChange(cb) : () => {}),
+    switchLoginToAuthCode: opts => (hooks.switchLoginToAuthCode ? hooks.switchLoginToAuthCode(opts) : Promise.resolve({ active: false, authUrl: '', mode: 'none', canSwitchToAuthCode: false })),
+    submitLoginAuthCode: code => (hooks.submitLoginAuthCode ? hooks.submitLoginAuthCode(code) : Promise.resolve({ accepted: false, retryError: '' })),
     cancelAccountLogin: () => hooks.onCancelAccountLogin?.(),
     updateNotice: () => (typeof hooks.updateNotice === 'function' ? hooks.updateNotice() : (hooks.updateNotice ?? null)),
     updateInstallState: () => (hooks.updateInstallState ?? { status: 'idle' }),
@@ -5839,4 +5841,182 @@ test('GPT P1.2: scoped per-conversation view strictly excludes legacy unscoped r
   ui.find(allSide, 'agy-subws-clear').props.onClick();
   await new Promise(r => setImmediate(r));
   assert.deepEqual(clearCalls.at(-1), {}, 'Clearing in All conversations scope sends unscoped clear request');
+});
+
+test('AddAccountModal supports manual OAuth authorization code fallback login, Enter guard, retry errors, and capability gating (#195)', async () => {
+  const loopbackUrl = 'https://accounts.google.com/o/oauth2/v2/auth?client_id=agy&redirect_uri=http%3A%2F%2Flocalhost%3A43123%2Fauth%2Fcallback';
+  const authCodeUrl = 'https://accounts.google.com/o/oauth2/v2/auth?client_id=agy&redirect_uri=https%3A%2F%2Fantigravity.google%2Foauth-callback';
+  const accountsData = {
+    activeId: 'acct-a',
+    vaultSupported: true,
+    accounts: [{ id: 'acct-a', email: 'alpha@example.com', name: 'Alpha', hasCredential: true, disabled: false, groups: [] }]
+  };
+
+  // 1. When canSwitchToAuthCode is false, toggle and auth-code panel stay hidden
+  const legacyUi = createPanelHarness(accountsData, { enabled: true, multiAccount: true, language: 'zh-CN' }, {
+    loginSession: () => ({ active: true, authUrl: loopbackUrl, mode: 'loopback', canSwitchToAuthCode: false }),
+    startAddAccountImpl: () => new Promise(() => {})
+  });
+  let legacyTree = legacyUi.renderQuotas();
+  legacyUi.find(legacyTree, 'agy-add-account').props.onClick();
+  legacyTree = legacyUi.renderQuotas();
+  legacyUi.findAll(legacyUi.find(legacyTree, 'agy-add-account-dialog'), n => n.type === 'form')[0].props.onSubmit({ preventDefault() {} });
+  legacyTree = legacyUi.renderQuotas();
+  assert.ok(legacyUi.find(legacyTree, 'agy-add-account-oauth-box'));
+  assert.equal(legacyUi.find(legacyTree, 'agy-add-account-switch-auth-code'), null);
+  assert.equal(legacyUi.find(legacyTree, 'agy-add-account-auth-code-panel'), null);
+
+  // 2. Full auth-code switch, SSH-safe openBrowser=false, window.open, Enter guard, retryError, and accepted flow
+  let currentSession = { active: true, authUrl: loopbackUrl, mode: 'loopback', canSwitchToAuthCode: true };
+  let startAddCalls = 0;
+  let resolveAdd = null;
+  let failNextSwitch = true;
+  const switchArgs = [];
+  const submittedCodes = [];
+  const openedWindows = [];
+  const copied = [];
+
+  const ui = createPanelHarness(accountsData, { enabled: true, multiAccount: true, language: 'zh-CN' }, {
+    window: {
+      addEventListener() {},
+      removeEventListener() {},
+      open: (url, target, features) => openedWindows.push({ url, target, features })
+    },
+    onClipboardWrite: text => copied.push(text),
+    loginSession: () => currentSession,
+    startAddAccountImpl: alias => {
+      startAddCalls++;
+      return new Promise(resolve => { resolveAdd = val => resolve({ ok: true, alias, ...val }); });
+    },
+    switchLoginToAuthCode: async opts => {
+      switchArgs.push({ ...opts });
+      if (failNextSwitch) {
+        failNextSwitch = false;
+        throw new Error('Switch temporarily unavailable');
+      }
+      currentSession = { active: true, authUrl: authCodeUrl, mode: 'authCode', canSwitchToAuthCode: true };
+      return currentSession;
+    },
+    submitLoginAuthCode: async raw => {
+      submittedCodes.push(raw);
+      if (raw === 'bad-code') {
+        return { accepted: false, retryError: 'Invalid authorization code' };
+      }
+      return { accepted: true, retryError: '' };
+    }
+  });
+
+  let tree = ui.renderQuotas();
+  ui.find(tree, 'agy-add-account').props.onClick();
+  tree = ui.renderQuotas();
+  const dialog = ui.find(tree, 'agy-add-account-dialog');
+  ui.find(dialog, 'agy-add-account-alias').props.onChange({ target: { value: 'WSL2 账号' } });
+  ui.findAll(dialog, n => n.type === 'form')[0].props.onSubmit({ preventDefault() {} });
+  assert.equal(startAddCalls, 1);
+
+  // Loopback mode shows switch button
+  tree = ui.renderQuotas();
+  const switchBtn = ui.find(tree, 'agy-add-account-switch-auth-code');
+  assert.ok(switchBtn);
+  assert.ok(ui.collectText(switchBtn).includes('改用授权码登录'));
+  assert.equal(ui.find(tree, 'agy-add-account-auth-code-panel'), null);
+
+  // First click surfaces switch error without entering authCode mode
+  switchBtn.props.onClick();
+  await new Promise(r => setImmediate(r));
+  tree = ui.renderQuotas();
+  assert.deepEqual(switchArgs, [{ openBrowser: false }]);
+  assert.equal(ui.collectText(ui.find(tree, 'agy-add-account-switch-error')), 'Switch temporarily unavailable');
+  assert.equal(ui.find(tree, 'agy-add-account-auth-code-panel'), null);
+
+  // Second click switches to authCode mode with openBrowser: false
+  ui.find(tree, 'agy-add-account-switch-auth-code').props.onClick();
+  await new Promise(r => setImmediate(r));
+  tree = ui.renderQuotas();
+  assert.deepEqual(switchArgs, [{ openBrowser: false }, { openBrowser: false }]);
+  assert.equal(ui.find(tree, 'agy-add-account-switch-auth-code'), null);
+  assert.equal(ui.collectText(ui.find(tree, 'agy-add-account-oauth-url')), authCodeUrl);
+
+  // Open auth page uses window.open with noopener,noreferrer and Copy auth link copies updated URL
+  const openBtn = ui.find(tree, 'agy-add-account-open-url');
+  const copyBtn = ui.find(tree, 'agy-add-account-copy-url');
+  assert.ok(openBtn);
+  assert.ok(copyBtn);
+  assert.ok(ui.collectText(openBtn).includes('打开授权页'));
+  assert.ok(ui.collectText(copyBtn).includes('复制授权链接'));
+  openBtn.props.onClick();
+  copyBtn.props.onClick();
+  await new Promise(r => setImmediate(r));
+  assert.deepEqual(openedWindows, [{ url: authCodeUrl, target: '_blank', features: 'noopener,noreferrer' }]);
+  assert.deepEqual(copied, [authCodeUrl]);
+
+  // Auth code panel renders input + disabled submit while empty
+  const panel = ui.find(tree, 'agy-add-account-auth-code-panel');
+  assert.ok(panel);
+  const codeInput = ui.find(panel, 'agy-add-account-auth-code-input');
+  const codeSubmit = ui.find(panel, 'agy-add-account-auth-code-submit');
+  assert.equal(codeInput.props.autoComplete, 'off');
+  assert.equal(codeInput.props.spellCheck, false);
+  assert.equal(codeSubmit.props.disabled, true);
+
+  // Pressing Enter on empty input prevents outer form re-submission and skips RPC
+  let preventedEmpty = false, stoppedEmpty = false;
+  codeInput.props.onKeyDown({
+    key: 'Enter',
+    preventDefault() { preventedEmpty = true; },
+    stopPropagation() { stoppedEmpty = true; }
+  });
+  await new Promise(r => setImmediate(r));
+  assert.equal(preventedEmpty, true);
+  assert.equal(stoppedEmpty, true);
+  assert.equal(startAddCalls, 1);
+  assert.equal(submittedCodes.length, 0);
+
+  // Enter bad code and press Enter -> prevents outer form submit, calls submitLoginAuthCode, shows inline retryError
+  codeInput.props.onChange({ target: { value: '  bad-code  ' } });
+  tree = ui.renderQuotas();
+  assert.equal(ui.find(tree, 'agy-add-account-auth-code-submit').props.disabled, false);
+  let preventedBad = false, stoppedBad = false;
+  ui.find(tree, 'agy-add-account-auth-code-input').props.onKeyDown({
+    key: 'Enter',
+    preventDefault() { preventedBad = true; },
+    stopPropagation() { stoppedBad = true; }
+  });
+  // Even if outer form onSubmit were invoked while busy, outer form guard also blocks duplicate startAddAccount
+  ui.findAll(ui.find(tree, 'agy-add-account-dialog'), n => n.type === 'form')[0].props.onSubmit({ preventDefault() {} });
+  await new Promise(r => setImmediate(r));
+  assert.equal(preventedBad, true);
+  assert.equal(stoppedBad, true);
+  assert.equal(startAddCalls, 1);
+  assert.deepEqual(submittedCodes, ['bad-code']);
+
+  tree = ui.renderQuotas();
+  const errAlert = ui.find(tree, 'agy-add-account-auth-code-error');
+  assert.ok(errAlert);
+  assert.equal(ui.collectText(errAlert), 'Invalid authorization code');
+
+  // Typing valid callback URL clears inline error; clicking submit shows pending verification state until startAddAccount finishes
+  const fullCallback = 'https://antigravity.google/oauth-callback?code=4%2F0AeanS0good&scope=email';
+  ui.find(tree, 'agy-add-account-auth-code-input').props.onChange({ target: { value: fullCallback } });
+  tree = ui.renderQuotas();
+  assert.equal(ui.find(tree, 'agy-add-account-auth-code-error'), null);
+  ui.find(tree, 'agy-add-account-auth-code-submit').props.onClick();
+  await new Promise(r => setImmediate(r));
+
+  tree = ui.renderQuotas();
+  assert.deepEqual(submittedCodes, ['bad-code', fullCallback]);
+  assert.equal(ui.find(tree, 'agy-add-account-auth-code-error'), null);
+  const pendingMsg = ui.find(tree, 'agy-add-account-auth-code-pending');
+  assert.ok(pendingMsg);
+  assert.equal(ui.find(tree, 'agy-add-account-auth-code-input').props.disabled, true);
+  assert.equal(ui.find(tree, 'agy-add-account-auth-code-submit').props.disabled, true);
+  for (const forbidden of ['\u00b7', '\u2022', '\u2027', '\u30fb']) {
+    assert.equal(ui.collectText(ui.find(tree, 'agy-add-account-dialog')).includes(forbidden), false);
+  }
+
+  // Resolve outer startAddAccount -> modal closes cleanly
+  resolveAdd({ manualRestartRequired: true });
+  await new Promise(r => setImmediate(r));
+  tree = ui.renderQuotas();
+  assert.equal(ui.find(tree, 'agy-add-account-dialog'), null);
 });

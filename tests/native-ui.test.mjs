@@ -11098,3 +11098,204 @@ test('same-version bundleHash mismatch disposes and re-initializes native-ui and
   assert.equal(p.context.__agyPowertools, undefined);
   assert.equal(adapterB.active, false);
 });
+
+test('native-client and native-ui wire manual OAuth authorization code fallback login and re-hydrate auth status on cancel (#195)', async () => {
+  const clientSource = readFileSync(new URL('../lib/native-client.js', import.meta.url), 'utf8');
+  const p = page(true);
+  p.context.B = { createElement: () => ({}) };
+  p.context.URL = URL;
+  p.context.globalThis = p.context;
+
+  let snap = {
+    active: false,
+    authUrl: '',
+    mode: 'none'
+  };
+  let currentEmail = 'alpha@example.com';
+  const sessionListeners = [];
+  const authCalls = [];
+  let resolveRedirectLogin = null;
+  let supportAuthCode = false;
+
+  const authSvc = {
+    getLoginSessionSnapshot: () => snap,
+    onDidChangeLoginSession: cb => {
+      sessionListeners.push(cb);
+      return { dispose() { const i = sessionListeners.indexOf(cb); if (i >= 0) sessionListeners.splice(i, 1); } };
+    },
+    loginWithRedirect: () => {
+      snap = { active: true, authUrl: 'https://accounts.google.com/o/oauth2/v2/auth?redirect_uri=http%3A%2F%2Flocalhost%3A4000%2Fauth%2Fcallback', mode: 'loopback' };
+      for (const cb of sessionListeners) cb(snap);
+      return new Promise(resolve => { resolveRedirectLogin = resolve; });
+    },
+    cancelLogin: async () => {
+      authCalls.push('cancelLogin');
+      snap = { active: false, authUrl: '', mode: 'none' };
+    },
+    checkCurrentAuthStatus: async () => {
+      authCalls.push('checkCurrentAuthStatus');
+    },
+    refreshUserStatus: async () => {
+      authCalls.push('refreshUserStatus');
+    }
+  };
+
+  const storeState = {
+    userStatus: {
+      get email() { return currentEmail; },
+      get name() { return currentEmail.split('@')[0]; },
+      userTier: { id: 'g1-ultra-tier', name: 'Google AI Ultra' }
+    }
+  };
+  const rootEl = {
+    '__reactFiber$test': {
+      tag: 10,
+      type: {},
+      memoizedProps: { value: { core: { authService: authSvc } } },
+      return: {
+        tag: 10,
+        type: {},
+        memoizedProps: { value: { store: { getState: () => storeState, dispatch() {} } } },
+        return: {
+          tag: 10,
+          type: {},
+          memoizedProps: {
+            value: {
+              forkConversation() {},
+              retrieveUserQuotaSummary: async () => ({ response: { groups: [] } })
+            }
+          },
+          return: null
+        }
+      }
+    }
+  };
+  p.document.body.firstElementChild = rootEl;
+  p.context.ReactDOM = { createRoot() { return { render() {}, unmount() {} }; } };
+
+  let capturedEnv = null;
+  p.context.__agyPanels = env => {
+    capturedEnv = env;
+    return { Page: () => null, Sidebar: () => null, AccountSwitcher: () => null, dispose() {} };
+  };
+  const hostCalls = [];
+  p.context.__agyPowertoolsHost = raw => {
+    const req = JSON.parse(raw);
+    hostCalls.push(req);
+    queueMicrotask(() => {
+      if (req.method === 'settings.get') {
+        p.context.__agyPowertoolsReceive(req.id, { enabled: true, multiAccount: true, language: 'zh-CN' });
+      } else if (req.method === 'accounts.prepareAdd') {
+        p.context.__agyPowertoolsReceive(req.id, { ok: true, backedUpId: 'acct-a', prevCredHash: 'H_A', prevRefreshHash: 'R_A', activeId: 'acct-a', accounts: [] });
+      } else if (req.method === 'accounts.syncActive') {
+        p.context.__agyPowertoolsReceive(req.id, { activeId: 'acct-b', accounts: [{ id: 'acct-b', email: currentEmail, hasCredential: true }] });
+      } else if (req.method === 'accounts.completeAdd') {
+        p.context.__agyPowertoolsReceive(req.id, { ok: true, relaunching: false, manualRestartRequired: true, account: { id: 'acct-b', email: currentEmail }, activeId: 'acct-b', accounts: [{ id: 'acct-b', email: currentEmail, hasCredential: true }] });
+      } else {
+        p.context.__agyPowertoolsReceive(req.id, { ok: true });
+      }
+    });
+  };
+
+  vm.runInContext(clientSource, p.context);
+  const adapter = p.context.__agyNativeAdapter;
+  adapter.installPage = () => true;
+  vm.runInContext(source, p.context);
+  assert.ok(capturedEnv);
+
+  // 1. Without switchLoginToAuthCode & submitLoginAuthCode, canSwitchToAuthCode is false
+  assert.equal(capturedEnv.loginSession().canSwitchToAuthCode, false);
+
+  // 2. Enable authService manual auth-code methods and verify capability detection + event snapshots
+  const switchCalls = [];
+  const submitCalls = [];
+  authSvc.switchLoginToAuthCode = async (openBrowser = false) => {
+    switchCalls.push(openBrowser);
+    snap = {
+      active: true,
+      authUrl: 'https://accounts.google.com/o/oauth2/v2/auth?redirect_uri=https%3A%2F%2Fantigravity.google%2Foauth-callback',
+      mode: 'authCode'
+    };
+    for (const cb of sessionListeners) cb(snap);
+    return snap;
+  };
+  authSvc.submitLoginAuthCode = async code => {
+    submitCalls.push(code);
+    if (code === 'expired-code') return { accepted: false, retryError: 'Authorization code expired' };
+    supportAuthCode = true;
+    currentEmail = 'beta@example.com';
+    snap = { active: false, authUrl: '', mode: 'none' };
+    resolveRedirectLogin?.();
+    return { accepted: true };
+  };
+
+  const observedSessions = [];
+  const unsub = capturedEnv.onLoginSessionChange(s => observedSessions.push({ ...s }));
+
+  // Start add-account flow (keeps loginWithRedirect pending)
+  const addPromise = capturedEnv.startAddAccount('WSL2 备用');
+  await new Promise(r => setImmediate(r));
+  await new Promise(r => setImmediate(r));
+  assert.equal(capturedEnv.loginSession().mode, 'loopback');
+  assert.equal(capturedEnv.loginSession().canSwitchToAuthCode, true);
+  assert.equal(observedSessions.at(-1)?.canSwitchToAuthCode, true);
+
+  // Switch to auth-code mode: ALWAYS passes openBrowser = false
+  const switched = await capturedEnv.switchLoginToAuthCode({ openBrowser: false });
+  assert.deepEqual(switchCalls, [false]);
+  assert.deepEqual({ ...switched }, {
+    active: true,
+    authUrl: 'https://accounts.google.com/o/oauth2/v2/auth?redirect_uri=https%3A%2F%2Fantigravity.google%2Foauth-callback',
+    mode: 'authCode',
+    canSwitchToAuthCode: true
+  });
+
+  // Empty code is rejected cleanly before hitting authService
+  const emptyRes = await capturedEnv.submitLoginAuthCode('   ');
+  assert.equal(emptyRes.accepted, false);
+  assert.ok(emptyRes.retryError.length > 0);
+  assert.equal(submitCalls.length, 0);
+
+  // Plain invalid code surfaces retryError cleanly
+  const badRes = await capturedEnv.submitLoginAuthCode('  expired-code  ');
+  assert.deepEqual({ ...badRes }, { accepted: false, retryError: 'Authorization code expired' });
+  assert.deepEqual(submitCalls, ['expired-code']);
+
+  // URL without ?code= falls back to trimmed string
+  authSvc.submitLoginAuthCode = async code => {
+    submitCalls.push(code);
+    if (code.startsWith('https://')) return { accepted: false, retryError: 'Missing code query param' };
+    currentEmail = 'beta@example.com';
+    snap = { active: false, authUrl: '', mode: 'none' };
+    resolveRedirectLogin?.();
+    return { accepted: true };
+  };
+  const noCodeUrlRes = await capturedEnv.submitLoginAuthCode('https://antigravity.google/oauth-callback?state=only');
+  assert.deepEqual({ ...noCodeUrlRes }, { accepted: false, retryError: 'Missing code query param' });
+  assert.equal(submitCalls.at(-1), 'https://antigravity.google/oauth-callback?state=only');
+
+  // Full callback URL with ?code= extracts decoded code, resolves loginWithRedirect, and finishes startAddAccount -> completeAdd
+  const okRes = await capturedEnv.submitLoginAuthCode('  https://antigravity.google/oauth-callback?state=xyz&code=4%2F0AeanS0validCode#done  ');
+  assert.deepEqual({ ...okRes }, { accepted: true, retryError: '' });
+  assert.equal(submitCalls.at(-1), '4/0AeanS0validCode');
+
+  const completed = await addPromise;
+  assert.equal(completed.ok, true);
+  assert.equal(completed.account?.email, 'beta@example.com');
+  assert.ok(hostCalls.some(c => c.method === 'accounts.completeAdd' && c.email === 'beta@example.com'));
+  void supportAuthCode;
+  unsub();
+
+  // 3. cancelAccountLogin calls cancelLogin followed by checkCurrentAuthStatus and refreshUserStatus (even if checkCurrentAuthStatus rejects)
+  authCalls.length = 0;
+  authSvc.checkCurrentAuthStatus = async () => {
+    authCalls.push('checkCurrentAuthStatus');
+    throw new Error('transient status error');
+  };
+  const cancelRes = await capturedEnv.cancelAccountLogin();
+  assert.equal(cancelRes, true);
+  assert.deepEqual(authCalls, ['cancelLogin', 'checkCurrentAuthStatus', 'refreshUserStatus']);
+
+  p.context.__agyPowertools.dispose();
+  adapter.dispose();
+});

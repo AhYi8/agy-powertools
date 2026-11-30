@@ -1808,3 +1808,75 @@ test('Update channel selector strings localize cleanly across all 12 languages w
     }
   }
 });
+
+test('Manual OAuth authorization code fallback login strings localize cleanly across all 12 languages (#195)', () => {
+  const source = readFileSync('lib/native-i18n.js', 'utf8');
+  const doc = { nodeType: 9, createTreeWalker: () => ({ nextNode: () => null }), querySelectorAll: () => [] };
+  const ctx = vm.createContext({
+    document: doc,
+    NodeFilter: { SHOW_TEXT: 4 },
+    MutationObserver: class { observe() {} disconnect() {} },
+    __agyToZhTw: toZhTw
+  });
+  vm.runInContext(source, ctx);
+  const { uiText } = ctx.__agyI18n;
+  const forbiddenDot = /[\u00b7\u2022\u2027\u30fb]/u;
+
+  const pairs = [
+    [
+      '若在 WSL2、远端环境或浏览器回调 localhost 失败，可改用一次性授权码登录。',
+      '若在 WSL2、遠端環境或瀏覽器回呼 localhost 失敗，可改用一次性授權碼登入。',
+      'If localhost callback fails in WSL2, remote environments, or your browser, switch to a one-time authorization code.'
+    ],
+    ['正在切换模式…', '正在切換模式…', 'Switching mode…'],
+    ['改用授权码登录', '改用授權碼登入', 'Use authorization code'],
+    [
+      '切换授权码登录失败，请重试或重新发起登录。',
+      '切換授權碼登入失敗，請重試或重新發起登入。',
+      'Failed to switch to authorization code sign-in. Please try again or restart sign-in.'
+    ],
+    ['授权码登录链接', '授權碼登入連結', 'Authorization code link'],
+    ['打开授权页', '開啟授權頁', 'Open auth page'],
+    ['复制授权链接', '複製授權連結', 'Copy auth link'],
+    [
+      '请通过上方新链接完成 Google 登录，并在完成页复制一次性授权码。',
+      '請透過上方新連結完成 Google 登入，並在完成頁複製一次性授權碼。',
+      'Complete Google sign-in via the new link above, then copy the one-time authorization code shown on the completion page.'
+    ],
+    ['一次性授权码', '一次性授權碼', 'One-time authorization code'],
+    ['粘贴一次性授权码或回调链接', '貼上一次性授權碼或回呼連結', 'Paste authorization code or callback URL'],
+    ['提交授权码', '提交授權碼', 'Submit code'],
+    [
+      '授权码无效或已过期，请重新复制后再试。',
+      '授權碼無效或已過期，請重新複製後再試。',
+      'Invalid or expired authorization code. Copy a new code and try again.'
+    ],
+    [
+      '授权码校验通过，正在完成登录并同步账号…',
+      '授權碼校驗通過，正在完成登入並同步帳號…',
+      'Authorization code accepted. Completing sign-in and syncing account…'
+    ],
+    ['等待授权码验证…', '等待授權碼驗證…', 'Waiting for authorization code…']
+  ];
+
+  for (const [zh, tw, en] of pairs) {
+    assert.equal(uiText(zh, en, 'zh-CN'), zh);
+    assert.equal(uiText(zh, en, 'zh-TW'), tw);
+    assert.equal(uiText(zh, en, 'en'), en);
+    assert.doesNotMatch(zh, forbiddenDot);
+    assert.doesNotMatch(tw, forbiddenDot);
+    assert.doesNotMatch(en, forbiddenDot);
+  }
+
+  for (const lang of packLanguages) {
+    const pack = getLocalePack(lang);
+    ctx.__agyLocalePack = pack;
+    for (const [zh, , en] of pairs) {
+      assert.ok(Object.hasOwn(pack.uiEntries, en) && pack.uiEntries[en]?.trim(), `${lang}: missing uiEntries[${en}]`);
+      const rendered = uiText(zh, en, lang);
+      assert.equal(rendered, pack.uiEntries[en], `${lang}: uiText mismatch for ${en}`);
+      assert.notEqual(rendered, en, `${lang}: untranslated ${en}`);
+      assert.doesNotMatch(rendered, forbiddenDot, `${lang}: forbidden dot in ${en}`);
+    }
+  }
+});
