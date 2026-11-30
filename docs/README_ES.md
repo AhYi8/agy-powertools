@@ -224,6 +224,16 @@ Cada ajuste se aplica al instante en **Powertools -> Configuración** y se guard
 
 ## Registro de cambios
 
+### v2.20.0-beta.3
+
+**Novedades (Versión preliminar Beta)**
+- `composer` Inserta referencias nativas de archivo al pegar archivos locales de más de 20 MB desde el gestor de archivos del sistema operativo, admitiendo pegado combinado de varios archivos de distinto tamaño y preservando el borrador de destino al cambiar de chat, al tiempo que excluye los cuadros de comentarios de diff y muestra fallos de desconexión (adaptado y reforzado a partir de PR #211, gracias a @MayIHaveK)
+- `chat` Añade dos interruptores desactivados por defecto en Mejoras de conversación: `Expandir automáticamente los bloques de pensamiento` (mantiene abiertos los bloques de pensamiento del chat principal durante y después de la generación respetando el plegado manual) y `Contraer automáticamente las tarjetas de herramientas MCP finalizadas` (contrae las tarjetas nativas de herramientas MCP completadas sin afectar a las que estén en ejecución, en espera de aprobación, con error o expandidas manualmente; #218, gracias a @soaringmz)
+- `sidebar` Añade en Barra lateral y diseño el interruptor desactivado por defecto `Mostrar fecha de creación en los títulos de la barra lateral`, que muestra un prefijo de fecha `MM-DD` tenue en cifras tabulares del mismo tamaño, oculta los nombres de proyecto duplicados en filas agrupadas o con subtítulo nativo y añade el nombre de proyecto acotado solo en filas sin agrupar ni subtítulo nativo, sin alterar los títulos guardados (adaptado y ajustado a partir de PR #216, gracias a @xiaojinlucky)
+
+**Correcciones**
+- Incluye todas las correcciones de `v2.19.4` (respaldo al renderizador en ejecución ante tiempo de espera agotado de `/health` en Windows con verificación posterior de PID PR #213, correcciones del instalador y diagnóstico del almacén de credenciales bajo `ConstrainedLanguage` de PowerShell #210, y animación de la esfera 3D de progreso con movimiento reducido del sistema operativo #215)
+
 ### v2.20.0-beta.2
 
 **Novedades (Versión preliminar Beta)**

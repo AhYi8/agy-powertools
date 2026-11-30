@@ -215,6 +215,16 @@ Her ayar **Powertools -> Ayarlar** altında canlı olarak uygulanır ve otomatik
 <a id="surum-notlari"></a>
 ## Sürüm Notları
 
+### v2.20.0-beta.3
+
+**Yeni Özellikler (Beta Ön Sürümü)**
+- `composer` İşletim sistemi dosya yöneticisinden 20 MB üzerindeki yerel dosyalar yapıştırıldığında da yerel dosya referansları ekler; farklı boyutlarda çoklu yapıştırmayı destekler ve ek yükleme sırasında sohbet değiştirilse bile hedef taslağı korur, fark (diff) yorum kutularını hariç tutar ve bağlantı kopması hatalarını bildirir (PR #211 temel alınarak uyarlanıp güçlendirildi, teşekkürler @MayIHaveK)
+- `chat` Sohbet iyileştirmeleri altına varsayılan olarak kapalı iki anahtar ekler: `Düşünme bloklarını otomatik genişlet` (elle daraltmaya saygı göstererek ana sohbetteki düşünme bloklarını üretim sırasında ve sonrasında açık tutar) ve `Tamamlanan MCP araç kartlarını otomatik daralt` (çalışan, onay bekleyen, hata veren veya elle genişletilen kartlara dokunmadan tamamlanan tüm yerel MCP araç kartlarını daraltır; #218, teşekkürler @soaringmz)
+- `sidebar` Kenar çubuğu ve düzen altına varsayılan olarak kapalı `Kenar çubuğu başlıklarında oluşturma tarihini göster` anahtarını ekler; başlıkların önünde aynı boyutta soluk tablosal `MM-DD` tarih ön eki gösterir, gruplanmış veya yerel alt başlığı bulunan satırlarda yinelenen proje adlarını gizler ve yalnızca gruplanmamış, yerel alt başlığı olmayan satırlara kısaltılmış proje adını eklerken kayıtlı başlıkları değiştirmez (PR #216 temel alınarak görünüm ve yinelenme ayıklaması uyarlandı, teşekkürler @xiaojinlucky)
+
+**Hata Düzeltmeleri**
+- `v2.19.4` sürümündeki tüm düzeltmeleri içerir (Windows güncellemelerinde `/health` zaman aşımı için çalışan işleyici doğrulaması ve yoklama sonrası PID teyidi PR #213, PowerShell `ConstrainedLanguage` kurulum düzeltmeleri ile kimlik bilgisi kasası tanılaması #210 ve işletim sistemi azaltılmış hareket ayarında 3D ilerleme küresi animasyonu #215)
+
 ### v2.20.0-beta.2
 
 **Yeni Özellikler (Beta Ön Sürümü)**

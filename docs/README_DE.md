@@ -224,6 +224,16 @@ Alle Einstellungen greifen sofort unter **Powertools -> Einstellungen** und werd
 
 ## Changelog
 
+### v2.20.0-beta.3
+
+**Neue Funktionen (Beta-Vorabversion)**
+- `composer` Fügt beim Einfügen lokaler Dateien über 20 MB aus dem OS-Dateimanager native Dateireferenzen ein, unterstützt das gemischte Einfügen mehrerer Dateien unterschiedlicher Größe, bewahrt Zielentwürfe bei Chatwechseln während des Hochladens, schließt Diff-Kommentarfelder aus und meldet Verbindungsabbrüche (adaptiert und gehärtet aus PR #211, danke an @MayIHaveK)
+- `chat` Ergänzt unter Unterhaltungserweiterungen zwei standardmäßig deaktivierte Schalter: `Denkblöcke automatisch erweitern` (hält Denkblöcke im Hauptchat während und nach der Generierung geöffnet und respektiert manuelles Einklappen) sowie `Abgeschlossene MCP-Toolkarten automatisch einklappen` (klappt abgeschlossene native MCP-Toolkarten ein, ohne laufende, auf Freigabe wartende, fehlerhafte oder manuell geöffnete Karten anzutasten; #218, danke an @soaringmz)
+- `sidebar` Ergänzt unter Seitenleiste & Layout den standardmäßig deaktivierten Schalter `Erstellungsdatum in Seitenleistentiteln anzeigen`, der ein gedämpftes `MM-DD`-Präfix in Tabellenziffern gleicher Schriftgröße anzeigt, doppelte Projektnamen in gruppierten Zeilen oder Zeilen mit nativem Untertitel ausblendet und gekürzte Projektnamen nur bei ungruppierten Zeilen ohne nativen Untertitel anhängt, ohne gespeicherte Titel zu ändern (adaptiert und verfeinert aus PR #216, danke an @xiaojinlucky)
+
+**Fehlerbehebungen**
+- Enthält alle Korrekturen aus `v2.19.4` (Windows-Update-Fallback auf Live-Renderer bei `/health`-Zeitlimit mit anschließender PID-Prüfung PR #213, PowerShell-`ConstrainedLanguage`-Installations- und Tresordiagnose #210 sowie Animation der 3D-Fortschrittskugel bei aktivierter OS-Einstellung für reduzierte Bewegung #215)
+
 ### v2.20.0-beta.2
 
 **Neue Funktionen (Beta-Vorabversion)**

@@ -224,6 +224,16 @@ Chaque réglage s'applique en temps réel dans **Powertools -> Paramètres** et 
 
 ## Historique des versions
 
+### v2.20.0-beta.3
+
+**Nouveautés (Préversion Bêta)**
+- `composer` Insère des références natives de fichier lors du collage de fichiers locaux de plus de 20 Mo depuis le gestionnaire de fichiers du système, en prenant en charge le collage mixte de plusieurs fichiers et en préservant le brouillon cible lors des changements de conversation, tout en excluant les zones de commentaire de diff et en affichant les erreurs de déconnexion (adapté et durci à partir de la PR #211, merci @MayIHaveK)
+- `chat` Ajoute deux options désactivées par défaut dans Améliorations des conversations : `Déplier automatiquement les blocs de réflexion` (garde ouverts les blocs de réflexion de la conversation principale pendant et après la génération tout en respectant le repli manuel) et `Replier automatiquement les cartes d'outils MCP terminées` (replie les cartes natives d'outils MCP achevées sans toucher aux cartes en cours, en attente d'approbation, en erreur ou dépliées manuellement ; #218, merci @soaringmz)
+- `sidebar` Ajoute dans Barre latérale et mise en page l'option désactivée par défaut `Afficher la date de création dans les titres de la barre latérale`, affichant un préfixe de date `MM-DD` discret en chiffres tabulaires de même taille, masquant les noms de projet en double sur les lignes groupées ou dotées d'un sous-titre natif et n'ajoutant un nom de projet tronqué que sur les lignes non groupées sans sous-titre natif, sans modifier les titres enregistrés (adapté et affiné à partir de la PR #216, merci @xiaojinlucky)
+
+**Corrections**
+- Inclut tous les correctifs de `v2.19.4` (bascule sur la vérification du moteur de rendu actif lors d'un délai dépassé de `/health` sous Windows avec revérification du PID après sonde PR #213, correctifs d'installation et diagnostics du coffre d'identifiants sous PowerShell `ConstrainedLanguage` #210, et maintien de l'animation de la sphère 3D de progression avec réduction des animations du système #215)
+
 ### v2.20.0-beta.2
 
 **Nouveautés (Préversion Bêta)**

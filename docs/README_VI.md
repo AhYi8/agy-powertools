@@ -229,6 +229,16 @@ Mọi thiết lập áp dụng trực tiếp trong **Powertools -> Cài đặt**
 <a id="lich-su-phien-ban"></a>
 ## Lịch sử phiên bản
 
+### v2.20.0-beta.3
+
+**Tính năng mới (Bản phát hành trước Beta)**
+- `composer` Tự động chèn tham chiếu tệp gốc khi dán tệp cục bộ lớn hơn 20 MB từ trình quản lý tệp của hệ điều hành, hỗ trợ dán nhiều tệp kích thước hỗn hợp và giữ nguyên bản nháp đích khi chuyển cuộc trò chuyện trong lúc tải tệp đính kèm, đồng thời loại trừ khung bình luận diff và hiển thị thông báo lỗi mất kết nối (chuyển thể và gia cố từ PR #211, cảm ơn @MayIHaveK)
+- `chat` Bổ sung hai công tắc mặc định tắt dưới mục Tăng cường hội thoại: `Tự động mở rộng khối suy nghĩ` (giữ các khối suy nghĩ trong cuộc trò chuyện chính mở cả khi đang tạo và sau khi hoàn tất, vẫn tôn trọng thao tác thu gọn thủ công) và `Tự động thu gọn thẻ công cụ MCP đã hoàn tất` (thu gọn các thẻ công cụ MCP gốc đã hoàn thành mà không đụng tới thẻ đang chạy, đang chờ phê duyệt, gặp lỗi hoặc được mở rộng thủ công; #218, cảm ơn @soaringmz)
+- `sidebar` Bổ sung công tắc mặc định tắt `Hiển thị ngày tạo trong tiêu đề thanh bên` dưới mục Thanh bên & Bố cục, hiển thị tiền tố ngày `MM-DD` dạng số cố định độ rộng màu dịu cùng cỡ chữ trước tiêu đề, tự động ẩn tên dự án trùng lặp trên các dòng đã phân nhóm hoặc có phụ đề gốc và chỉ gắn tên dự án rút gọn cho các dòng chưa phân nhóm không có phụ đề gốc mà không sửa tiêu đề đã lưu (chuyển thể và tinh chỉnh từ PR #216, cảm ơn @xiaojinlucky)
+
+**Sửa lỗi**
+- Bao gồm toàn bộ bản sửa lỗi từ `v2.19.4` (cơ chế dự phòng xác minh trình kết xuất đang chạy kèm kiểm tra lại PID sau khi thăm dò khi `/health` hết thời gian chờ trên Windows PR #213, sửa lỗi cài đặt và bổ sung chẩn đoán kho thông tin xác thực trong chế độ PowerShell `ConstrainedLanguage` #210, cùng duy trì hoạt ảnh quả cầu tiến độ 3D khi hệ điều hành bật giảm chuyển động #215)
+
 ### v2.20.0-beta.2
 
 **Tính năng mới (Bản phát hành trước Beta)**

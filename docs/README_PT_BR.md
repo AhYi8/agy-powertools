@@ -224,6 +224,16 @@ Cada opção entra em vigor imediatamente em **Powertools -> Configurações** e
 
 ## Registro de alterações
 
+### v2.20.0-beta.3
+
+**Novidades (Pré-lançamento Beta)**
+- `composer` Insere referências nativas de arquivo ao colar arquivos locais acima de 20 MB do gerenciador de arquivos do sistema operacional, suportando colagem mista de múltiplos arquivos de tamanhos diferentes e preservando o rascunho de destino ao alternar entre conversas, além de excluir caixas de comentário de diff e exibir falhas de desconexão (adaptado e reforçado a partir da PR #211, obrigado a @MayIHaveK)
+- `chat` Adiciona dois alternadores desativados por padrão em Aprimoramentos da conversa: `Expandir blocos de pensamento automaticamente` (mantém abertos os blocos de pensamento da conversa principal durante e após a geração, respeitando o recolhimento manual) e `Recolher automaticamente cartões de ferramentas MCP concluídos` (recolhe cartões nativos de ferramentas MCP finalizados sem afetar cartões em execução, aguardando aprovação, com erro ou expandidos manualmente; #218, obrigado a @soaringmz)
+- `sidebar` Adiciona em Barra lateral e layout o alternador desativado por padrão `Mostrar data de criação nos títulos da barra lateral`, exibindo um prefixo de data `MM-DD` discreto em algarismos tabulares do mesmo tamanho, ocultando nomes de projeto duplicados em linhas agrupadas ou com subtítulo nativo e acrescentando nomes de projeto truncados apenas em linhas não agrupadas sem subtítulo nativo, mantendo os títulos salvos inalterados (adaptado e refinado a partir da PR #216, obrigado a @xiaojinlucky)
+
+**Correções**
+- Inclui todas as correções da `v2.19.4` (fallback para verificação do renderizador ativo quando `/health` expira em atualizações no Windows com confirmação posterior de PID PR #213, correções do instalador e diagnósticos do cofre de credenciais no modo `ConstrainedLanguage` do PowerShell #210, e animação da esfera 3D de progresso com redução de movimento do sistema operacional #215)
+
 ### v2.20.0-beta.2
 
 **Novidades (Pré-lançamento Beta)**

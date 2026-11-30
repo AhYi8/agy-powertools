@@ -109,7 +109,7 @@
 - **Context, speed, and dual-ring quota**: Adds a context usage ring (category breakdown, step cache reuse, compaction count, and Orchestrator per-model bars), a speed dial (14-request throughput sparkline, TTFT, and estimated session cost), and an optional concentric `5h + Weekly` quota indicator next to the composer, with muted-gray and icon-only styles.
 - **Local usage dashboard and multi-device sync**: Adds a `Powertools` sidebar page (and optional titlebar quick popover) combining Desktop and `agy` CLI usage (with source filters and an independent merge toggle), with a 53-week heatmap, compaction accounting, short-interval cache drop flags, one-click error copy, USD/CNY live exchange rates, and optional shared-folder or SSH multi-device aggregation (never syncing chat bodies).
 - **Compact layout, stage updates, and full-text search**: Tightens line height and spacing while keeping your client font size; reports short progress updates during multi-step tool runs and folds them into the top duration header when finished; extends the native search picker to match message bodies, code blocks, and commands.
-- **Session branching, inline editing, and input helpers**: Fork a new chat from any reply or menu with full history preserved (including subagent sessions); edit sent messages in place via the native composer; supports auto-attaching long pasted text as `.txt` (off by default), offline Office preview for `.xlsx`, `.csv`, `.tsv`, and `.docx` (off by default), converting >20 MB drops to native file mentions, folder-drop project creation, and a dynamic file context menu with **Open with >** (`#L:C` jump).
+- **Session branching, inline editing, and input helpers**: Fork a new chat from any reply or menu with full history preserved (including subagent sessions); edit sent messages in place via the native composer; supports auto-attaching long pasted text as `.txt` (off by default), offline Office preview for `.xlsx`, `.csv`, `.tsv`, and `.docx` (off by default), converting dropped or pasted local files over 20 MB to native file mentions, folder-drop project creation, and a dynamic file context menu with **Open with >** (`#L:C` jump).
 - **Overview progress and taskbar unread badges**: Parses native step checklists in Overview with a 3D particle orb, 20-dot progress bar, collapsible quotas, narrow-window pinning, and single-line subagent stats; shows `(N)` unread counts in the window title when background chats finish.
 - **Multi-account switching and no-TUN proxy (off by default)**: Isolates multiple Google accounts locally via Windows Credential Manager, macOS Keychain, or Linux Secret Service (with optional auto-switch on depletion and manual OAuth code fallback); routes only Antigravity through HTTP/SOCKS5 with one-click proxy auto-detection, connectivity testing, and Force HTTP/1.1.
 - **SSH remote and WSL2 support**: Reads remote session and dashboard telemetry in desktop `SSH` windows over local OpenSSH without installing anything on the server; handles Windows + WSL2 cross-system CDP bridging (NAT and Mirrored), credential isolation, and relaunches.
@@ -202,6 +202,7 @@ Every option applies live across the 6 categorized tabs in **Powertools -> Setti
 | Working composer border beam | Off | WebGL border beam while working with 6 palettes, `0.25x - 2.0x` speed slider, and live preview |
 | Composer quota halo | Off | Draws remaining quota around the composer card (selectable window and semantic/monochrome tone) |
 | Sidebar running border beam | Off | Bottom sweep, Inner pulse, or Outer pulse on active sidebar chats (amber on approval wait) |
+| Show creation date in sidebar titles | Off | Shows a muted tabular `MM-DD` date prefix before sidebar titles, appending the project name only on ungrouped rows without a native subtitle while keeping saved titles unchanged |
 | Sidebar running conversations group | Off | Pins active chats, subagents, and approval alerts at the top of the sidebar; hides when idle |
 | Conversations per project | `Default (6)` | Controls visible chats per project in the sidebar (`Default (6)`, `1-10`, or `Show all`) |
 | Taskbar unread badge | On | Shows `(N)` unread count in the window and taskbar title when background chats finish |
@@ -219,6 +220,8 @@ Every option applies live across the 6 categorized tabs in **Powertools -> Setti
 | Task progress / Show quota in Overview | On / Off | 3D particle orb (individually toggleable), 20-dot bar, live step checklist, and collapsible quota section in Overview |
 | Subagent stats / Turn duration / Footer | On / On / Off | Per-subagent telemetry, turn duration headers (click for tools), and optional reply footer stats |
 | Stage updates / Parallel search & read | On / Off | Short progress updates folded on completion; optional guidance to batch file searches and reads |
+| Auto-expand thinking blocks | Off | Keeps main-chat thinking blocks expanded during and after generation while respecting manual collapse |
+| Auto-collapse finished MCP tool cards | Off | Collapses completed native MCP tool cards without folding running, waiting/approval, errored, or manually expanded cards |
 | Full-text search in native picker | On | Searches message bodies, code blocks, and terminal commands inside the native search modal |
 | Branching / Edit / File menu / SSH paste | On | Native fork, inline edit, dynamic Open With file menu (`#L:C`), and `ssh` command paste parsing |
 | Auto-attach long pasted text | Off | Converts plain-text pastes above threshold (`1K-8K` chars) into private `.txt` attachments |
@@ -268,6 +271,16 @@ Every option applies live across the 6 categorized tabs in **Powertools -> Setti
 ---
 
 ## Changelog
+
+### v2.20.0-beta.3
+
+**Features (Beta Pre-release)**
+- `composer` Insert native file references when pasting local files over 20 MB from the OS file manager, supporting mixed-size multi-file pastes and preserving target drafts across chat switches while excluding diff comment boxes and surfacing disconnect failures (adapted and hardened from PR #211, thanks @MayIHaveK)
+- `chat` Add two default-off toggles under Conversation Enhancements: `Auto-expand thinking blocks` (keeps main-chat thinking blocks open during and after generation while respecting manual collapse) and `Auto-collapse finished MCP tool cards` (collapses completed native MCP tool cards without touching running, waiting/approval, errored, or manually expanded cards; #218, thanks @soaringmz)
+- `sidebar` Add a default-off `Show creation date in sidebar titles` toggle displaying a same-size muted tabular `MM-DD` date prefix, hiding duplicate project names on grouped or subtitled rows and appending clamped project names only on ungrouped rows without a native subtitle while leaving saved titles untouched (adapted and refined from PR #216, thanks @xiaojinlucky)
+
+**Bug Fixes**
+- Includes all fixes from `v2.19.4` (Windows update `/health` timeout live renderer fallback with post-probe PID verification PR #213, PowerShell `ConstrainedLanguage` installer and credential vault diagnostics #210, and 3D progress orb animation under OS reduced-motion #215)
 
 ### v2.20.0-beta.2
 
