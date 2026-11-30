@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { getLocalePack } from '../lib/locales/index.mjs';
 import { toZhTw } from '../lib/zh-tw.mjs';
+import { findComposerPasteTarget } from '../lib/native-composer-drop.mjs';
 
 const source = readFileSync(new URL('../lib/native-ui.js', import.meta.url), 'utf8');
 
@@ -26,7 +27,7 @@ function page(ready = false) {
     querySelector() { return null; }
   };
   const context = vm.createContext({
-    document, location: { pathname: '/' }, AbortController,
+    document, location: { pathname: '/' }, AbortController, findComposerPasteTarget,
     React: { createElement() { return {}; } }, ReactDOM: { createRoot() { throw new Error('No DOM roots expected'); } }, HC() {},
     __agyNativeAdapter: { wrap() {} },
     MutationObserver: class { observe() {} disconnect() {} },
