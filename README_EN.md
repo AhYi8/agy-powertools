@@ -192,7 +192,7 @@ Every option applies live across the 6 categorized tabs in **Powertools -> Setti
 | Local font and weight | Client defaults | Search local fonts and set independent font weight (built-in terminal keeps client font) |
 | Compact layout | On | Tightens line height (`1.4`), block spacing, and tool rows while keeping client font size |
 | Tint user message bubbles | Off | Adds tint and border to user bubbles (Accent, 5 presets, custom color, `10%-100%` blend slider) |
-| Custom CSS | Off | Saves local `custom.css` preserved across plugin updates with hot reload and one-click AI prompt helper |
+| Custom CSS | Off | Unified single-layer CSS theme manager with built-in Default, Warm paper, and Morandi mineral presets, per-theme `.css` files, hot reload, preset reset, and copyable Agent prompt |
 | Titlebar quick overview | Off | Adds a top-right titlebar trigger to open the full 6-tab popover over your current chat |
 
 ### Motion & Sidebar
@@ -265,6 +265,12 @@ Every option applies live across the 6 categorized tabs in **Powertools -> Setti
 ---
 
 ## Changelog
+
+### v2.20.0-beta.1
+
+**Features (Beta Pre-release)**
+- `custom-css` Introduce a unified single-layer Custom CSS Theme Manager with built-in `Default`, `Warm paper`, and `Morandi mineral` presets (inspired by PR #204, thanks @ningyanhui), custom theme create/delete (`+ New` / `Delete`), isolated per-theme `.css` files with automatic legacy `custom.css` migration, one-click `Reset preset`, and `Copy Agent prompt` for AI-assisted styling without proprietary font overrides or DOM conflicts
+- `i18n` Complete 12-language localization and Traditional Chinese parity for the single-layer Custom CSS theme controls
 
 ### v2.19.2
 

@@ -1358,3 +1358,99 @@ test('updateChannel defaults to stable, validates stable|beta, and round-trips a
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('customCssTheme defaults to default, validates safe theme IDs, migrates legacy customCssPreset, and round-trips as a portable setting', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'agy-custom-css-theme-'));
+  try {
+    assert.equal(DEFAULT_SETTINGS.customCssTheme, 'default');
+    assert.equal(Object.hasOwn(DEFAULT_SETTINGS, 'customCssPreset'), false);
+    const store = createSettingsStore(dir);
+    assert.equal(store.get().customCssTheme, 'default');
+
+    for (const themeId of ['warm-paper', 'morandi', 'default', 'ocean-dark', 'theme_01', 'a'.repeat(48)]) {
+      assert.equal(store.set({ customCssTheme: themeId }).customCssTheme, themeId);
+      assert.equal(createSettingsStore(dir).get().customCssTheme, themeId);
+    }
+
+    store.set({ customCssTheme: 'warm-paper' });
+    const before = readFileSync(join(dir, 'settings.json'), 'utf8');
+    for (const bad of [
+      { customCssTheme: '' },
+      { customCssTheme: '../evil' },
+      { customCssTheme: 'dir/theme' },
+      { customCssTheme: 'dir\\theme' },
+      { customCssTheme: 'MyTheme' },
+      { customCssTheme: '-leading-dash' },
+      { customCssTheme: '_leading-underscore' },
+      { customCssTheme: 'has.dot' },
+      { customCssTheme: 'has space' },
+      { customCssTheme: 'a'.repeat(49) },
+      { customCssTheme: 'con' },
+      { customCssTheme: 'prn' },
+      { customCssTheme: 'aux' },
+      { customCssTheme: 'nul' },
+      { customCssTheme: 'com1' },
+      { customCssTheme: 'lpt9' },
+      { customCssTheme: true },
+      { customCssTheme: null },
+      { customCssTheme: 1 },
+      { customCssPreset: 'warm-paper' }
+    ]) {
+      assert.throws(() => store.set(bad), /设置/);
+    }
+    assert.equal(readFileSync(join(dir, 'settings.json'), 'utf8'), before);
+
+    // Gracefully migrate legacy customCssPreset in settings.json on load
+    writeFileSync(join(dir, 'settings.json'), JSON.stringify({ enabled: true, customCssEnabled: true, customCssPreset: 'morandi' }), 'utf8');
+    assert.equal(store.get().customCssTheme, 'morandi');
+    // When both customCssTheme and legacy customCssPreset exist, customCssTheme wins
+    writeFileSync(join(dir, 'settings.json'), JSON.stringify({ enabled: true, customCssTheme: 'ocean-dark', customCssPreset: 'morandi' }), 'utf8');
+    assert.equal(store.get().customCssTheme, 'ocean-dark');
+    // Invalid legacy customCssPreset falls back cleanly to default
+    writeFileSync(join(dir, 'settings.json'), JSON.stringify({ enabled: true, customCssPreset: '../bad' }), 'utf8');
+    assert.equal(store.get().customCssTheme, 'default');
+
+    store.set({ customCssTheme: 'ocean-dark' });
+    const exported = exportSettingsPayload(store.get(), { pluginVersion: '2.19.1' });
+    assert.equal(exported.settings.customCssTheme, 'ocean-dark');
+    assert.equal(Object.hasOwn(exported.settings, 'customCssPreset'), false);
+
+    const imported = sanitizeImportedSettings({
+      format: SETTINGS_EXPORT_FORMAT,
+      schemaVersion: SETTINGS_EXPORT_SCHEMA_VERSION,
+      settings: { customCssTheme: 'morandi' }
+    });
+    assert.deepEqual(imported.patch, { customCssTheme: 'morandi' });
+    assert.deepEqual(imported.skippedKeys, []);
+
+    const importedCustom = sanitizeImportedSettings({
+      format: SETTINGS_EXPORT_FORMAT,
+      schemaVersion: SETTINGS_EXPORT_SCHEMA_VERSION,
+      settings: { customCssTheme: 'midnight_blue' }
+    });
+    assert.deepEqual(importedCustom.patch, { customCssTheme: 'midnight_blue' });
+    assert.deepEqual(importedCustom.skippedKeys, []);
+
+    // Legacy exported backup with customCssPreset migrates to customCssTheme cleanly
+    const importedLegacy = sanitizeImportedSettings({
+      format: SETTINGS_EXPORT_FORMAT,
+      schemaVersion: SETTINGS_EXPORT_SCHEMA_VERSION,
+      settings: { customCssPreset: 'warm-paper' }
+    });
+    assert.deepEqual(importedLegacy.patch, { customCssTheme: 'warm-paper' });
+    assert.deepEqual(importedLegacy.skippedKeys, []);
+
+    const importedBad = sanitizeImportedSettings({
+      format: SETTINGS_EXPORT_FORMAT,
+      schemaVersion: SETTINGS_EXPORT_SCHEMA_VERSION,
+      settings: { customCssTheme: '../bad', compact: false }
+    });
+    assert.deepEqual(importedBad.patch, { compact: false });
+    assert.deepEqual(importedBad.skippedKeys, ['customCssTheme']);
+
+    assert.equal(store.reset().customCssTheme, 'default');
+    assert.equal(store.get().customCssTheme, 'default');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
