@@ -1272,6 +1272,31 @@ test('autoAllow settings validate cleanly and keep autoAllow strictly non-portab
   }
 });
 
+test('includeCliUsage defaults on, persists false, and round-trips through portable settings', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'agy-settings-cli-usage-'));
+  try {
+    const store = createSettingsStore(directory);
+    assert.equal(DEFAULT_SETTINGS.includeCliUsage, true);
+    writeFileSync(join(directory, 'settings.json'), JSON.stringify({ includeCliUsage: 'false' }));
+    assert.equal(store.get().includeCliUsage, true);
+    assert.equal(store.set({ includeCliUsage: false }).includeCliUsage, false);
+    assert.throws(() => store.set({ includeCliUsage: 'false' }), /设置/);
+    assert.equal(createSettingsStore(directory).get().includeCliUsage, false);
+
+    const exported = exportSettingsPayload(store.get());
+    assert.equal(exported.settings.includeCliUsage, false);
+    const imported = sanitizeImportedSettings(JSON.stringify(exported));
+    assert.equal(imported.patch.includeCliUsage, false);
+    assert.equal(store.reset().includeCliUsage, true);
+    assert.equal(store.set(imported.patch).includeCliUsage, false);
+    const invalid = sanitizeImportedSettings({ ...exported, settings: { compact: true, includeCliUsage: 0 } });
+    assert.deepEqual(invalid.patch, { compact: true });
+    assert.deepEqual(invalid.skippedKeys, ['includeCliUsage']);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test('Issue #205: progressOrb defaults to true, validates boolean, and round-trips through export/import', () => {
   const dir = mkdtempSync(join(tmpdir(), 'agy-progress-orb-'));
   try {

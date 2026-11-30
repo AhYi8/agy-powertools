@@ -272,7 +272,13 @@ test('createRemoteTelemetryBridge runs in-memory worker over child stdio, tolera
       cliBridge.search('homelab', { query: 'prompt' })
     ]);
     assert.equal(mergedDash.totalRequests, 2);
-    assert.deepEqual(new Set(mergedDash.requests.map(r => r.conversationId)), new Set(['remote-app-conv', 'remote-cli-conv']));
+    assert.deepEqual(Object.fromEntries(mergedDash.requests.map(r => [r.conversationId, r.source])), {
+      'remote-app-conv': 'app',
+      'remote-cli-conv': 'cli'
+    });
+    const desktopOnly = await cliBridge.dashboard('homelab', { includeCli: false });
+    assert.deepEqual(desktopOnly.requests.map(r => [r.conversationId, r.source]), [['remote-app-conv', 'app']]);
+    assert.equal((await cliBridge.dashboard('homelab')).totalRequests, 2);
     assert.equal(appOnlySearch.results.length, 1);
     assert.equal(appOnlySearch.results[0].conversationId, 'remote-app-conv');
   } finally {
@@ -328,6 +334,8 @@ test('startNativeIntegration routes SSH windows to remoteTelemetry, isolates dis
   try {
     stop = startNativeIntegration({
       portFile,
+      dataDir: join(dir, 'plugin-data'),
+      home: dir,
       onStatus: () => {},
       parseSessionData: (id, opts) => {
         localCalls.push({ id, opts });
@@ -477,6 +485,10 @@ test('startNativeIntegration routes SSH windows to remoteTelemetry, isolates dis
     assert.match(sshClient.replies.find(r => r.id === 6).payload.error, /SSH/);
 
     assert.deepEqual(remoteCalls.map(c => c.method), ['state', 'subagents', 'dashboard']);
+    assert.deepEqual(remoteCalls[2].params, { force: true, includeCli: true });
+    await sendRpc(sshClient, 7, { method: 'settings.set', settings: { includeCliUsage: false } });
+    await sendRpc(sshClient, 8, { method: 'dashboard' });
+    assert.deepEqual(remoteCalls[3].params, { force: false, includeCli: false });
 
     const health = await stop.health();
     assert.equal(health.healthy, true);
