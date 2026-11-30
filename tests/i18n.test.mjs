@@ -341,7 +341,7 @@ test('Traditional Chinese (zh-TW) uses Taiwan IT terminology, converts UI string
   assert.equal(toZhTw('已刷新至最新版本，请重新点击更新'), '已重新整理至最新版本，請重新點擊更新');
   assert.doesNotMatch(readFileSync('lib/zh-tw.mjs', 'utf8'), /'仍'\s*:\s*'仍'/);
   const simplifiedOnly=/[万亿币种国与个为义于产仅从仓们价优会传体余侧关内写准减凑凭击划则刚创删务动区协单占却历压参发变号后听启周响唤围图圆场声处备头夹实审对导将尝尽层带帮并广库应开异强归当录径忆态总战执扩扬抢护报担拦择挂换据数断无旧时昵显暂机权条来栏树样档检汇没洁浅测浏滚满点热状独环现电监盘码确碍离积称稳筛签简类紧级线组细织终结给络绝统继续缓编缩网联脑范营补装观规视览触计订认让议记许设访证识诊试话询该详语误说请读调败账费资转轮软载较辅辑输边过运这进远违连迟适选遥邮采钟钥钮链销错键钉长闭问闲间阅队阶际险随隐静页顶项顺顿预频题额风馈驻验骤麦标彻么释谈极扫经齐绪购买维铺迁滞册办学杠盖纯纲胶脚觉脉晕译双纳飞叠别]/;
-  for(const file of ['lib/native-i18n.js','lib/native-panels.js','lib/native-sidebar-monitor.js','lib/native-sidebar-drop.mjs','lib/native-ui.js','lib/native-beta-ai.js','lib/sidecar-ui.mjs']){
+  for(const file of ['lib/native-i18n.js','lib/native-panels.js','lib/native-sidebar-monitor.js','lib/native-sidebar-drop.mjs','lib/native-ui.js','lib/native-beta-ai.js','lib/native-office-preview.js','lib/sidecar-ui.mjs','lib/sidecar-office-ui.mjs']){
     const converted=toZhTw(readFileSync(file,'utf8')).replace(/简体中文|批准/g,'');
     const leftover=converted.match(simplifiedOnly);
     assert.equal(leftover,null,`Unexpected simplified glyph ${leftover?.[0]} in ${file}`);
@@ -603,9 +603,9 @@ test('every pack covers the native catalog, static UI calls, and sidebar menus',
   const source = readFileSync('lib/native-i18n.js','utf8');
   const native = vm.runInNewContext(source.slice(source.indexOf('const pairs'),source.indexOf('const zh=new Map'))+'pairs');
   const keys = new Set([...native.map(([key])=>key),...menuLabels]);
-  for (const file of ['native-panels.js','native-ui.js','native-beta-ai.js','native-sidebar-monitor.js','native-sidebar-drop.mjs','native-ssh-paste.mjs','launcher.mjs']) {
+  for (const file of ['native-panels.js','native-ui.js','native-beta-ai.js','native-office-preview.js','native-sidebar-monitor.js','native-sidebar-drop.mjs','native-ssh-paste.mjs','launcher.mjs']) {
     const script = readFileSync('lib/'+file,'utf8');
-    for (const match of script.matchAll(/(?:uiText|text)\(\s*(?:'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*")\s*,\s*('(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*")\s*\)/g)) keys.add(vm.runInNewContext(match[1]));
+    for (const match of script.matchAll(/(?:uiText|text|tr)(?:\?\.)?\(\s*(?:'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*")\s*,\s*('(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*")\s*\)/g)) keys.add(vm.runInNewContext(match[1]));
   }
   const nativeKeys = new Set([...native.map(([key])=>key),...menuLabels]);
   const basePatternRegexes = getLocalePack(packLanguages[0]).patterns.map(([pattern]) => pattern);
@@ -1980,5 +1980,79 @@ test('Issue #208 CLI usage source and hardened PR #196 prompt enhancer strings l
       if (mustDifferFromEn) assert.notEqual(rendered, en, `${lang}: untranslated ${en}`);
       assert.doesNotMatch(rendered, forbiddenDot, `${lang}: forbidden dot in ${en}`);
     }
+  }
+});
+
+test('PR #164 Office Preview UI, Settings, context menu, and Sidecar messages localize cleanly across all 12 languages', async () => {
+  const { OFFICE_SIDECAR_MESSAGES, renderOfficePreviewHtml } = await import('../lib/sidecar-office-ui.mjs');
+  const forbiddenDot = /[\u00b7\u2022\u2027\u30fb]/u;
+  const ctx = vm.createContext({
+    document: { nodeType: 9, createTreeWalker: () => ({ nextNode: () => null }), querySelectorAll: () => [] },
+    NodeFilter: { SHOW_TEXT: 4 },
+    MutationObserver: class { observe() {} disconnect() {} },
+    __agyToZhTw: toZhTw,
+    __agyLocalePack: null
+  });
+  vm.runInContext(readFileSync('lib/native-i18n.js', 'utf8'), ctx);
+  const { uiText } = ctx.__agyI18n;
+
+  const extraPairs = [
+    ['Office 文档', 'Office 文檔', 'Office document'],
+    ['检测到文档更新，已刷新预览', '檢測到文檔更新，已重新整理預覽', 'Document updated, preview reloaded'],
+    ['已引用文件并复制选中内容', '已引用檔案並複製選中內容', 'Attached & copied excerpt'],
+    ['引用到输入框失败', '引用到輸入框失敗', 'Failed to attach'],
+    ['高保真 PDF（需本机 LibreOffice）', '高保真 PDF（需本機 LibreOffice）', 'High-Fidelity PDF (Requires LibreOffice)'],
+    ['搜索…', '搜尋…', 'Search…'],
+    ['清除搜索', '清除搜尋', 'Clear'],
+    ['立即刷新', '立即重新整理', 'Reload'],
+    ['Office 文档预览', 'Office 文檔預覽', 'Office preview'],
+    ['LibreOffice 高保真 PDF 兜底', 'LibreOffice 高保真 PDF 兜底', 'LibreOffice high-fidelity PDF'],
+    ['预览表格', '預覽表格', 'Preview spreadsheet'],
+    ['预览文档', '預覽文檔', 'Preview document'],
+    [
+      '在 Antigravity 原生文件标签页中直接预览 Excel（.xlsx / .csv / .tsv）与 Word（.docx）文档，无需切换应用。',
+      '在 Antigravity 原生檔案分頁中直接預覽 Excel（.xlsx / .csv / .tsv）與 Word（.docx）文檔，無需切換應用。',
+      'Preview Excel (.xlsx, .csv, .tsv) and Word (.docx) files inside Antigravity without leaving the window.'
+    ],
+    [
+      '检测到本机 LibreOffice（soffice）时支持切换到高保真 PDF 视图，并自动预览 .doc / .xls 旧格式。',
+      '檢測到本機 LibreOffice（soffice）時支援切換到高保真 PDF 檢視，並自動預覽 .doc / .xls 舊格式。',
+      'Use local LibreOffice (soffice) to render .doc / .xls and optional high-fidelity PDF views.'
+    ]
+  ];
+
+  for (const [zh, tw, en] of extraPairs) {
+    assert.equal(uiText(zh, en, 'zh-CN'), zh);
+    assert.equal(uiText(zh, en, 'zh-TW'), tw);
+    assert.equal(uiText(zh, en, 'en'), en);
+    assert.doesNotMatch(zh, forbiddenDot);
+    assert.doesNotMatch(tw, forbiddenDot);
+    assert.doesNotMatch(en, forbiddenDot);
+  }
+
+  const allOfficeKeys = [
+    ...Object.values(OFFICE_SIDECAR_MESSAGES),
+    ...extraPairs.map(([, , en]) => en)
+  ];
+
+  for (const lang of packLanguages) {
+    const pack = getLocalePack(lang);
+    ctx.__agyLocalePack = pack;
+    for (const en of allOfficeKeys) {
+      assert.ok(Object.hasOwn(pack.uiEntries, en) && pack.uiEntries[en]?.trim(), `${lang}: missing Office uiEntries[${en}]`);
+      assert.doesNotMatch(pack.uiEntries[en], forbiddenDot, `${lang}: forbidden dot in Office uiEntries[${en}]`);
+    }
+    const html = renderOfficePreviewHtml({ version: '2.20.0-beta.1', language: lang });
+    assert.ok(html.includes(pack.uiEntries['Office Preview']), `${lang}: sidecar HTML did not localize title`);
+    const copyJsonMatch = html.match(/const T = (\{[^\n]+\});/);
+    assert.ok(copyJsonMatch, `${lang}: missing copy payload in sidecar HTML`);
+    for (const val of Object.values(JSON.parse(copyJsonMatch[1]))) {
+      assert.doesNotMatch(String(val), forbiddenDot, `${lang}: forbidden dot in rendered sidecar copy`);
+    }
+  }
+
+  for (const [lang, expectedTitle] of [['zh-CN', 'Office 预览'], ['zh-TW', 'Office 預覽'], ['en', 'Office Preview']]) {
+    const html = renderOfficePreviewHtml({ version: '2.20.0-beta.1', language: lang });
+    assert.ok(html.includes(expectedTitle), `${lang}: expected ${expectedTitle}`);
   }
 });

@@ -11410,3 +11410,188 @@ test('PR #196 & Issue #208 native-ui wiring: zero-injection lazy-load when disab
 
   p.context.__agyPowertools.dispose();
 });
+
+test('PR #164 Office Preview lazy-loads only when enabled, guards in-flight ensureLoaded against disable/dispose races, and gates file context menu', async () => {
+  const hostCalls = [];
+  const timeoutsRecorded = [];
+  const renderedTrees = [];
+  let env = null;
+  let stored = {
+    enabled: true,
+    fileContextMenu: true,
+    officePreview: false,
+    officeLibreOfficePdf: false,
+    language: 'en'
+  };
+  let deferEnsureLoaded = false;
+  let resolveDeferredEnsure = null;
+  let officeSyncCalls = 0;
+  let officeOpenCalls = 0;
+  let officeDisposeCalls = 0;
+
+  const p = page(true);
+  p.document.body.appendChild = child => p.document.body.append(child);
+  const activeOfficeTab = {
+    getAttribute: name => name === 'data-testid' ? 'tab-file__sheet.xlsx' : null,
+    textContent: 'sheet.xlsx'
+  };
+  p.document.querySelectorAll = sel => {
+    if (String(sel).includes('[role="tab"]')) return [activeOfficeTab];
+    return [];
+  };
+  p.context.window = { addEventListener() {}, innerWidth: 1280, innerHeight: 800 };
+  p.context.setTimeout = (_fn, ms) => { timeoutsRecorded.push(ms); return timeoutsRecorded.length; };
+  p.context.clearTimeout = () => {};
+  p.context.React = {
+    createElement: (type, props, ...children) => ({ type, props: props || {}, children }),
+    Fragment: Symbol('Fragment'),
+    useState: init => [typeof init === 'function' ? init() : init, () => {}],
+    useRef: init => ({ current: init }),
+    useEffect: () => {},
+    useLayoutEffect: () => {}
+  };
+  p.context.ReactDOM = {
+    createRoot: () => ({
+      render(tree) { renderedTrees.push(tree); },
+      unmount() {}
+    })
+  };
+  p.context.HC = props => props?.children;
+  p.context.IC = 'IC';
+  p.context.JC = 'JC';
+  p.context.KC = 'KC';
+  p.context.GC = 'GC';
+  p.context.dq = 'dq';
+  p.context.__agyPanels = value => { env = value; return { Page: () => null, Sidebar: () => null, dispose() {} }; };
+  p.context.__agyNativeAdapter.installPage = () => true;
+  p.context.__agyNativeAdapter.wrap = tree => tree;
+  p.context.__agyInitialSettings = { ...stored };
+
+  const installMockOfficeModule = () => {
+    p.context.__agyLoadOfficeVendor = () => ({});
+    p.context.__agyOfficePreview = {
+      sync() { officeSyncCalls++; return true; },
+      async openNativeTabOrSync() { officeOpenCalls++; return true; },
+      isActive() { return officeSyncCalls > 0 || officeOpenCalls > 0; },
+      dispose() { officeDisposeCalls++; }
+    };
+  };
+
+  p.context.__agyPowertoolsHost = raw => {
+    const req = JSON.parse(raw);
+    hostCalls.push(req);
+    queueMicrotask(() => {
+      if (req.method === 'settings.get') {
+        p.context.__agyPowertoolsReceive(req.id, { ...stored });
+      } else if (req.method === 'settings.set') {
+        stored = { ...stored, ...req.settings };
+        p.context.__agyPowertoolsReceive(req.id, { ...stored });
+      } else if (req.method === 'office.ensureLoaded') {
+        if (deferEnsureLoaded) {
+          resolveDeferredEnsure = () => {
+            if (p.context.__agyPowertools?.settings?.enabled && p.context.__agyPowertools?.settings?.officePreview === true) {
+              installMockOfficeModule();
+            }
+            p.context.__agyPowertoolsReceive?.(req.id, { ok: true });
+          };
+          return;
+        }
+        installMockOfficeModule();
+        p.context.__agyPowertoolsReceive(req.id, { ok: true });
+      } else {
+        p.context.__agyPowertoolsReceive(req.id, { ok: true, apps: [] });
+      }
+    });
+  };
+
+  vm.runInContext(source, p.context);
+  await new Promise(r => setImmediate(r));
+  await new Promise(r => setImmediate(r));
+
+  // 1. Zero office.ensureLoaded calls while officePreview is false, even with an active .xlsx tab
+  assert.equal(hostCalls.some(c => c.method === 'office.ensureLoaded'), false);
+
+  const findTestId = (node, testId) => {
+    if (!node || typeof node !== 'object') return null;
+    if (Array.isArray(node)) return node.map(c => findTestId(c, testId)).find(Boolean) || null;
+    if (typeof node.type === 'function') {
+      return findTestId(node.type({ ...(node.props || {}), children: node.children }), testId);
+    }
+    if (node.props?.['data-testid'] === testId) return node;
+    for (const child of node.children || []) {
+      const hit = Array.isArray(child)
+        ? child.map(c => findTestId(c, testId)).find(Boolean)
+        : findTestId(child, testId);
+      if (hit) return hit;
+    }
+    return null;
+  };
+
+  const contextMenuHandler = p.callbacks.get('contextmenu')[0];
+  const makeLinkTarget = uri => ({
+    closest: sel => String(sel).includes('a[href^="file://"]')
+      ? { getAttribute: attr => attr === 'href' ? uri : null }
+      : null
+  });
+
+  // 2. Context menu omits Office Preview item when officePreview is false
+  renderedTrees.length = 0;
+  contextMenuHandler({
+    clientX: 20, clientY: 30,
+    target: makeLinkTarget('file:///ws/sheet.xlsx'),
+    preventDefault() {}, stopPropagation() {}
+  });
+  assert.equal(findTestId(renderedTrees.at(-1), 'agy-file-office-preview'), null);
+
+  // 3. In-flight ensureLoaded race: turning officePreview off before ensureLoaded resolves must NOT mount/sync/open
+  deferEnsureLoaded = true;
+  await env.change({ officePreview: true });
+  assert.equal(hostCalls.filter(c => c.method === 'office.ensureLoaded').length, 1);
+  assert.ok(timeoutsRecorded.includes(15000));
+
+  // Context menu shows Preview spreadsheet / Preview document when officePreview is true
+  renderedTrees.length = 0;
+  contextMenuHandler({
+    clientX: 20, clientY: 30,
+    target: makeLinkTarget('file:///ws/sheet.xlsx'),
+    preventDefault() {}, stopPropagation() {}
+  });
+  const sheetMenuItem = findTestId(renderedTrees.at(-1), 'agy-file-office-preview');
+  assert.ok(sheetMenuItem);
+  assert.deepEqual(sheetMenuItem.children, ['Preview spreadsheet']);
+
+  renderedTrees.length = 0;
+  contextMenuHandler({
+    clientX: 20, clientY: 30,
+    target: makeLinkTarget('file:///ws/spec.docx'),
+    preventDefault() {}, stopPropagation() {}
+  });
+  const docMenuItem = findTestId(renderedTrees.at(-1), 'agy-file-office-preview');
+  assert.ok(docMenuItem);
+  assert.deepEqual(docMenuItem.children, ['Preview document']);
+
+  // Turn officePreview off BEFORE in-flight ensureLoaded resolves (even if module was injected just before toggle)
+  installMockOfficeModule();
+  await env.change({ officePreview: false });
+  assert.ok(officeDisposeCalls >= 1);
+  resolveDeferredEnsure();
+  await new Promise(r => setImmediate(r));
+  await new Promise(r => setImmediate(r));
+  assert.equal(officeSyncCalls, 0);
+  assert.equal(officeOpenCalls, 0);
+  delete p.context.__agyOfficePreview;
+  delete p.context.__agyLoadOfficeVendor;
+
+  // 4. In-flight ensureLoaded race on dispose(): late response cleans up globals and never mounts
+  resolveDeferredEnsure = null;
+  await env.change({ officePreview: true });
+  assert.equal(typeof resolveDeferredEnsure, 'function');
+  p.context.__agyPowertools.dispose();
+  resolveDeferredEnsure();
+  await new Promise(r => setImmediate(r));
+  await new Promise(r => setImmediate(r));
+  assert.equal(officeSyncCalls, 0);
+  assert.equal(officeOpenCalls, 0);
+  assert.equal(p.context.__agyOfficePreview, undefined);
+  assert.equal(p.context.__agyLoadOfficeVendor, undefined);
+});

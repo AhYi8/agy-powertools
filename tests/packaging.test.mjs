@@ -357,3 +357,21 @@ test('PR #196 package manifest includes lib/prompt-enhancer.mjs and validatePack
   };
   assert.throws(() => validatePackage(withoutEnhancer), /lib\/prompt-enhancer\.mjs/);
 });
+
+test('PR #164 package manifest includes all 4 Office Preview modules and validatePackage enforces each as required', () => {
+  const paths = new Set(bundle.files.map(f => f.path));
+  const officeRequired = [
+    'lib/office-preview.mjs',
+    'lib/office-preview-vendor.js',
+    'lib/native-office-preview.js',
+    'lib/sidecar-office-ui.mjs'
+  ];
+  for (const requiredPath of officeRequired) {
+    assert.equal(paths.has(requiredPath), true, `missing ${requiredPath} in bundle`);
+    const missingOne = {
+      ...bundle,
+      files: bundle.files.filter(f => f.path !== requiredPath)
+    };
+    assert.throws(() => validatePackage(missingOne), new RegExp(requiredPath.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  }
+});

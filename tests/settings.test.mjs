@@ -1571,3 +1571,54 @@ test('PR #196 hardened prompt enhancer settings default safely, clamp instructio
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('PR #164 Office Preview settings default to false, validate as booleans, and stay non-portable across export/import', () => {
+  assert.equal(DEFAULT_SETTINGS.officePreview, false);
+  assert.equal(DEFAULT_SETTINGS.officeLibreOfficePdf, false);
+  assert.equal(NON_PORTABLE_SETTING_KEYS.has('officePreview'), true);
+  assert.equal(NON_PORTABLE_SETTING_KEYS.has('officeLibreOfficePdf'), true);
+
+  const dir = mkdtempSync(join(tmpdir(), 'agy-office-settings-'));
+  try {
+    const store = createSettingsStore(dir);
+    assert.equal(store.get().officePreview, false);
+    assert.equal(store.get().officeLibreOfficePdf, false);
+
+    const enabled = store.set({ officePreview: true, officeLibreOfficePdf: true });
+    assert.equal(enabled.officePreview, true);
+    assert.equal(enabled.officeLibreOfficePdf, true);
+    assert.equal(createSettingsStore(dir).get().officePreview, true);
+    assert.equal(createSettingsStore(dir).get().officeLibreOfficePdf, true);
+
+    const before = readFileSync(join(dir, 'settings.json'), 'utf8');
+    for (const bad of [
+      { officePreview: 'true' },
+      { officePreview: 1 },
+      { officePreview: null },
+      { officeLibreOfficePdf: 'false' },
+      { officeLibreOfficePdf: 0 },
+      { officeLibreOfficePdf: {} }
+    ]) {
+      assert.throws(() => store.set(bad), /设置/, `expected throw for ${JSON.stringify(bad)}`);
+    }
+    assert.equal(readFileSync(join(dir, 'settings.json'), 'utf8'), before);
+
+    const exported = exportSettingsPayload(store.get(), { pluginVersion: '2.20.0-beta.1' });
+    assert.equal(Object.hasOwn(exported.settings, 'officePreview'), false);
+    assert.equal(Object.hasOwn(exported.settings, 'officeLibreOfficePdf'), false);
+
+    const imported = sanitizeImportedSettings({
+      format: SETTINGS_EXPORT_FORMAT,
+      schemaVersion: SETTINGS_EXPORT_SCHEMA_VERSION,
+      settings: {
+        officePreview: true,
+        officeLibreOfficePdf: true,
+        compact: false
+      }
+    });
+    assert.deepEqual(imported.patch, { compact: false });
+    assert.deepEqual(imported.skippedKeys.sort(), ['officeLibreOfficePdf', 'officePreview']);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

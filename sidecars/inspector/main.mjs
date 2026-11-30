@@ -9,6 +9,7 @@ import { createSettingsStore, DEFAULT_SETTINGS } from '../../lib/settings.mjs';
 import { createExchangeRateStore } from '../../lib/pricing.mjs';
 import { configureLaunchers, createColdStartRelaunchCoordinator, isRemoteSshEnvironment, manualLaunchCommand, maybePromptPostUpdateRelaunch, recordDebugPortReady, recordProxyReady, resetProxyAutoRelaunchCircuit, scheduleRelaunchWithDebugPort, verifyRelaunchStarted } from '../../lib/launcher.mjs';
 import { checkProxyPortOpen, inspectProxyRuntime } from '../../lib/proxy.mjs';
+import { createOfficePdfConverter } from '../../lib/office-preview.mjs';
 import { startSidecarWebUi } from '../../lib/sidecar-ui.mjs';
 import { checkForUpdates } from '../../lib/updates.mjs';
 import { startUpdate, updateStatus } from '../../lib/update-manager.mjs';
@@ -87,11 +88,13 @@ if (isDirectRun) {
       void attemptBootProxy(0);
     }
   }
+  const officePdfConverter = createOfficePdfConverter({ cacheDir: join(paths.data, 'office-preview-cache') });
   const stop = startNativeIntegration({
     parseSessionData,
     dataDir: paths.data,
     fxStore,
     home: paths.home,
+    officePdfConverter,
     onDebugPortReady() {
       const wasConnected = everConnectedDebugPort;
       everConnectedDebugPort = true;
@@ -154,6 +157,7 @@ if (isDirectRun) {
         language: current.language || DEFAULT_SETTINGS.language,
         platform: process.platform,
         macAutoRelaunch: current.macAutoRelaunch !== false,
+        officePreview: !remoteSsh && current.enabled !== false && current.officePreview === true,
         mode: remoteSsh ? 'ssh-remote' : 'local',
         manualCommand: remoteSsh ? '' : manualLaunchCommand({ home: paths.home }),
         proxy: remoteSsh ? null : inspectProxyRuntime(current, process.env),
@@ -179,6 +183,7 @@ if (isDirectRun) {
       }
       const next = settings.set(nextPatch);
       if (prev.betaThinkingTranslate && !next.betaThinkingTranslate) stop.purgeTranslateCache?.();
+      if ((prev.officePreview && !next.officePreview) || (prev.enabled && !next.enabled)) stop.disposeOfficePreview?.();
       stop.syncTitleRenamer?.();
       if (next.currency === 'CNY') void fxStore.refresh().catch(() => {});
       return next;
@@ -188,7 +193,11 @@ if (isDirectRun) {
       return checkForUpdates({ currentVersion: version, channel: current.updateChannel, language: current.language, home: paths.home });
     },
     onInstallUpdate: ({ version: expectedVersion } = {}) => startUpdate({ currentVersion: version, expectedVersion, channel: settings.get().updateChannel, home: paths.home }),
-    onUpdateStatus: () => updateStatus(paths.home, version)
+    onUpdateStatus: () => updateStatus(paths.home, version),
+    officePdfConverter,
+    getAllowedWorkspaceRoots: () => remoteSsh ? [] : stop.getAllowedWorkspaceRoots(),
+    isOfficePreviewEnabled: () => !remoteSsh && Boolean(settings.get().enabled && settings.get().officePreview),
+    isLibreOfficeEnabled: () => !remoteSsh && Boolean(settings.get().enabled && settings.get().officePreview && settings.get().officeLibreOfficePdf)
   }).catch(() => async () => {});
   const close = await serveRuntime({ directory: join(paths.data, 'runtime'), version, stop, health: stop.health });
   for (const event of ['SIGINT', 'SIGTERM']) process.on(event, async () => { await stop(); await closeWebUi(); await close(); process.exit(0); });

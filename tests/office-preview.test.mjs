@@ -33,6 +33,9 @@ import {
   statOfficeFile
 } from '../lib/office-preview.mjs';
 import { createOfficePreviewRequestHandler, renderOfficePreviewHtml } from '../lib/sidecar-office-ui.mjs';
+import { startNativeIntegration } from '../lib/native-host.mjs';
+import { createSettingsStore } from '../lib/settings.mjs';
+import { startSidecarWebUi } from '../lib/sidecar-ui.mjs';
 
 function buildZip(entries, { overrideUncompressedSize } = {}) {
   const locals = [];
@@ -1159,4 +1162,234 @@ test('parseDelimitedBuffer decodes GB18030 Chinese CSV bytes cleanly', () => {
   assert.equal(parsed.rows[0].cells[1].v, '数量');
   assert.equal(parsed.rows[1].cells[0].v, '测试');
   assert.equal(parsed.rows[1].cells[1].v, '123');
+});
+
+test('startNativeIntegration gates office.ensureLoaded & OFFICE_PREVIEW_RPC_METHODS on officePreview, blocks SSH fail-closed, and enforces host-owned workspace roots', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'agy-office-host-'));
+  const dataDir = join(root, 'data');
+  const wsDir = join(root, 'workspace');
+  const outsideDir = join(root, 'outside');
+  mkdirSync(dataDir, { recursive: true });
+  mkdirSync(wsDir, { recursive: true });
+  mkdirSync(outsideDir, { recursive: true });
+
+  const insideCsv = join(wsDir, 'sales.csv');
+  const outsideCsv = join(outsideDir, 'secret.csv');
+  writeFileSync(insideCsv, 'Item,Qty\nBook,3\n', 'utf8');
+  writeFileSync(outsideCsv, 'Secret,Value\nToken,xyz\n', 'utf8');
+
+  const portFile = join(root, 'DevToolsActivePort');
+  writeFileSync(portFile, '19222\n/devtools/browser\n', 'utf8');
+  const settings = createSettingsStore(dataDir);
+  const origin = 'https://127.0.0.1:41999';
+  let currentTitle = 'Project - Antigravity';
+  let currentSshKind = '';
+  let currentSshHost = '';
+  let receiveEvent = null;
+  let lastReply = null;
+  const evaluatedExpressions = [];
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async url => {
+    if (String(url) === 'http://127.0.0.1:19222/json/list') {
+      return Response.json([{
+        id: 'win-1',
+        type: 'page',
+        title: currentTitle,
+        url: `${origin}/c/conv-office-1`,
+        webSocketDebuggerUrl: 'ws://127.0.0.1:19222/devtools/page/win-1'
+      }]);
+    }
+    return new Response('', { status: 404 });
+  };
+
+  let stopHost = null;
+  try {
+    stopHost = startNativeIntegration({
+      parseSessionData: cid => ({
+        conversationId: cid,
+        workspace: { path: wsDir },
+        turns: [],
+        requests: [],
+        errors: []
+      }),
+      portFile,
+      dataDir,
+      home: root,
+      settings,
+      wsl: false,
+      onStatus() {},
+      discover: async () => [],
+      officePdfConverter: createOfficePdfConverter({
+        cacheDir: join(dataDir, 'office-cache'),
+        detect: () => ({ available: false, path: '' })
+      }),
+      connect: async () => ({
+        socket: { addEventListener() {}, close() {} },
+        onEvent(fn) { receiveEvent = fn; },
+        async send(method, params) {
+          if (method === 'Page.getFrameTree') return { frameTree: { frame: { id: 'main-frame' } } };
+          if (method === 'Page.addScriptToEvaluateOnNewDocument') return { identifier: 's1' };
+          if (method === 'Runtime.evaluate') {
+            const expr = String(params?.expression || '');
+            evaluatedExpressions.push(expr);
+            if (expr.includes('navigator.userAgent') && expr.includes('isHub')) {
+              return { result: { value: { ua: 'Antigravity/2.36.0', isHub: true, sshKind: currentSshKind, sshHost: currentSshHost, title: currentTitle } } };
+            }
+            if (expr.includes('workspaceUris')) {
+              return { result: { value: { cid: 'conv-office-1', uris: [pathToFileURL(wsDir).href] } } };
+            }
+            if (expr.startsWith('globalThis.__agyPowertoolsReceive?.(')) {
+              const jsonStart = expr.indexOf(',') + 1;
+              const jsonEnd = expr.lastIndexOf(')');
+              lastReply = JSON.parse(expr.slice(jsonStart, jsonEnd));
+              return { result: { value: true } };
+            }
+            return { result: { value: true } };
+          }
+          return {};
+        }
+      })
+    });
+
+    await stopHost.ready;
+    await receiveEvent({
+      method: 'Runtime.executionContextCreated',
+      params: { context: { id: 1, origin, auxData: { isDefault: true, frameId: 'main-frame' } } }
+    });
+
+    const callRpc = async (id, method, extra = {}) => {
+      lastReply = undefined;
+      await receiveEvent({
+        method: 'Runtime.bindingCalled',
+        params: {
+          name: '__agyPowertoolsHost',
+          executionContextId: 1,
+          payload: JSON.stringify({ id, method, ...extra })
+        }
+      });
+      return lastReply;
+    };
+
+    // 1. Default officePreview=false: ensureLoaded returns disabled without injecting vendor, RPC throws disabled
+    const evalCountBefore = evaluatedExpressions.length;
+    const disabledEnsure = await callRpc(1, 'office.ensureLoaded');
+    assert.deepEqual(disabledEnsure, { ok: false, error: 'Office preview is disabled' });
+    const injectedWhileDisabled = evaluatedExpressions.slice(evalCountBefore).some(e => e.includes('__agyLoadOfficeVendor'));
+    assert.equal(injectedWhileDisabled, false);
+
+    const disabledParse = await callRpc(2, 'office.parseExcel', { uri: pathToFileURL(insideCsv).href });
+    assert.match(String(disabledParse?.error || ''), /关闭/);
+
+    // 2. Enable officePreview=true: ensureLoaded injects vendor + UI; inside-workspace succeeds; spoofed roots rejected
+    settings.set({ officePreview: true, officeLibreOfficePdf: false });
+    const enabledEnsure = await callRpc(3, 'office.ensureLoaded');
+    assert.deepEqual(enabledEnsure, { ok: true });
+    assert.equal(evaluatedExpressions.some(e => e.includes('__agyLoadOfficeVendor') && e.includes('__agyOfficePreview')), true);
+
+    const caps = await callRpc(4, 'office.capabilities');
+    assert.equal(caps.libreOfficeEnabled, false);
+    assert.equal(caps.libreOfficeAvailable, false);
+
+    const insideRes = await callRpc(5, 'office.parseExcel', { uri: pathToFileURL(insideCsv).href });
+    assert.equal(insideRes.error, undefined);
+    assert.equal(insideRes.rows[0].cells[0].v, 'Item');
+    assert.equal(insideRes.rows[1].cells[0].v, 'Book');
+
+    const spoofedOutside = await callRpc(6, 'office.parseExcel', {
+      uri: pathToFileURL(outsideCsv).href,
+      allowedWorkspaceRoots: [outsideDir],
+      workspaceUris: [pathToFileURL(outsideDir).href]
+    });
+    assert.ok(spoofedOutside?.error, 'caller-supplied workspace roots must be ignored');
+
+    // 3. Remote SSH window title fail-closed on both ensureLoaded and RPCs
+    currentTitle = 'Project [SSH: prod-box]';
+    await stopHost.check();
+    const sshEnsure = await callRpc(7, 'office.ensureLoaded');
+    assert.equal(sshEnsure.ok, false);
+    assert.match(sshEnsure.error, /SSH/i);
+
+    const sshParse = await callRpc(8, 'office.parseExcel', { uri: pathToFileURL(insideCsv).href });
+    assert.match(String(sshParse?.error || ''), /SSH/);
+    assert.deepEqual(await stopHost.getAllowedWorkspaceRoots(), []);
+  } finally {
+    await stopHost?.();
+    globalThis.fetch = originalFetch;
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('startSidecarWebUi mounts Office Preview routes ahead of generic routes, refuses all Office endpoints when disabled, and uses host-owned workspace roots', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'agy-office-sidecar-'));
+  const wsDir = join(root, 'ws');
+  const outsideDir = join(root, 'outside');
+  mkdirSync(wsDir, { recursive: true });
+  mkdirSync(outsideDir, { recursive: true });
+  writeFileSync(join(wsDir, 'budget.csv'), 'Name,Amount\nCompute,42\n', 'utf8');
+  writeFileSync(join(outsideDir, 'leak.csv'), 'Secret,1\n', 'utf8');
+
+  const probeServer = createServer();
+  const port = await new Promise((resolve, reject) => {
+    probeServer.once('error', reject);
+    probeServer.listen(0, '127.0.0.1', () => {
+      const addr = probeServer.address();
+      probeServer.close(() => resolve(addr.port));
+    });
+  });
+
+  let officeEnabled = false;
+  let currentLang = 'fr';
+  const token = 'sidecar-test-token-164';
+  const closeWebUi = await startSidecarWebUi({
+    port,
+    token,
+    version: '2.20.0-beta.1',
+    getStatus: async () => ({ healthy: true, enabled: true, language: currentLang }),
+    getAllowedWorkspaceRoots: () => [wsDir],
+    isOfficePreviewEnabled: () => officeEnabled,
+    isLibreOfficeEnabled: () => false,
+    officePdfConverter: createOfficePdfConverter({
+      cacheDir: join(root, 'office-cache'),
+      detect: () => ({ available: false, path: '' })
+    })
+  });
+
+  try {
+    const base = `http://127.0.0.1:${port}`;
+    // Unauthorized requests rejected with 401
+    assert.equal((await fetch(`${base}/office-preview`)).status, 401);
+    assert.equal((await fetch(`${base}/api/office/list`, { method: 'POST' })).status, 401);
+
+    // Disabled gate refuses /office-preview, /office-vendor.js, and /api/office/* with 403
+    assert.equal((await fetch(`${base}/office-preview?token=${token}`)).status, 403);
+    assert.equal((await fetch(`${base}/office-vendor.js`)).status, 403);
+    assert.equal((await fetch(`${base}/api/office/list`, {
+      method: 'POST',
+      headers: { 'x-sidecar-token': token, 'content-type': 'application/json' },
+      body: '{}'
+    })).status, 403);
+
+    // Enabled gate serves localized HTML, vendor bundle, and enforces host-owned roots
+    officeEnabled = true;
+    const htmlRes = await fetch(`${base}/office-preview?token=${token}`);
+    assert.equal(htmlRes.status, 200);
+    const html = await htmlRes.text();
+    assert.match(html, /Aperçu Office/);
+
+    const vendorRes = await fetch(`${base}/office-vendor.js`);
+    assert.equal(vendorRes.status, 200);
+    assert.match(await vendorRes.text(), /__agyLoadOfficeVendor/);
+
+    const listRes = await fetch(`${base}/api/office/list`, {
+      method: 'POST',
+      headers: { 'x-sidecar-token': token, 'content-type': 'application/json' },
+      body: JSON.stringify({ workspaceUris: [outsideDir], allowedWorkspaceRoots: [outsideDir] })
+    });
+    assert.equal(listRes.status, 200);
+    const listData = await listRes.json();
+    assert.deepEqual(listData.files.map(f => f.name), ['budget.csv']);
+  } finally {
+    await closeWebUi();
+    rmSync(root, { recursive: true, force: true });
+  }
 });
