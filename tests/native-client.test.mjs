@@ -28,8 +28,11 @@ test('sidebar title prefixes use the creation date and known project without upd
   assert.equal(typeof adapter.workspaceUris, 'function');
   assert.equal(typeof adapter.readComposerDraft, 'function');
   const prefixes = adapter.sidebarTitlePrefixes(['a', 'b', 'c', 'd', 'e', 'f']);
-  assert.deepEqual(Object.fromEntries(prefixes), {
-    a: '12-01 Example project｜', b: '12-01 Docs project｜', c: '12-01 ', e: '12-01 '
+  assert.deepEqual(JSON.parse(JSON.stringify(Object.fromEntries(prefixes))), {
+    a: { date: '12-01', project: 'Example project' },
+    b: { date: '12-01', project: 'Docs project' },
+    c: { date: '12-01', project: '' },
+    e: { date: '12-01', project: '' }
   });
   assert.equal(state.trajectorySummaries.summaries.a.annotations.title, 'Write release notes');
   assert.deepEqual(Object.fromEntries(adapter.sidebarTitlePrefixes(null)), {});

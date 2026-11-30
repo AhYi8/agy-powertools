@@ -424,7 +424,7 @@ test('Issue #218 defaults are off with zero conversation-view observer/listeners
   // Verify densityStyle includes PR #216 title prefix rule and panels include new toggles without forbidden dots
   const styleEls = h.document.head.children.filter(el => el.dataset?.agyDensityStyle === '');
   assert.equal(styleEls.length, 1);
-  assert.match(styleEls[0].textContent, /\[data-agy-sidebar-title-prefix\]::before\{content:attr\(data-agy-sidebar-title-prefix\)\}/);
+  assert.match(styleEls[0].textContent, /\[data-agy-sidebar-title-prefix\]::before\{content:attr\(data-agy-sidebar-title-prefix\);color:var\(--muted-foreground\);opacity:\.78;font-weight:var\(--agy-fw-normal,400\);font-variant-numeric:tabular-nums;margin-right:6px\}/);
   assert.match(panelsSrc, /id:'sidebarTitleContext'/);
   assert.match(panelsSrc, /id:'autoExpandThinking'/);
   assert.match(panelsSrc, /id:'autoCollapseMcpTools'/);
