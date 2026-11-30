@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, truncateSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -14,14 +14,11 @@ import JSZip from 'jszip';
 import {
   classifyOfficeFile,
   columnIndexToLetters,
-  createOfficePdfConverter,
   createOfficePreviewRpcHandler,
-  detectLibreOffice,
   inspectDocxFile,
   isOfficeFile,
   listWorkspaceOfficeFiles,
   MAX_OFFICE_FILE_BYTES,
-  MAX_OFFICE_PDF_BYTES,
   MAX_ZIP_ENTRIES,
   MAX_ZIP_ENTRY_UNCOMPRESSED,
   parseDelimitedBuffer,
@@ -187,23 +184,17 @@ function buildSampleDocx({ text = 'Hello Office Preview', altChunk = false } = {
   return buildZip(entries);
 }
 
-test('classifyOfficeFile and columnIndexToLetters cover all Office extensions', () => {
-  assert.equal(isOfficeFile('file:///tmp/report.xlsx?x=1#A1'), true);
-  assert.equal(isOfficeFile('/tmp/legacy.doc'), true);
-  assert.equal(isOfficeFile('/tmp/readme.md'), false);
-
-  const xlsxMeta = classifyOfficeFile('/tmp/a.xlsx');
-  assert.equal(xlsxMeta.kind, 'spreadsheet');
-  assert.equal(xlsxMeta.nativeSupported, true);
-  assert.equal(xlsxMeta.requiresLibreOffice, false);
-
-  const xlsMeta = classifyOfficeFile('/tmp/old.xls');
-  assert.equal(xlsMeta.kind, 'spreadsheet');
-  assert.equal(xlsMeta.requiresLibreOffice, true);
-
-  const docMeta = classifyOfficeFile('/tmp/old.doc');
-  assert.equal(docMeta.kind, 'document');
-  assert.equal(docMeta.requiresLibreOffice, true);
+test('classifyOfficeFile accepts only native preview formats and columnIndexToLetters handles Excel columns', () => {
+  assert.equal(isOfficeFile('file:///tmp/report.XLSX?x=1#A1'), true);
+  for (const [ext, kind] of [['xlsx', 'spreadsheet'], ['csv', 'spreadsheet'], ['tsv', 'spreadsheet'], ['docx', 'document']]) {
+    assert.deepEqual(classifyOfficeFile('/tmp/report.' + ext), {
+      supported: true, ext: '.' + ext, kind, format: ext
+    });
+  }
+  for (const ext of ['xls', 'doc', 'md']) {
+    assert.equal(isOfficeFile('file:///tmp/report.' + ext + '?line=1'), false);
+    assert.equal(classifyOfficeFile('/tmp/report.' + ext).supported, false);
+  }
 
   assert.equal(columnIndexToLetters(0), 'A');
   assert.equal(columnIndexToLetters(25), 'Z');
@@ -358,102 +349,6 @@ test('DOCX chunks serve only validated bytes matching the metadata digest', () =
   }
 });
 
-test('LibreOffice requires host opt-in, uses isolated snapshots, and binds cached PDFs by both hashes', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'agy-office-pdf-'));
-  const scope = { allowedWorkspaceRoots: [root] };
-  const options = { ...scope, allowLibreOffice: true };
-  try {
-    const seenCandidates = [];
-    const detected = detectLibreOffice({
-      platform: 'linux',
-      env: { AGY_LIBREOFFICE_PATH: './soffice', PATH: root },
-      isTrusted: candidate => { seenCandidates.push(candidate); return candidate === '/usr/bin/soffice'; }
-    });
-    assert.deepEqual(detected, { available: true, path: '/usr/bin/soffice' });
-    assert.deepEqual(seenCandidates, ['/usr/bin/soffice']);
-
-    const doc = join(root, 'sample.doc');
-    const xls = join(root, 'sample.xls');
-    writeFileSync(doc, 'legacy bytes');
-    writeFileSync(xls, 'legacy sheet');
-
-    const runs = [];
-    let forceOversize = false;
-    const converter = createOfficePdfConverter({
-      cacheDir: join(root, 'cache'),
-      detect: () => ({ available: true, path: join(root, 'mock-soffice') }),
-      tempRoot: root,
-      runExec: async (_exe, args, opts) => {
-        const profileUrl = args.find(a => a.startsWith('-env:UserInstallation=')).split('=')[1];
-        const profile = fileURLToPath(profileUrl);
-        const config = readFileSync(join(profile, 'user', 'registrymodifications.xcu'), 'utf8');
-        for (const setting of ['DisableMacrosExecution', 'DisableActiveContent', 'BlockUntrustedRefererLinks', 'Writer/Content/Update', 'Calc/Content/Update']) {
-          assert.ok(config.includes(setting));
-        }
-        if (process.platform !== 'win32') {
-          assert.equal(statSync(opts.cwd).mode & 0o777, 0o700);
-          assert.equal(statSync(profile).mode & 0o777, 0o700);
-        }
-        const input = args.at(-1);
-        assert.equal(dirname(input), opts.cwd);
-        assert.notEqual(input, doc);
-        const bytes = readFileSync(input);
-        const outDir = args[args.indexOf('--outdir') + 1];
-        const output = join(outDir, 'input.pdf');
-        runs.push({ args, opts, profile, bytes });
-        writeFileSync(output, Buffer.concat([Buffer.from('%PDF-1.4\n'), bytes]));
-        if (forceOversize) truncateSync(output, MAX_OFFICE_PDF_BYTES + 1);
-      }
-    });
-
-    assert.equal(converter.getCapabilities().libreOfficeAvailable, false);
-    for (const path of [doc, xls]) {
-      await assert.rejects(() => converter.convertToPdf(path, scope), /已在设置中关闭/);
-      await assert.rejects(() => converter.convertToPdf(path, { ...scope, allowLibreOffice: false }), /已在设置中关闭/);
-    }
-    assert.equal(runs.length, 0);
-    await assert.rejects(() => converter.convertToPdf(doc, { allowLibreOffice: true }), /工作区/);
-
-    const [first, concurrent] = await Promise.all([converter.convertToPdf(doc, options), converter.convertToPdf(doc, options)]);
-    assert.equal(runs.length, 1);
-    assert.equal(first.pdfPath, concurrent.pdfPath);
-    assert.equal(first.contentHash, createHash('sha256').update('legacy bytes').digest('hex'));
-    assert.equal(runs[0].bytes.toString(), 'legacy bytes');
-    assert.equal(runs[0].opts.windowsHide, true);
-    for (const flag of ['--headless', '--nologo', '--nodefault', '--norestore', '--nolockcheck']) {
-      assert.ok(runs[0].args.includes(flag));
-    }
-    assert.equal(existsSync(runs[0].profile), false);
-
-    const chunkOptions = { ...options, contentHash: first.contentHash, artifactHash: first.artifactHash };
-    const chunk = converter.readPdfChunk(doc, { ...chunkOptions, length: 5 });
-    assert.equal(Buffer.from(chunk.chunkBase64, 'base64').toString(), '%PDF-');
-    assert.throws(() => converter.readPdfChunk(doc, { ...chunkOptions, allowLibreOffice: false }), /已在设置中关闭/);
-    const now = new Date(Math.floor(Date.now() / 1000) * 1000);
-    utimesSync(doc, now, now);
-    assert.equal((await converter.convertToPdf(doc, options)).cached, true);
-    writeFileSync(doc, 'update bytes');
-    utimesSync(doc, now, now);
-    assert.throws(() => converter.readPdfChunk(doc, chunkOptions), /重新加载/);
-    const updated = await converter.convertToPdf(doc, options);
-    assert.equal(runs.length, 2);
-    assert.notEqual(updated.contentHash, first.contentHash);
-    assert.notEqual(updated.pdfPath, first.pdfPath);
-    assert.equal(updated.cached, false);
-
-    writeFileSync(updated.pdfPath, '%PDF-1.4\nunexpected replacement');
-    assert.throws(() => converter.readPdfFile(doc, {
-      ...options, contentHash: updated.contentHash, artifactHash: updated.artifactHash
-    }), /重新加载/);
-
-    forceOversize = true;
-    await assert.rejects(() => converter.convertToPdf(xls, options), /体积/);
-    assert.equal(existsSync(runs.at(-1).profile), false);
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
-});
-
 test('Sidecar enforces auth, host roots and live settings on all routes', async () => {
   const root = mkdtempSync(join(tmpdir(), 'agy-office-http-'));
   const workspace = join(root, 'workspace');
@@ -462,19 +357,22 @@ test('Sidecar enforces auth, host roots and live settings on all routes', async 
   mkdirSync(foreign);
   const xlsx = join(workspace, 'budget.xlsx');
   const docx = join(workspace, 'plan.docx');
-  const legacy = join(workspace, 'legacy.doc');
+  const legacyFiles = ['legacy.doc', 'legacy.xls'].map(name => join(workspace, name));
   const foreignDocx = join(foreign, 'foreign.docx');
   writeFileSync(xlsx, buildSampleXlsx());
   writeFileSync(docx, buildSampleDocx());
-  writeFileSync(legacy, 'legacy');
+  for (const legacy of legacyFiles) writeFileSync(legacy, 'legacy');
   writeFileSync(join(workspace, 'node_modules', 'pkg', 'ignored.xlsx'), buildSampleXlsx());
   writeFileSync(foreignDocx, buildSampleDocx());
 
   const scope = { allowedWorkspaceRoots: [pathToFileURL(workspace).href] };
   const listed = await listWorkspaceOfficeFiles(scope);
-  assert.equal(listed.length, 3);
+  assert.deepEqual(listed.map(file => file.name).sort(), ['budget.xlsx', 'plan.docx']);
   assert.ok(listed.every(f => !f.relativePath.includes('node_modules')));
   await assert.rejects(() => resolveWorkspaceScopedFilePath(foreignDocx, scope), /工作区/);
+  for (const legacy of legacyFiles) {
+    await assert.rejects(() => resolveWorkspaceScopedFilePath(legacy, scope), /不支持的 Office 文件格式/);
+  }
   const symlink = join(workspace, 'escape.docx');
   try { symlinkSync(foreignDocx, symlink); } catch {}
   if (existsSync(symlink)) await assert.rejects(() => resolveWorkspaceScopedFilePath(symlink, scope), /工作区/);
@@ -482,25 +380,12 @@ test('Sidecar enforces auth, host roots and live settings on all routes', async 
 
   const token = 'test-secret-token';
   let officeEnabled = true;
-  let libreOfficeEnabled = false;
-  let conversions = 0;
   const opened = [];
-  const officePdfConverter = createOfficePdfConverter({
-    cacheDir: join(root, 'cache'),
-    detect: () => ({ available: true, path: join(root, 'mock-soffice') }),
-    tempRoot: root,
-    runExec: async (_exe, args) => {
-      conversions++;
-      writeFileSync(join(args[args.indexOf('--outdir') + 1], 'input.pdf'), '%PDF-1.4\nfixture');
-    }
-  });
   const handle = createOfficePreviewRequestHandler({
     authorize: (req, url) => req.headers['x-sidecar-token'] === token || url.searchParams.get('token') === token,
     getAllowedWorkspaceRoots: () => scope.allowedWorkspaceRoots,
     isOfficePreviewEnabled: () => officeEnabled,
-    isLibreOfficeEnabled: () => libreOfficeEnabled,
     getLanguage: () => 'en',
-    officePdfConverter,
     openFile: async (uri, options) => { opened.push({ uri, ...options }); }
   });
   const server = createServer(async (req, res) => {
@@ -526,11 +411,14 @@ test('Sidecar enforces auth, host roots and live settings on all routes', async 
     for (const [, script] of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) new vm.Script(script);
     assert.equal((await fetch(base + '/office-vendor.js')).status, 200);
     assert.equal((await fetch(base + '/api/office/capabilities')).status, 401);
+    const capabilities = await get('/api/office/capabilities');
+    assert.equal(capabilities.status, 200);
+    assert.deepEqual(await capabilities.json(), { supportedExtensions: ['.xlsx', '.csv', '.tsv', '.docx'] });
 
     const supplied = { workspaceUris: [pathToFileURL(foreign).href], allowedWorkspaceRoots: [foreign] };
     const list = await (await post('list', supplied)).json();
     assert.equal(list.hasWorkspace, true);
-    assert.equal(list.files.length, 3);
+    assert.deepEqual(list.files.map(file => file.name).sort(), ['budget.xlsx', 'plan.docx']);
     assert.ok(list.files.every(file => file.path.startsWith(workspace)));
     for (const route of ['stat', 'excel', 'open', 'reveal']) {
       assert.equal((await post(route, { ...supplied, file: foreignDocx })).status, 403);
@@ -547,26 +435,12 @@ test('Sidecar enforces auth, host roots and live settings on all routes', async 
     assert.equal((await post('open', { file: docx })).status, 200);
     assert.deepEqual(opened, [{ uri: pathToFileURL(docx).href, action: 'open' }]);
 
-    assert.equal((await post('pdf', { file: legacy, allowLibreOffice: true })).status, 403);
-    assert.equal((await get('/api/office/pdf', { file: docx })).status, 403);
-    assert.equal(conversions, 0);
-    libreOfficeEnabled = true;
-    assert.equal((await post('pdf', { ...supplied, file: foreignDocx })).status, 403);
-    const conversion = await post('pdf', { file: docx });
-    assert.equal(conversion.status, 200);
-    const { contentHash, artifactHash } = await conversion.json();
-    assert.equal((await get('/api/office/pdf', { file: docx })).status, 422);
-    const pdf = await get('/api/office/pdf', { file: docx, contentHash, artifactHash });
-    assert.equal(pdf.status, 200);
-    assert.equal(pdf.headers.get('content-type'), 'application/pdf');
-    assert.equal(conversions, 1);
-
     officeEnabled = false;
-    for (const route of ['list', 'stat', 'excel', 'pdf', 'open', 'reveal']) {
+    for (const route of ['list', 'stat', 'excel', 'open', 'reveal']) {
       assert.equal((await post(route, { file: docx })).status, 403);
     }
-    for (const route of ['/office-preview', '/office-vendor.js', '/api/office/capabilities', '/api/office/file', '/api/office/pdf']) {
-      assert.equal((await get(route, { file: docx, contentHash, artifactHash })).status, 403);
+    for (const route of ['/office-preview', '/office-vendor.js', '/api/office/capabilities', '/api/office/file']) {
+      assert.equal((await get(route, { file: docx })).status, 403);
     }
 
     const localized = renderOfficePreviewHtml({ language: 'fr', text: (_zh, en) => en === 'Office Preview' ? 'Aperçu <Office>' : en });
@@ -578,7 +452,7 @@ test('Sidecar enforces auth, host roots and live settings on all routes', async 
   }
 });
 
-test('native Office RPC accepts scope and LibreOffice settings only from the host', async () => {
+test('native Office RPC accepts scope and preview settings only from the host', async () => {
   const root = mkdtempSync(join(tmpdir(), 'agy-office-rpc-'));
   try {
     const workspace = join(root, 'workspace');
@@ -596,8 +470,6 @@ test('native Office RPC accepts scope and LibreOffice settings only from the hos
     enabled = true;
     await assert.rejects(() => handle({ method: 'office.readDocxMeta', uri: pathToFileURL(outside).href,
       allowedWorkspaceRoots: [root] }), /工作区/);
-    await assert.rejects(() => handle({ method: 'office.convertPdf', uri: pathToFileURL(within).href,
-      allowLibreOffice: true }), /已在设置中关闭/);
     const uri = pathToFileURL(within).href;
     const { contentHash } = await handle({ method: 'office.readDocxMeta', uri });
     const chunk = await handle({ method: 'office.readDocxChunk', uri, contentHash });
@@ -865,13 +737,12 @@ test('native preview targets stable Tabs, pauses hidden watches, and cancels sta
     className: '',
     attrs: { 'data-tab-id': 'file__/Users/test/Desktop/报告.docx', title: '报告.docx' }
   });
-  const tabTs = createMockElement('button', {
-    className: '',
-    attrs: { 'data-tab-id': 'file__/Users/test/Desktop/app.ts', title: 'app.ts' }
-  });
+  const otherTabs = ['app.ts', 'legacy.doc', 'legacy.xls'].map(name => createMockElement('button', {
+    attrs: { 'data-tab-id': 'file__/Users/test/Desktop/' + name, title: name }
+  }));
   tabBar.appendChild(tabXlsx);
   tabBar.appendChild(tabDocx);
-  tabBar.appendChild(tabTs);
+  for (const tab of otherTabs) tabBar.appendChild(tab);
 
   const subbar = createMockElement('div', { className: 'group/file-row px-2' });
   const bodyOuter = createMockElement('div');
@@ -997,17 +868,19 @@ test('native preview targets stable Tabs, pauses hidden watches, and cancels sta
   onVisibilityChange();
   assert.equal(watchTimers().length, 1);
 
-  // 3. 切到非 Office Tab (.ts)：隐藏整个 host，保留 2 个 Tab 缓存
+  // Unsupported tabs leave the host detached and pause preview watches.
   tabDocx.className = '';
-  tabTs.className = 'bg-secondary';
-  assert.equal(api.sync(), false);
-  assert.equal(host.parentElement, null);
-  assert.equal(unmountCount, 0);
-  assert.equal(watchTimers().length, 0);
+  for (const tab of otherTabs) {
+    tab.className = 'bg-secondary';
+    assert.equal(api.sync(), false);
+    assert.equal(host.parentElement, null);
+    assert.equal(unmountCount, 0);
+    assert.equal(watchTimers().length, 0);
+    tab.className = '';
+  }
 
-  // 4. 关闭 .xlsx Tab 并切回 .docx Tab：应自动回收已关闭 Tab 的缓存实例
+  // Closing the workbook tab frees its cached preview.
   tabXlsx.remove();
-  tabTs.className = '';
   tabDocx.className = 'bg-secondary';
   assert.equal(api.sync(), true);
   assert.equal(unmountCount, 1);
@@ -1059,7 +932,7 @@ test('native preview targets stable Tabs, pauses hidden watches, and cancels sta
     assert.equal(args.contentHash, 'fixture');
     return { offset: 0, nextOffset: 2, totalBytes: 2, chunkBase64: 'YWI=' };
   } });
-  hooks[2]();
+  hooks[1]();
   const shouldMount = await pendingRender;
   assert.equal(shouldMount(), true);
 
@@ -1219,10 +1092,6 @@ test('startNativeIntegration gates office.ensureLoaded & OFFICE_PREVIEW_RPC_METH
       wsl: false,
       onStatus() {},
       discover: async () => [],
-      officePdfConverter: createOfficePdfConverter({
-        cacheDir: join(dataDir, 'office-cache'),
-        detect: () => ({ available: false, path: '' })
-      }),
       connect: async () => ({
         socket: { addEventListener() {}, close() {} },
         onEvent(fn) { receiveEvent = fn; },
@@ -1281,14 +1150,13 @@ test('startNativeIntegration gates office.ensureLoaded & OFFICE_PREVIEW_RPC_METH
     assert.match(String(disabledParse?.error || ''), /关闭/);
 
     // 2. Enable officePreview=true: ensureLoaded injects vendor + UI; inside-workspace succeeds; spoofed roots rejected
-    settings.set({ officePreview: true, officeLibreOfficePdf: false });
+    settings.set({ officePreview: true });
     const enabledEnsure = await callRpc(3, 'office.ensureLoaded');
     assert.deepEqual(enabledEnsure, { ok: true });
     assert.equal(evaluatedExpressions.some(e => e.includes('__agyLoadOfficeVendor') && e.includes('__agyOfficePreview')), true);
 
     const caps = await callRpc(4, 'office.capabilities');
-    assert.equal(caps.libreOfficeEnabled, false);
-    assert.equal(caps.libreOfficeAvailable, false);
+    assert.deepEqual(caps, { supportedExtensions: ['.xlsx', '.csv', '.tsv', '.docx'] });
 
     const insideRes = await callRpc(5, 'office.parseExcel', { uri: pathToFileURL(insideCsv).href });
     assert.equal(insideRes.error, undefined);
@@ -1346,12 +1214,7 @@ test('startSidecarWebUi mounts Office Preview routes ahead of generic routes, re
     version: '2.20.0-beta.1',
     getStatus: async () => ({ healthy: true, enabled: true, language: currentLang }),
     getAllowedWorkspaceRoots: () => [wsDir],
-    isOfficePreviewEnabled: () => officeEnabled,
-    isLibreOfficeEnabled: () => false,
-    officePdfConverter: createOfficePdfConverter({
-      cacheDir: join(root, 'office-cache'),
-      detect: () => ({ available: false, path: '' })
-    })
+    isOfficePreviewEnabled: () => officeEnabled
   });
 
   try {

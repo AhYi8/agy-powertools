@@ -2001,23 +2001,17 @@ test('PR #164 Office Preview UI, Settings, context menu, and Sidecar messages lo
     ['检测到文档更新，已刷新预览', '檢測到文檔更新，已重新整理預覽', 'Document updated, preview reloaded'],
     ['已引用文件并复制选中内容', '已引用檔案並複製選中內容', 'Attached & copied excerpt'],
     ['引用到输入框失败', '引用到輸入框失敗', 'Failed to attach'],
-    ['高保真 PDF（需本机 LibreOffice）', '高保真 PDF（需本機 LibreOffice）', 'High-Fidelity PDF (Requires LibreOffice)'],
     ['搜索…', '搜尋…', 'Search…'],
     ['清除搜索', '清除搜尋', 'Clear'],
     ['立即刷新', '立即重新整理', 'Reload'],
     ['Office 文档预览', 'Office 文檔預覽', 'Office preview'],
-    ['LibreOffice 高保真 PDF 兜底', 'LibreOffice 高保真 PDF 兜底', 'LibreOffice high-fidelity PDF'],
     ['预览表格', '預覽表格', 'Preview spreadsheet'],
     ['预览文档', '預覽文檔', 'Preview document'],
+    ['DOCX 渲染模块未就绪', 'DOCX 渲染模組未就緒', 'DOCX renderer not ready'],
     [
-      '在 Antigravity 原生文件标签页中直接预览 Excel（.xlsx / .csv / .tsv）与 Word（.docx）文档，无需切换应用。',
-      '在 Antigravity 原生檔案分頁中直接預覽 Excel（.xlsx / .csv / .tsv）與 Word（.docx）文檔，無需切換應用。',
-      'Preview Excel (.xlsx, .csv, .tsv) and Word (.docx) files inside Antigravity without leaving the window.'
-    ],
-    [
-      '检测到本机 LibreOffice（soffice）时支持切换到高保真 PDF 视图，并自动预览 .doc / .xls 旧格式。',
-      '檢測到本機 LibreOffice（soffice）時支援切換到高保真 PDF 檢視，並自動預覽 .doc / .xls 舊格式。',
-      'Use local LibreOffice (soffice) to render .doc / .xls and optional high-fidelity PDF views.'
+      '在 Antigravity 文件标签页中预览表格（.xlsx、.csv、.tsv）和 Word 文档（.docx）。',
+      '在 Antigravity 檔案分頁中預覽表格（.xlsx、.csv、.tsv）和 Word 文檔（.docx）。',
+      'Preview spreadsheets (.xlsx, .csv, .tsv) and Word documents (.docx) in Antigravity file tabs.'
     ]
   ];
 
@@ -2035,6 +2029,18 @@ test('PR #164 Office Preview UI, Settings, context menu, and Sidecar messages lo
     ...extraPairs.map(([, , en]) => en)
   ];
 
+  const getSidecarCopy = language => {
+    const html = renderOfficePreviewHtml({ version: '2.20.0-beta.1', language });
+    const match = html.match(/const T = (\{[^\n]+\});/);
+    assert.ok(match, `${language}: missing copy payload in sidecar HTML`);
+    const copy = JSON.parse(match[1]);
+    for (const val of Object.values(copy)) {
+      assert.doesNotMatch(val, forbiddenDot, `${language}: forbidden dot in rendered sidecar copy`);
+    }
+    return copy;
+  };
+
+  assert.equal(SUPPORTED_LANGUAGES.length, 12);
   for (const lang of packLanguages) {
     const pack = getLocalePack(lang);
     ctx.__agyLocalePack = pack;
@@ -2042,17 +2048,25 @@ test('PR #164 Office Preview UI, Settings, context menu, and Sidecar messages lo
       assert.ok(Object.hasOwn(pack.uiEntries, en) && pack.uiEntries[en]?.trim(), `${lang}: missing Office uiEntries[${en}]`);
       assert.doesNotMatch(pack.uiEntries[en], forbiddenDot, `${lang}: forbidden dot in Office uiEntries[${en}]`);
     }
-    const html = renderOfficePreviewHtml({ version: '2.20.0-beta.1', language: lang });
-    assert.ok(html.includes(pack.uiEntries['Office Preview']), `${lang}: sidecar HTML did not localize title`);
-    const copyJsonMatch = html.match(/const T = (\{[^\n]+\});/);
-    assert.ok(copyJsonMatch, `${lang}: missing copy payload in sidecar HTML`);
-    for (const val of Object.values(JSON.parse(copyJsonMatch[1]))) {
-      assert.doesNotMatch(String(val), forbiddenDot, `${lang}: forbidden dot in rendered sidecar copy`);
+    for (const [zh, , en] of extraPairs) {
+      assert.equal(uiText(zh, en, lang), pack.uiEntries[en], `${lang}: native Office translation for ${en}`);
     }
+
+    const copy = getSidecarCopy(lang);
+    for (const [key, en] of Object.entries(OFFICE_SIDECAR_MESSAGES)) {
+      assert.equal(copy[key], pack.uiEntries[en], `${lang}: sidecar Office translation for ${en}`);
+      assert.notEqual(copy[key], en, `${lang}: untranslated ${en}`);
+    }
+    assert.match(copy.noFiles, /\.xlsx \/ \.csv \/ \.tsv \/ \.docx/);
   }
 
-  for (const [lang, expectedTitle] of [['zh-CN', 'Office 预览'], ['zh-TW', 'Office 預覽'], ['en', 'Office Preview']]) {
-    const html = renderOfficePreviewHtml({ version: '2.20.0-beta.1', language: lang });
-    assert.ok(html.includes(expectedTitle), `${lang}: expected ${expectedTitle}`);
+  for (const [lang, title, noFiles] of [
+    ['zh-CN', 'Office 预览', '当前工作区暂无 .xlsx / .csv / .tsv / .docx 文件。'],
+    ['zh-TW', 'Office 預覽', '目前工作區暫無 .xlsx / .csv / .tsv / .docx 檔案。'],
+    ['en', 'Office Preview', 'No .xlsx / .csv / .tsv / .docx files found in the active workspace.']
+  ]) {
+    const copy = getSidecarCopy(lang);
+    assert.equal(copy.title, title);
+    assert.equal(copy.noFiles, noFiles);
   }
 });

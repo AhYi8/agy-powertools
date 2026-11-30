@@ -6070,13 +6070,10 @@ test('Issue #208 CLI source badges/filters/search & includeCliUsage toggle and h
     }
   );
 
-  // 1. App-only dataset: shows App source pill cleanly and hides source filter dropdown
+  // App-only requests omit both source controls.
   const appOnlyTree = ui.renderEventTable(appOnlyDash, false);
   assert.equal(ui.find(appOnlyTree, 'agy-source-filter'), null);
-  const appBadges = ui.findAll(appOnlyTree, n => n.props?.['data-testid'] === 'agy-request-source-badge');
-  assert.equal(appBadges.length, 1);
-  assert.equal(appBadges[0].props['data-source'], 'app');
-  assert.equal(ui.collectText(appBadges[0]), 'App');
+  assert.equal(ui.find(appOnlyTree, 'agy-request-source-badge'), null);
 
   // 2. Mixed App + CLI dataset: renders App & CLI pills, source filter selector, and search matching 'cli' / 'app'
   let reqTree = ui.renderEventTable(mixedDash, false);

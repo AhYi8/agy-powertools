@@ -11420,7 +11420,6 @@ test('PR #164 Office Preview lazy-loads only when enabled, guards in-flight ensu
     enabled: true,
     fileContextMenu: true,
     officePreview: false,
-    officeLibreOfficePdf: false,
     language: 'en'
   };
   let deferEnsureLoaded = false;
@@ -11549,26 +11548,37 @@ test('PR #164 Office Preview lazy-loads only when enabled, guards in-flight ensu
   assert.equal(hostCalls.filter(c => c.method === 'office.ensureLoaded').length, 1);
   assert.ok(timeoutsRecorded.includes(15000));
 
-  // Context menu shows Preview spreadsheet / Preview document when officePreview is true
-  renderedTrees.length = 0;
-  contextMenuHandler({
-    clientX: 20, clientY: 30,
-    target: makeLinkTarget('file:///ws/sheet.xlsx'),
-    preventDefault() {}, stopPropagation() {}
-  });
-  const sheetMenuItem = findTestId(renderedTrees.at(-1), 'agy-file-office-preview');
-  assert.ok(sheetMenuItem);
-  assert.deepEqual(sheetMenuItem.children, ['Preview spreadsheet']);
+  for (const [ext, label] of [
+    ['xlsx', 'Preview spreadsheet'],
+    ['csv', 'Preview spreadsheet'],
+    ['tsv', 'Preview spreadsheet'],
+    ['docx', 'Preview document'],
+    ['xls', null],
+    ['doc', null]
+  ]) {
+    renderedTrees.length = 0;
+    contextMenuHandler({
+      clientX: 20, clientY: 30,
+      target: makeLinkTarget('file:///ws/report.' + ext),
+      preventDefault() {}, stopPropagation() {}
+    });
+    const menuItem = findTestId(renderedTrees.at(-1), 'agy-file-office-preview');
+    assert.deepEqual(menuItem?.children ?? null, label ? [label] : null, ext);
+  }
 
-  renderedTrees.length = 0;
-  contextMenuHandler({
-    clientX: 20, clientY: 30,
-    target: makeLinkTarget('file:///ws/spec.docx'),
-    preventDefault() {}, stopPropagation() {}
-  });
-  const docMenuItem = findTestId(renderedTrees.at(-1), 'agy-file-office-preview');
-  assert.ok(docMenuItem);
-  assert.deepEqual(docMenuItem.children, ['Preview document']);
+  for (const ext of ['xls', 'doc']) {
+    let intercepted = false;
+    const link = { getAttribute: attr => attr === 'href' ? 'file:///ws/report.' + ext : null };
+    for (const handler of p.callbacks.get('click')) {
+      handler({
+        button: 0,
+        target: { closest: sel => sel.includes('[data-testid="agent-response"]') ? link : null },
+        preventDefault() { intercepted = true; },
+        stopPropagation() { intercepted = true; }
+      });
+    }
+    assert.equal(intercepted, false, ext);
+  }
 
   // Turn officePreview off BEFORE in-flight ensureLoaded resolves (even if module was injected just before toggle)
   installMockOfficeModule();
