@@ -286,6 +286,13 @@ Every option applies live across the 6 categorized tabs in **Powertools -> Setti
 - `custom-css` Introduce a unified single-layer Custom CSS Theme Manager with built-in `Default`, `Warm paper`, and `Morandi mineral` presets (inspired by PR #204, thanks @ningyanhui), custom theme create/delete (`+ New` / `Delete`), isolated per-theme `.css` files with automatic legacy `custom.css` migration, one-click `Reset preset`, and `Copy Agent prompt` for AI-assisted styling without proprietary font overrides or DOM conflicts
 - `i18n` Complete 12-language localization and Traditional Chinese parity for the single-layer Custom CSS theme controls
 
+### v2.19.4
+
+**Bug Fixes**
+- `updates` Fix false rollbacks on Windows in-app updates when the candidate sidecar `/health` check times out: fall back to verifying the live renderer version, bundle fingerprint, and healthy state over loopback CDP while confirming the same candidate sidecar PID and identity remain alive before and after verification (adapted from PR #213 with post-probe PID verification, thanks @xiaojinlucky)
+- `windows` Fix `install.ps1` / `uninstall.ps1` failing under PowerShell `ConstrainedLanguage` mode by using `$env:APPDATA` and `node --version`, and add redacted diagnostics plus actionable UI notices in `credential-vault` when `Add-Type` is blocked by ConstrainedLanguage policy (#210, thanks @Ceasers)
+- `progress` Keep the 3D task progress orb animating when enabled even if OS reduced-motion is active (matching #174), while preserving automatic pause on window blur or hide (#215, thanks @Myoontyee)
+
 ### v2.19.3
 
 **Bug Fixes**

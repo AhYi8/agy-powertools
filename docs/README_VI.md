@@ -240,6 +240,13 @@ Mọi thiết lập áp dụng trực tiếp trong **Powertools -> Cài đặt**
 **Sửa lỗi**
 - Bao gồm toàn bộ bản sửa lỗi từ `v2.19.3` (`sync --disable` & tuần tự hóa bản chụp #180, theo dõi hạn mức mô hình chưa có giá #182, và `waitMs: 0`/`async: true` cùng bảo vệ khi lược bỏ `cwd` cho tác nhân phụ #183)
 
+### v2.19.4
+
+**Sửa lỗi**
+- `updates` Sửa lỗi hoàn tác nhầm khi cập nhật trong ứng dụng trên Windows nếu bước kiểm tra `/health` của sidecar ứng viên hết thời gian chờ: chuyển sang xác minh phiên bản trình kết xuất đang chạy, dấu vân tay gói và trạng thái sẵn sàng qua CDP loopback, đồng thời xác nhận cùng PID và danh tính của sidecar ứng viên vẫn hoạt động trước và sau khi kiểm tra (kế thừa từ PR #213 và bổ sung xác minh PID sau khi thăm dò, cảm ơn @xiaojinlucky)
+- `windows` Sửa lỗi `install.ps1` / `uninstall.ps1` thất bại trong chế độ PowerShell `ConstrainedLanguage` bằng cách dùng `$env:APPDATA` và `node --version`, đồng thời bổ sung nhật ký chẩn đoán đã ẩn thông tin nhạy cảm cùng thông báo giao diện rõ ràng trong `credential-vault` khi `Add-Type` bị chính sách ConstrainedLanguage chặn (#210, cảm ơn @Ceasers)
+- `progress` Giữ cho quả cầu tiến độ tác vụ 3D tiếp tục hoạt ảnh khi được bật ngay cả khi hệ điều hành đang bật chế độ giảm chuyển động (tương đồng với #174), đồng thời giữ nguyên cơ chế tự động tạm dừng khi cửa sổ mất tiêu điểm hoặc bị ẩn (#215, cảm ơn @Myoontyee)
+
 ### v2.19.3
 
 **Sửa lỗi**
