@@ -1609,3 +1609,54 @@ test('PR #164 Office Preview defaults to false, validates as a boolean, and stay
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('PR #216 sidebarTitleContext and Issue #218 autoExpandThinking/autoCollapseMcpTools default to false, validate as booleans, and are portable', () => {
+  const keys = ['sidebarTitleContext', 'autoExpandThinking', 'autoCollapseMcpTools'];
+  for (const key of keys) {
+    assert.equal(DEFAULT_SETTINGS[key], false, `${key} should default to false`);
+    assert.equal(NON_PORTABLE_SETTING_KEYS.has(key), false, `${key} should be portable`);
+  }
+
+  const dir = mkdtempSync(join(tmpdir(), 'agy-sidebar-collapse-settings-'));
+  try {
+    const store = createSettingsStore(dir);
+    for (const key of keys) assert.equal(store.get()[key], false);
+
+    const updated = store.set({ sidebarTitleContext: true, autoExpandThinking: true, autoCollapseMcpTools: true });
+    for (const key of keys) {
+      assert.equal(updated[key], true);
+      assert.equal(createSettingsStore(dir).get()[key], true);
+    }
+
+    const before = readFileSync(join(dir, 'settings.json'), 'utf8');
+    for (const key of keys) {
+      for (const bad of ['true', 1, null, {}]) {
+        assert.throws(() => store.set({ [key]: bad }), /设置/);
+      }
+    }
+    assert.equal(readFileSync(join(dir, 'settings.json'), 'utf8'), before);
+
+    const exported = exportSettingsPayload(store.get(), { pluginVersion: '2.20.0-beta.2' });
+    for (const key of keys) {
+      assert.equal(exported.settings[key], true, `exported settings should include ${key}`);
+    }
+
+    const imported = sanitizeImportedSettings({
+      format: SETTINGS_EXPORT_FORMAT,
+      schemaVersion: SETTINGS_EXPORT_SCHEMA_VERSION,
+      settings: {
+        sidebarTitleContext: true,
+        autoExpandThinking: true,
+        autoCollapseMcpTools: false
+      }
+    });
+    assert.deepEqual(imported.patch, {
+      sidebarTitleContext: true,
+      autoExpandThinking: true,
+      autoCollapseMcpTools: false
+    });
+    assert.deepEqual(imported.skippedKeys, []);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

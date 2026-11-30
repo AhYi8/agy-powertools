@@ -2070,3 +2070,71 @@ test('PR #164 Office Preview UI, Settings, context menu, and Sidecar messages lo
     assert.equal(copy.noFiles, noFiles);
   }
 });
+
+test('PR #216 sidebar title context and Issue #218 thinking/MCP collapse strings localize cleanly across all 12 languages', () => {
+  const forbiddenDot = /[\u00b7\u2022\u2027\u30fb]/u;
+  const ctx = vm.createContext({
+    document: { nodeType: 9, createTreeWalker: () => ({ nextNode: () => null }), querySelectorAll: () => [] },
+    NodeFilter: { SHOW_TEXT: 4 },
+    MutationObserver: class { observe() {} disconnect() {} },
+    __agyToZhTw: toZhTw,
+    __agyLocalePack: null
+  });
+  vm.runInContext(readFileSync('lib/native-i18n.js', 'utf8'), ctx);
+  const { uiText } = ctx.__agyI18n;
+
+  const pairs = [
+    [
+      '侧栏标题显示日期与项目',
+      '側邊欄標題顯示日期與專案',
+      'Show date and project in sidebar titles'
+    ],
+    [
+      '以 MM-DD 项目｜标题 的格式显示侧栏会话名称，保留原始标题。',
+      '以 MM-DD 專案｜標題 的格式顯示側邊欄會話名稱，保留原始標題。',
+      'Display sidebar chats as MM-DD project｜title while keeping the saved title.'
+    ],
+    [
+      '主对话思考块默认展开',
+      '主對話思考塊預設展開',
+      'Auto-expand thinking blocks'
+    ],
+    [
+      '默认关闭。开启后在主对话中保持思考块展开，思考完成后也不自动收起；手动收起后保持你的选择。',
+      '預設關閉。開啟後在主對話中保持思考塊展開，思考完成後也不自動收起；手動收起後保持你的選擇。',
+      'Disabled by default. Keeps thinking blocks expanded in the main conversation during and after generation unless you manually collapse them.'
+    ],
+    [
+      'MCP 工具卡片完成后自动收起',
+      'MCP 工具卡片完成後自動收起',
+      'Auto-collapse finished MCP tool cards'
+    ],
+    [
+      '默认关闭。开启后在所有 MCP 工具卡片（含第三方 MCP 与 Powertools 子智能体 MCP）执行完成后自动收起；运行中、等待确认、出错或手动展开的卡片不会收起。',
+      '預設關閉。開啟後在所有 MCP 工具卡片（含第三方 MCP 與 Powertools 子智能體 MCP）執行完成後自動收起；執行中、等待確認、出錯或手動展開的卡片不會收起。',
+      'Disabled by default. Automatically collapses all MCP tool cards (including third-party MCP and Powertools subagent MCP) after completion without collapsing running, waiting, errored, or manually expanded cards.'
+    ]
+  ];
+
+  for (const [zh, tw, en] of pairs) {
+    assert.equal(uiText(zh, en, 'zh-CN'), zh);
+    assert.equal(uiText(zh, en, 'zh-TW'), tw, `zh-TW mismatch for ${zh}`);
+    assert.equal(uiText(zh, en, 'en'), en);
+    assert.doesNotMatch(zh, forbiddenDot);
+    assert.doesNotMatch(tw, forbiddenDot);
+    assert.doesNotMatch(en, forbiddenDot);
+  }
+
+  assert.equal(SUPPORTED_LANGUAGES.length, 12);
+  for (const lang of packLanguages) {
+    const pack = getLocalePack(lang);
+    ctx.__agyLocalePack = pack;
+    for (const [zh, , en] of pairs) {
+      assert.ok(Object.hasOwn(pack.uiEntries, en) && pack.uiEntries[en]?.trim(), `${lang}: missing uiEntries[${en}]`);
+      const rendered = uiText(zh, en, lang);
+      assert.equal(rendered, pack.uiEntries[en], `${lang}: uiText mismatch for ${en}`);
+      assert.notEqual(rendered, en, `${lang}: untranslated ${en}`);
+      assert.doesNotMatch(rendered, forbiddenDot, `${lang}: forbidden dot in ${en}`);
+    }
+  }
+});

@@ -8,6 +8,269 @@ const clientSrc = readFileSync(new URL('../lib/native-client.js', import.meta.ur
 const monitorSrc = readFileSync(new URL('../lib/native-sidebar-monitor.js', import.meta.url), 'utf8');
 const uiSrc = readFileSync(new URL('../lib/native-ui.js', import.meta.url), 'utf8');
 
+test('sidebar title context is opt-in and clears prefixes on reused rows or disposal', () => {
+  const attributes = new Map();
+  const label = {
+    textContent: 'Write release notes',
+    getAttribute: key => attributes.get(key),
+    setAttribute: (key, value) => attributes.set(key, value),
+    removeAttribute: key => attributes.delete(key)
+  };
+  let id = 'example';
+  const row = {
+    getAttribute: () => id,
+    querySelector: selector => selector === 'span.truncate' ? label : null
+  };
+  const document = {
+    querySelectorAll: selector => selector === '[data-testid="conversation-row-sidebar"][data-cascade-id]' ? [row] : []
+  };
+  const context = vm.createContext({ document, setTimeout, clearTimeout });
+  vm.runInContext(monitorSrc, context);
+  let enabled = false;
+  const monitor = context.__agySidebarMonitor({
+    document,
+    options: () => ({ enabled: true, sidebarTitleContext: enabled }),
+    adapter: { sidebarTitlePrefixes: ids => new Map([...ids].filter(value => value === 'example').map(value => [value, '12-01 Example｜'])) }
+  });
+  const prefix = 'data-agy-sidebar-title-prefix';
+  monitor.sync();
+  assert.equal(attributes.has(prefix), false);
+  enabled = true;
+  monitor.sync();
+  assert.equal(attributes.get(prefix), '12-01 Example｜');
+  assert.equal(label.textContent, 'Write release notes');
+  id = 'unavailable';
+  monitor.sync();
+  assert.equal(attributes.has(prefix), false);
+  id = 'example';
+  monitor.sync();
+  enabled = false;
+  monitor.sync();
+  assert.equal(attributes.has(prefix), false);
+  enabled = true;
+  monitor.sync();
+  monitor.dispose();
+  assert.equal(attributes.has(prefix), false);
+});
+
+test('sidebar title context skips inline-rename rows, ignores muted subtitle spans, and clears stale prefix nodes', () => {
+  const makeNode = (tag, { className = '', attrs = {}, textContent = '' } = {}) => {
+    const map = new Map(Object.entries(attrs));
+    const children = [];
+    const el = {
+      tagName: tag.toUpperCase(),
+      className,
+      textContent,
+      parentElement: null,
+      children,
+      append(...items) {
+        for (const item of items) {
+          item.parentElement = this;
+          children.push(item);
+        }
+      },
+      remove() {
+        if (!this.parentElement) return;
+        const idx = this.parentElement.children.indexOf(this);
+        if (idx >= 0) this.parentElement.children.splice(idx, 1);
+        this.parentElement = null;
+      },
+      getAttribute: k => map.has(k) ? map.get(k) : null,
+      setAttribute: (k, v) => map.set(k, String(v)),
+      removeAttribute: k => map.delete(k),
+      hasAttribute: k => map.has(k),
+      contains(target) {
+        for (let cur = target; cur; cur = cur.parentElement) if (cur === this) return true;
+        return false;
+      },
+      matches(sel) {
+        return sel.split(',').some(raw => {
+          const s = raw.trim();
+          if (s === '[data-testid="conversation-row-sidebar"][data-cascade-id]') return this.getAttribute('data-testid') === 'conversation-row-sidebar' && this.hasAttribute('data-cascade-id');
+          if (s === '[data-testid="inline-edit-input"]') return this.getAttribute('data-testid') === 'inline-edit-input';
+          if (s === 'span.truncate') return this.tagName === 'SPAN' && this.className.split(/\s+/).includes('truncate');
+          if (s === '.text-muted-foreground') return this.className.split(/\s+/).includes('text-muted-foreground');
+          if (s === '[data-agy-powertools-root]') return this.hasAttribute('data-agy-powertools-root');
+          if (s === '[data-testid="subagent-node"]') return this.getAttribute('data-testid') === 'subagent-node';
+          if (s === '[data-agy-sidebar-title-prefix]') return this.hasAttribute('data-agy-sidebar-title-prefix');
+          return false;
+        });
+      },
+      closest(sel) {
+        for (let cur = this; cur; cur = cur.parentElement) if (cur.matches(sel)) return cur;
+        return null;
+      },
+      querySelectorAll(sel) {
+        const out = [];
+        const walk = node => {
+          for (const ch of node.children) {
+            if (ch.matches(sel)) out.push(ch);
+            walk(ch);
+          }
+        };
+        walk(this);
+        return out;
+      },
+      querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
+    };
+    return el;
+  };
+
+  const root = makeNode('div');
+  // Row 1: has muted subtitle BEFORE title span (or after), should stamp title span only
+  const row1 = makeNode('div', { attrs: { 'data-testid': 'conversation-row-sidebar', 'data-cascade-id': 'c1' } });
+  const mutedWrap1 = makeNode('div', { className: 'text-muted-foreground text-xs' });
+  const subtitle1 = makeNode('span', { className: 'truncate', textContent: 'my-branch' });
+  mutedWrap1.append(subtitle1);
+  const title1 = makeNode('span', { className: 'truncate font-medium', textContent: 'Fix sidebar prefix' });
+  row1.append(mutedWrap1, title1);
+
+  // Row 2: currently inline-renaming; only has inline-edit-input + muted subtitle span
+  const row2 = makeNode('div', { attrs: { 'data-testid': 'conversation-row-sidebar', 'data-cascade-id': 'c2' } });
+  const editInput = makeNode('input', { attrs: { 'data-testid': 'inline-edit-input' } });
+  const mutedWrap2 = makeNode('div', { className: 'text-muted-foreground' });
+  const subtitle2 = makeNode('span', { className: 'truncate', textContent: 'Project subtitle' });
+  mutedWrap2.append(subtitle2);
+  row2.append(editInput, mutedWrap2);
+
+  // Row 3: stale externally stamped node (e.g., from a previous instance)
+  const staleNode = makeNode('span', { className: 'truncate', attrs: { 'data-agy-sidebar-title-prefix': '11-30 Stale｜' }, textContent: 'Orphan' });
+
+  root.append(row1, row2, staleNode);
+  const document = {
+    querySelectorAll: sel => root.querySelectorAll(sel),
+    querySelector: sel => root.querySelector(sel)
+  };
+  const context = vm.createContext({ document, setTimeout, clearTimeout });
+  vm.runInContext(monitorSrc, context);
+
+  let enabled = true;
+  const requestedIds = [];
+  const monitor = context.__agySidebarMonitor({
+    document,
+    options: () => ({ enabled: true, sidebarTitleContext: enabled, sidebarRunningBeam: false, sidebarRunningGroup: false }),
+    adapter: {
+      sidebarTitlePrefixes: ids => {
+        const list = [...ids];
+        requestedIds.push(list);
+        return new Map(list.map(id => [id, `12-01 Proj-${id}｜`]));
+      }
+    }
+  });
+
+  const attr = 'data-agy-sidebar-title-prefix';
+  monitor.sync();
+  assert.deepEqual(requestedIds.at(-1), ['c1']);
+  assert.equal(title1.getAttribute(attr), '12-01 Proj-c1｜');
+  assert.equal(subtitle1.hasAttribute(attr), false);
+  assert.equal(subtitle2.hasAttribute(attr), false);
+  assert.equal(staleNode.hasAttribute(attr), false, 'stale prefix attribute should be cleared');
+
+  // Row 1 enters inline rename: title1 replaced by input, only subtitle1 remains
+  title1.remove();
+  const editInput1 = makeNode('input', { attrs: { 'data-testid': 'inline-edit-input' } });
+  row1.append(editInput1);
+  monitor.sync();
+  assert.equal(title1.hasAttribute(attr), false);
+  assert.equal(subtitle1.hasAttribute(attr), false);
+
+  // Restore row 1 and test disable + stale cleanup on dispose
+  editInput1.remove();
+  row1.append(title1);
+  monitor.sync();
+  assert.equal(title1.getAttribute(attr), '12-01 Proj-c1｜');
+  staleNode.setAttribute(attr, '11-30 Stale｜');
+  enabled = false;
+  monitor.sync();
+  assert.equal(title1.hasAttribute(attr), false);
+  assert.equal(staleNode.hasAttribute(attr), false);
+
+  enabled = true;
+  monitor.sync();
+  assert.equal(title1.getAttribute(attr), '12-01 Proj-c1｜');
+  staleNode.setAttribute(attr, '11-30 Stale｜');
+  monitor.dispose();
+  assert.equal(title1.hasAttribute(attr), false);
+  assert.equal(staleNode.hasAttribute(attr), false);
+});
+
+test('sidebar title context subscribes to Redux store even when beam and running group are OFF', () => {
+  const attrs = new Map();
+  const label = {
+    textContent: 'Initial title',
+    getAttribute: k => attrs.has(k) ? attrs.get(k) : null,
+    setAttribute: (k, v) => attrs.set(k, String(v)),
+    removeAttribute: k => attrs.delete(k)
+  };
+  const row = {
+    getAttribute: k => k === 'data-cascade-id' ? 'c-async' : null,
+    querySelector: sel => sel === 'span.truncate' ? label : null
+  };
+  const document = {
+    querySelectorAll: sel => sel === '[data-testid="conversation-row-sidebar"][data-cascade-id]' ? [row] : []
+  };
+  let storeListener = null;
+  let unsubCount = 0;
+  let scheduledFn = null;
+  const context = vm.createContext({
+    document,
+    setTimeout: fn => { scheduledFn = fn; return 1; },
+    clearTimeout: () => { scheduledFn = null; }
+  });
+  vm.runInContext(monitorSrc, context);
+
+  let opts = { enabled: true, sidebarTitleContext: true, sidebarRunningBeam: false, sidebarRunningGroup: false };
+  let hydrated = false;
+  let renamedPrefix = '12-01 Alpha｜';
+  const monitor = context.__agySidebarMonitor({
+    document,
+    options: () => opts,
+    adapter: {
+      subscribeStore: fn => {
+        storeListener = fn;
+        return () => { unsubCount++; storeListener = null; };
+      },
+      sidebarTitlePrefixes: ids => {
+        if (!hydrated) return new Map();
+        return new Map([...ids].map(id => [id, renamedPrefix]));
+      }
+    }
+  });
+
+  // Initial sync before async store hydration: subscribed to store even though beam & group are false!
+  monitor.sync();
+  assert.equal(typeof storeListener, 'function', 'store subscription must attach for sidebarTitleContext alone');
+  assert.equal(attrs.has('data-agy-sidebar-title-prefix'), false);
+
+  // Store hydrates asynchronously -> listener schedules sync -> prefix appears immediately
+  hydrated = true;
+  storeListener();
+  assert.equal(typeof scheduledFn, 'function');
+  scheduledFn();
+  assert.equal(attrs.get('data-agy-sidebar-title-prefix'), '12-01 Alpha｜');
+
+  // Background title translate / project update changes prefix via store update
+  renamedPrefix = '12-01 Beta｜';
+  storeListener();
+  scheduledFn();
+  assert.equal(attrs.get('data-agy-sidebar-title-prefix'), '12-01 Beta｜');
+
+  // Enabling and then disabling beam must NOT drop store subscription while sidebarTitleContext stays ON
+  opts = { enabled: true, sidebarTitleContext: true, sidebarRunningBeam: true, sidebarRunningGroup: false };
+  monitor.sync();
+  opts = { enabled: true, sidebarTitleContext: true, sidebarRunningBeam: false, sidebarRunningGroup: false };
+  monitor.sync();
+  assert.equal(typeof storeListener, 'function', 'store subscription must remain active while sidebarTitleContext is ON');
+
+  // Turning sidebarTitleContext OFF unsubscribes from store and removes prefix
+  opts = { enabled: true, sidebarTitleContext: false, sidebarRunningBeam: false, sidebarRunningGroup: false };
+  monitor.sync();
+  assert.equal(unsubCount, 1);
+  assert.equal(storeListener, null);
+  assert.equal(attrs.has('data-agy-sidebar-title-prefix'), false);
+  monitor.dispose();
+});
+
 function createMiniDom() {
   const makeEl = (tagName = 'DIV', props = {}) => {
     const attrs = new Map();
