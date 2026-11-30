@@ -1880,3 +1880,105 @@ test('Manual OAuth authorization code fallback login strings localize cleanly ac
     }
   }
 });
+
+test('Issue #208 CLI usage source and hardened PR #196 prompt enhancer strings localize cleanly across all 12 languages', () => {
+  const source = readFileSync('lib/native-i18n.js', 'utf8');
+  const doc = { nodeType: 9, createTreeWalker: () => ({ nextNode: () => null }), querySelectorAll: () => [] };
+  const ctx = vm.createContext({
+    document: doc,
+    NodeFilter: { SHOW_TEXT: 4 },
+    MutationObserver: class { observe() {} disconnect() {} },
+    __agyToZhTw: toZhTw
+  });
+  vm.runInContext(source, ctx);
+  const { uiText } = ctx.__agyI18n;
+  const forbiddenDot = /[\u00b7\u2022\u2027\u30fb]/u;
+
+  const pairs = [
+    ['全部来源', '全部來源', 'All sources', true],
+    ['Antigravity 桌面端', 'Antigravity 桌面端', 'Antigravity Desktop App', true],
+    ['Antigravity CLI 终端', 'Antigravity CLI 終端', 'Antigravity CLI', false],
+    ['合并统计 Antigravity CLI 用量', '合併統計 Antigravity CLI 用量', 'Merge Antigravity CLI usage', true],
+    [
+      '默认开启。桌面端与 agy CLI 默认共用同一 Google 账号配额，建议仅在两端登录不同账号时关闭。',
+      '預設開啟。桌面端與 agy CLI 預設共用同一 Google 帳號配額，建議僅在兩端登入不同帳號時關閉。',
+      'Enabled by default. Desktop and agy CLI share the same Google account quota; turn off only if they use different accounts.',
+      true
+    ],
+    ['提示词增强模型', '提示詞增強模型', 'Prompt enhancement model', true],
+    [
+      '点击输入框一键增强按钮改写草稿时选用，默认跟随默认模型。',
+      '點擊輸入框一鍵增強按鈕改寫草稿時選用，預設跟隨預設模型。',
+      'Used when enhancing composer prompts; follows Default model when unset.',
+      true
+    ],
+    ['输入框提示词增强', '輸入框提示詞增強', 'Prompt enhancement', true],
+    ['注入项目规则与工作区上下文', '注入專案規則與工作區上下文', 'Include project rules & workspace context', true],
+    ['包含最近 2 轮对话上下文', '包含最近 2 輪對話上下文', 'Include recent 2 turns', true],
+    ['同时读取用户级全局规则', '同時讀取使用者級全局規則', 'Also read user global rules', true],
+    ['自定义改写偏好（可选）', '自訂改寫偏好（可選）', 'Custom rewrite instructions (optional)', true],
+    [
+      '默认关闭。开启后在发送按钮旁显示一键增强按钮（Alt+Shift+E），结合项目规则与工作区上下文原地改写草稿并支持一键还原；需在下方配置自定义 AI 模型。',
+      '預設關閉。開啟後在傳送按鈕旁顯示一鍵增強按鈕（Alt+Shift+E），結合專案規則與工作區上下文原地改寫草稿並支援一鍵還原；需在下方配置自訂 AI 模型。',
+      'Disabled by default. Adds an Enhance button (Alt+Shift+E) next to Send to rewrite your draft in place with rules and context plus one-click Restore; requires a custom AI model below.',
+      true
+    ],
+    [
+      '默认开启。自动读取脱敏截断后的项目根规则文件（AGENTS.md / CLAUDE.md / GEMINI.md）、目录结构、技术栈与 Git 变更路径。',
+      '預設開啟。自動讀取脫敏截斷後的專案根規則檔案（AGENTS.md / CLAUDE.md / GEMINI.md）、目錄結構、技術棧與 Git 變更路徑。',
+      'Enabled by default. Includes redacted, length-capped root rule files (AGENTS.md / CLAUDE.md / GEMINI.md), directory layout, tech stack, and Git status paths.',
+      true
+    ],
+    [
+      '默认关闭。开启后在改写草稿时附带当前会话最近 2 轮问答摘要（自动脱敏并限制长度）。',
+      '預設關閉。開啟後在改寫草稿時附帶目前會話最近 2 輪問答摘要（自動脫敏並限制長度）。',
+      'Disabled by default. Includes a redacted, length-capped summary of the last 2 conversation turns when rewriting your draft.',
+      true
+    ],
+    [
+      '默认关闭。开启后额外读取 ~/.gemini、~/.claude、~/.agents、~/.codex 下的个人全局规则（自动脱敏并限制长度）。',
+      '預設關閉。開啟後額外讀取 ~/.gemini、~/.claude、~/.agents、~/.codex 下的個人全局規則（自動脫敏並限制長度）。',
+      'Disabled by default. Also reads redacted, length-capped personal global rules under ~/.gemini, ~/.claude, ~/.agents, and ~/.codex.',
+      true
+    ],
+    [
+      '例如保留英文技术术语、复杂任务按目标 / 约束 / 验证分段等，留空使用默认策略。',
+      '例如保留英文技術術語、複雜任務按目標 / 約束 / 驗證分段等，留空使用預設原則。',
+      'E.g., keep technical terms in English or structure complex tasks into goal, constraints, and verification; leave empty for default.',
+      true
+    ],
+    ['输入自定义改写要求（最多 1000 字）…', '輸入自訂改寫要求（最多 1000 字）…', 'Enter custom rewrite preferences (up to 1000 chars)…', true],
+    ['保存偏好', '儲存偏好', 'Save instructions', true],
+    ['请先在 Powertools 高级功能中配置自定义 AI 模型', '請先在 Powertools 進階功能中配置自訂 AI 模型', 'Configure a custom AI model in Powertools Settings first', true],
+    ['提示词增强失败', '提示詞增強失敗', 'Prompt enhancement failed', true],
+    ['模型未返回有效结果', '模型未返回有效結果', 'Model returned an empty result', true],
+    ['无法将增强结果写入输入框', '無法將增強結果寫入輸入框', 'Could not update the draft', true],
+    ['无法还原原始提示词', '無法還原原始提示詞', 'Could not restore the original prompt', true],
+    ['正在优化提示词…（再次点击取消）', '正在優化提示詞…（再次點擊取消）', 'Enhancing prompt… (click to cancel)', true],
+    ['回复生成中，暂不可增强', '回覆生成中，暫不可增強', 'Wait for response to finish', true],
+    ['输入提示词后可一键增强（Alt+Shift+E）', '輸入提示詞後可一鍵增強（Alt+Shift+E）', 'Type a prompt to enhance (Alt+Shift+E)', true],
+    ['增强提示词（结合规则与项目上下文，Alt+Shift+E）', '增強提示詞（結合規則與專案上下文，Alt+Shift+E）', 'Enhance prompt (with rules & workspace context, Alt+Shift+E)', true],
+    ['还原优化前的原始提示词', '還原優化前的原始提示詞', 'Restore original prompt before enhancement', true]
+  ];
+
+  for (const [zh, tw, en] of pairs) {
+    assert.equal(uiText(zh, en, 'zh-CN'), zh);
+    assert.equal(uiText(zh, en, 'zh-TW'), tw, `zh-TW mismatch for ${zh}`);
+    assert.equal(uiText(zh, en, 'en'), en);
+    assert.doesNotMatch(zh, forbiddenDot);
+    assert.doesNotMatch(tw, forbiddenDot);
+    assert.doesNotMatch(en, forbiddenDot);
+  }
+
+  for (const lang of packLanguages) {
+    const pack = getLocalePack(lang);
+    ctx.__agyLocalePack = pack;
+    for (const [zh, , en, mustDifferFromEn] of pairs) {
+      assert.ok(Object.hasOwn(pack.uiEntries, en) && pack.uiEntries[en]?.trim(), `${lang}: missing uiEntries[${en}]`);
+      const rendered = uiText(zh, en, lang);
+      assert.equal(rendered, pack.uiEntries[en], `${lang}: uiText mismatch for ${en}`);
+      if (mustDifferFromEn) assert.notEqual(rendered, en, `${lang}: untranslated ${en}`);
+      assert.doesNotMatch(rendered, forbiddenDot, `${lang}: forbidden dot in ${en}`);
+    }
+  }
+});

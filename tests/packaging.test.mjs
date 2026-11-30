@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
-import { collectPackage, sha256 } from '../lib/package.mjs';
+import { collectPackage, sha256, validatePackage } from '../lib/package.mjs';
 import { atomicJson, installationPaths, installPlugin, resolveWindowsSidecarNodeCommand } from '../lib/lifecycle.mjs';
 
 const FORBIDDEN_DOT_RE = /[\u00b7\u2022\u2027\u30fb]/;
@@ -344,4 +344,16 @@ test('Issue #138: scripts/install.mjs end-to-end CLI installs cleanly into a san
   } finally {
     s.clean();
   }
+});
+
+test('PR #196 package manifest includes lib/prompt-enhancer.mjs and validatePackage enforces it as required', () => {
+  const paths = new Set(bundle.files.map(f => f.path));
+  assert.equal(paths.has('lib/prompt-enhancer.mjs'), true);
+  assert.equal(paths.has('lib/native-beta-ai.js'), true);
+
+  const withoutEnhancer = {
+    ...bundle,
+    files: bundle.files.filter(f => f.path !== 'lib/prompt-enhancer.mjs')
+  };
+  assert.throws(() => validatePackage(withoutEnhancer), /lib\/prompt-enhancer\.mjs/);
 });

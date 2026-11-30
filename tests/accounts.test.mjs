@@ -6020,3 +6020,170 @@ test('AddAccountModal supports manual OAuth authorization code fallback login, E
   tree = ui.renderQuotas();
   assert.equal(ui.find(tree, 'agy-add-account-dialog'), null);
 });
+
+test('Issue #208 CLI source badges/filters/search & includeCliUsage toggle and hardened PR #196 Settings & model assignment UI', async () => {
+  const now = Date.now();
+  const changes = [];
+  const mixedDash = {
+    activeAccountEmail: 'alice@example.com',
+    requests: [
+      { id: 'req-app-1', source: 'app', accountEmail: 'alice@example.com', model: 'Gemini 4 Carbon (High)', status: 'success', timestampMs: now - 1000, inputTokens: 1000, cacheReadTokens: 0, outputTokens: 200, costUsd: 0.04 },
+      { id: 'req-cli-1', source: 'cli', accountEmail: 'alice@example.com', model: 'Claude Sonnet 4.6', status: 'success', timestampMs: now - 2000, inputTokens: 500, cacheReadTokens: 0, outputTokens: 100, costUsd: 0.02 }
+    ],
+    errors: [
+      { id: 'err-cli-1', source: 'cli', accountEmail: 'alice@example.com', model: 'Claude Sonnet 4.6', error: 'Rate limit exceeded', timestampMs: now - 1500 }
+    ]
+  };
+  const appOnlyDash = {
+    activeAccountEmail: 'alice@example.com',
+    requests: [
+      { id: 'req-only-app', source: 'app', accountEmail: 'alice@example.com', model: 'Gemini 4 Carbon (High)', status: 'success', timestampMs: now - 1000, inputTokens: 200, cacheReadTokens: 0, outputTokens: 50, costUsd: 0.01 }
+    ],
+    errors: []
+  };
+
+  const providers = [
+    { id: 'prov_enh', name: 'Enhance Gateway', protocol: 'openai', baseUrl: 'https://api.openai.com/v1', models: ['gpt-5.4-mini'] }
+  ];
+  const pendingEffects = [];
+  const flushEffects = () => { for (const fn of pendingEffects.splice(0)) fn(); };
+  const ui = createPanelHarness(
+    null,
+    {
+      enabled: true,
+      language: 'zh-CN',
+      overviewRange: 'all',
+      includeCliUsage: true,
+      betaPromptEnhance: false,
+      betaPromptEnhanceContext: true,
+      betaPromptEnhanceHistory: false,
+      betaPromptEnhanceGlobalRules: false,
+      betaPromptEnhanceInstructions: '',
+      betaAiModel: '',
+      betaAiEnhanceModel: ''
+    },
+    {
+      useEffect: fn => pendingEffects.push(fn),
+      onChange: patch => changes.push(patch),
+      betaProviders: () => providers,
+      betaProvidersList: async () => ({ ok: true, providers })
+    }
+  );
+
+  // 1. App-only dataset: shows App source pill cleanly and hides source filter dropdown
+  const appOnlyTree = ui.renderEventTable(appOnlyDash, false);
+  assert.equal(ui.find(appOnlyTree, 'agy-source-filter'), null);
+  const appBadges = ui.findAll(appOnlyTree, n => n.props?.['data-testid'] === 'agy-request-source-badge');
+  assert.equal(appBadges.length, 1);
+  assert.equal(appBadges[0].props['data-source'], 'app');
+  assert.equal(ui.collectText(appBadges[0]), 'App');
+
+  // 2. Mixed App + CLI dataset: renders App & CLI pills, source filter selector, and search matching 'cli' / 'app'
+  let reqTree = ui.renderEventTable(mixedDash, false);
+  assert.ok(ui.find(reqTree, 'agy-source-filter'));
+  let badges = ui.findAll(reqTree, n => n.props?.['data-testid'] === 'agy-request-source-badge');
+  assert.deepEqual(badges.map(b => [b.props['data-source'], ui.collectText(b)]), [['app', 'App'], ['cli', 'CLI']]);
+
+  // Filter by CLI only
+  ui.find(reqTree, 'agy-source-filter-cli').props.onClick();
+  reqTree = ui.renderEventTable(mixedDash, false);
+  badges = ui.findAll(reqTree, n => n.props?.['data-testid'] === 'agy-request-source-badge');
+  assert.equal(badges.length, 1);
+  assert.equal(badges[0].props['data-source'], 'cli');
+
+  // Filter by App + search 'cli' -> empty state -> Clear filter resets source filter & query
+  ui.find(reqTree, 'agy-source-filter-app').props.onClick();
+  reqTree = ui.renderEventTable(mixedDash, false);
+  const searchInput = ui.findAll(reqTree, n => n.type === 'input' && n.props?.type === 'search')[0];
+  searchInput.props.onChange({ target: { value: 'cli' } });
+  reqTree = ui.renderEventTable(mixedDash, false);
+  assert.ok(ui.find(reqTree, 'agy-events-empty'));
+  ui.find(reqTree, 'agy-events-clear-filter').props.onClick();
+  reqTree = ui.renderEventTable(mixedDash, false);
+  assert.equal(ui.find(reqTree, 'agy-events-empty'), null);
+  assert.equal(ui.findAll(reqTree, n => n.props?.['data-testid'] === 'agy-request-source-badge').length, 2);
+
+  // Search box matches 'cli' directly when source filter is 'all'
+  ui.findAll(reqTree, n => n.type === 'input' && n.props?.type === 'search')[0].props.onChange({ target: { value: 'CLI' } });
+  reqTree = ui.renderEventTable(mixedDash, false);
+  badges = ui.findAll(reqTree, n => n.props?.['data-testid'] === 'agy-request-source-badge');
+  assert.equal(badges.length, 1);
+  assert.equal(badges[0].props['data-source'], 'cli');
+
+  // Errors table also shows CLI source badge and source filter
+  const errTree = ui.renderEventTable(mixedDash, true);
+  assert.ok(ui.find(errTree, 'agy-source-filter'));
+  const errBadges = ui.findAll(errTree, n => n.props?.['data-testid'] === 'agy-request-source-badge');
+  assert.equal(errBadges.length, 1);
+  assert.equal(errBadges[0].props['data-source'], 'cli');
+
+  // Overview shows agy-overview-source-filter when CLI requests exist and scopes summary metrics
+  let ovTree = ui.renderOverview(mixedDash);
+  assert.ok(ui.find(ovTree, 'agy-overview-source-filter'));
+  ui.find(ovTree, 'agy-overview-source-filter-cli').props.onClick();
+  ovTree = ui.renderOverview(mixedDash);
+  assert.ok(ui.collectText(ovTree).includes('claude-sonnet-4-6'));
+  assert.equal(ui.collectText(ovTree).includes('gemini-4-carbon'), false);
+
+  // 3. Settings -> Stats & Chat: includeCliUsage toggle
+  let settingsTree = ui.renderSettings();
+  ui.find(settingsTree, 'agy-settings-cat-features').props.onClick();
+  settingsTree = ui.renderSettings();
+  const cliRow = ui.find(settingsTree, 'agy-setting-row-includeCliUsage');
+  assert.ok(cliRow);
+  assert.ok(ui.collectText(cliRow).includes('合并统计 Antigravity CLI 用量'));
+  assert.equal(ui.find(settingsTree, 'agy-setting-includeCliUsage').props.checked, true);
+  ui.find(settingsTree, 'agy-setting-includeCliUsage').props.onCheckedChange(false);
+  assert.deepEqual({ ...changes.at(-1) }, { includeCliUsage: false });
+
+  // 4. Settings -> Advanced (Beta): hardened PR #196 prompt enhancer controls & nested history toggle + model assignment
+  ui.find(settingsTree, 'agy-settings-cat-beta').props.onClick();
+  settingsTree = ui.renderSettings();
+  assert.ok(ui.find(settingsTree, 'agy-setting-row-betaPromptEnhance'));
+  assert.equal(ui.find(settingsTree, 'agy-setting-row-betaPromptEnhanceOptions'), null, 'Prompt enhancer sub-options hidden when OFF');
+
+  ui.find(settingsTree, 'agy-setting-betaPromptEnhance').props.onCheckedChange(true);
+  settingsTree = ui.renderSettings();
+  assert.ok(ui.find(settingsTree, 'agy-setting-row-betaPromptEnhanceOptions'));
+  assert.ok(ui.find(settingsTree, 'agy-setting-row-betaPromptEnhanceContext'));
+  assert.ok(ui.find(settingsTree, 'agy-setting-row-betaPromptEnhanceHistory'), 'History toggle shown when context is ON');
+  assert.equal(ui.find(settingsTree, 'agy-setting-betaPromptEnhanceHistory').props.checked, false);
+  assert.ok(ui.find(settingsTree, 'agy-setting-row-betaPromptEnhanceGlobalRules'));
+  assert.ok(ui.find(settingsTree, 'agy-setting-row-betaPromptEnhanceInstructions'));
+
+  // Disabling workspace context hides the nested history toggle
+  ui.find(settingsTree, 'agy-setting-betaPromptEnhanceContext').props.onCheckedChange(false);
+  settingsTree = ui.renderSettings();
+  assert.equal(ui.find(settingsTree, 'agy-setting-row-betaPromptEnhanceHistory'), null, 'History toggle gated under workspace context');
+  ui.find(settingsTree, 'agy-setting-betaPromptEnhanceContext').props.onCheckedChange(true);
+  settingsTree = ui.renderSettings();
+  ui.find(settingsTree, 'agy-setting-betaPromptEnhanceHistory').props.onCheckedChange(true);
+  assert.deepEqual({ ...changes.at(-1) }, { betaPromptEnhanceHistory: true });
+
+  // Custom instructions textarea + save button
+  const instrTextarea = ui.find(settingsTree, 'agy-setting-betaPromptEnhanceInstructions');
+  instrTextarea.props.onChange({ target: { value: 'Keep code identifiers in English' } });
+  settingsTree = ui.renderSettings();
+  const saveInstrBtn = ui.find(settingsTree, 'agy-setting-betaPromptEnhanceInstructions-save');
+  assert.equal(saveInstrBtn.props.disabled, false);
+  saveInstrBtn.props.onClick();
+  assert.deepEqual({ ...changes.at(-1) }, { betaPromptEnhanceInstructions: 'Keep code identifiers in English' });
+
+  // Model assignment selector for betaAiEnhanceModel
+  flushEffects();
+  await new Promise(r => setImmediate(r));
+  settingsTree = ui.renderSettings();
+  assert.ok(ui.find(settingsTree, 'agy-setting-row-betaAiEnhanceModel'));
+  assert.ok(ui.find(settingsTree, 'agy-model-assign-follow-enhance'));
+  const enhModelItem = ui.findAll(settingsTree, n => n.props?.['data-testid'] === 'agy-model-assign-option-enhance' && n.props?.['data-model-ref'] === 'prov_enh::gpt-5.4-mini')[0];
+  assert.ok(enhModelItem);
+  enhModelItem.props.onClick();
+  assert.deepEqual({ ...changes.at(-1) }, { betaAiEnhanceModel: 'prov_enh::gpt-5.4-mini' });
+  settingsTree = ui.renderSettings();
+  ui.find(settingsTree, 'agy-model-assign-follow-enhance').props.onClick();
+  assert.deepEqual({ ...changes.at(-1) }, { betaAiEnhanceModel: '' });
+
+  for (const forbidden of ['\u00b7', '\u2022', '\u2027', '\u30fb']) {
+    assert.equal(ui.collectText(settingsTree).includes(forbidden), false);
+  }
+});

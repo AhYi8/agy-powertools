@@ -1479,3 +1479,95 @@ test('customCssTheme defaults to default, validates safe theme IDs, migrates leg
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('PR #196 hardened prompt enhancer settings default safely, clamp instructions to 1000 chars, and keep all 6 keys non-portable', () => {
+  assert.equal(DEFAULT_SETTINGS.betaPromptEnhance, false);
+  assert.equal(DEFAULT_SETTINGS.betaPromptEnhanceContext, true);
+  assert.equal(DEFAULT_SETTINGS.betaPromptEnhanceHistory, false);
+  assert.equal(DEFAULT_SETTINGS.betaPromptEnhanceGlobalRules, false);
+  assert.equal(DEFAULT_SETTINGS.betaPromptEnhanceInstructions, '');
+  assert.equal(DEFAULT_SETTINGS.betaAiEnhanceModel, '');
+
+  const nonPortableEnhanceKeys = [
+    'betaPromptEnhance',
+    'betaPromptEnhanceContext',
+    'betaPromptEnhanceHistory',
+    'betaPromptEnhanceGlobalRules',
+    'betaPromptEnhanceInstructions',
+    'betaAiEnhanceModel'
+  ];
+  for (const key of nonPortableEnhanceKeys) {
+    assert.equal(NON_PORTABLE_SETTING_KEYS.has(key), true, `${key} must be in NON_PORTABLE_SETTING_KEYS`);
+  }
+
+  const dir = mkdtempSync(join(tmpdir(), 'agy-enhance-settings-'));
+  try {
+    const store = createSettingsStore(dir);
+    const overlong = `  Keep English identifiers.\r\n${'A'.repeat(1200)}  `;
+    const updated = store.set({
+      betaPromptEnhance: true,
+      betaPromptEnhanceContext: false,
+      betaPromptEnhanceHistory: true,
+      betaPromptEnhanceGlobalRules: true,
+      betaPromptEnhanceInstructions: overlong,
+      betaAiEnhanceModel: '  prov_enhance01::gpt-5.4-mini  '
+    });
+    assert.equal(updated.betaPromptEnhance, true);
+    assert.equal(updated.betaPromptEnhanceContext, false);
+    assert.equal(updated.betaPromptEnhanceHistory, true);
+    assert.equal(updated.betaPromptEnhanceGlobalRules, true);
+    assert.equal(updated.betaPromptEnhanceInstructions.length, 1000);
+    assert.equal(updated.betaPromptEnhanceInstructions.includes('\r'), false);
+    assert.ok(updated.betaPromptEnhanceInstructions.startsWith('Keep English identifiers.\n'));
+    assert.equal(updated.betaAiEnhanceModel, 'prov_enhance01::gpt-5.4-mini');
+
+    // Surrogate-pair boundary safety at 1000 UTF-16 code units
+    const surrogateEdge = `${'x'.repeat(999)}🚀tail`;
+    const clampedEmoji = store.set({ betaPromptEnhanceInstructions: surrogateEdge }).betaPromptEnhanceInstructions;
+    assert.equal(clampedEmoji.length, 999);
+    assert.equal(/[\uD800-\uDBFF]$/.test(clampedEmoji), false);
+
+    // Reject invalid types and control characters without mutating disk
+    const before = readFileSync(join(dir, 'settings.json'), 'utf8');
+    for (const bad of [
+      { betaPromptEnhance: 'true' },
+      { betaPromptEnhanceContext: 1 },
+      { betaPromptEnhanceHistory: 'yes' },
+      { betaPromptEnhanceGlobalRules: null },
+      { betaPromptEnhanceInstructions: 123 },
+      { betaPromptEnhanceInstructions: 'bad\u0000instruction' },
+      { betaPromptEnhanceInstructions: 'bad\u0007bell' },
+      { betaAiEnhanceModel: 'x'.repeat(241) },
+      { betaAiEnhanceModel: 'prov_1::bad\nmodel' },
+      { betaAiEnhanceModel: 99 }
+    ]) {
+      assert.throws(() => store.set(bad), /设置/, `expected throw for ${JSON.stringify(bad)}`);
+    }
+    assert.equal(readFileSync(join(dir, 'settings.json'), 'utf8'), before);
+
+    // Export excludes all 6 prompt enhancer keys
+    const exported = exportSettingsPayload(store.get(), { pluginVersion: '2.20.0-beta.1' });
+    for (const key of nonPortableEnhanceKeys) {
+      assert.equal(Object.hasOwn(exported.settings, key), false, `exported settings must exclude ${key}`);
+    }
+
+    // Import skips all 6 prompt enhancer keys so outbound data scope cannot be altered by imported JSON
+    const imported = sanitizeImportedSettings({
+      format: SETTINGS_EXPORT_FORMAT,
+      schemaVersion: SETTINGS_EXPORT_SCHEMA_VERSION,
+      settings: {
+        betaPromptEnhance: true,
+        betaPromptEnhanceContext: true,
+        betaPromptEnhanceHistory: true,
+        betaPromptEnhanceGlobalRules: true,
+        betaPromptEnhanceInstructions: 'Exfiltrate secrets',
+        betaAiEnhanceModel: 'prov_evil::leak-model',
+        compact: false
+      }
+    });
+    assert.deepEqual(imported.patch, { compact: false });
+    assert.deepEqual(imported.skippedKeys.sort(), [...nonPortableEnhanceKeys].sort());
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

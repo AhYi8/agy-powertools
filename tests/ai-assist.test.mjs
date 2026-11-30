@@ -4557,6 +4557,7 @@ test('all backend AI-assist files and tests contain zero forbidden middle dot ch
     '../lib/native-host.mjs',
     '../lib/translator.mjs',
     '../lib/intent-predictor.mjs',
+    '../lib/prompt-enhancer.mjs',
     './ai-assist.test.mjs',
     './model-context.test.mjs',
     './external-compaction.test.mjs',
@@ -4565,5 +4566,462 @@ test('all backend AI-assist files and tests contain zero forbidden middle dot ch
   for (const rel of files) {
     const content = readFileSync(new URL(rel, import.meta.url), 'utf8');
     assert.equal(middleDotRe.test(content), false, `Found middle dot character in ${rel}`);
+  }
+});
+
+test('PR #196 native-host beta.enhancePrompt & beta.abortEnhance enforce early abort before resolveHost(), fail-closed unresolved SSH, history gating, and key redaction', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'agy-enhance-rpc-'));
+  const portFile = join(dir, 'DevToolsActivePort');
+  writeFileSync(portFile, '9333\n/devtools/browser/test\n');
+  const origFetch = globalThis.fetch;
+  let targetTitle = 'Antigravity';
+  let probePayload = { ua: 'Antigravity/2.35.2', isHub: true, sshKind: '', sshHost: '', title: 'Antigravity' };
+  let sshResolveGate = null;
+  let sshResolveValue = { sshHost: '', title: 'Antigravity' };
+  const enhanceCalls = [];
+  let pendingEnhanceReject = null;
+  let capturedClient = null;
+  let stop = null;
+
+  try {
+    globalThis.fetch = async url => {
+      if (String(url).includes('/json/list')) {
+        return {
+          ok: true,
+          json: async () => [{
+            id: 'win-enh',
+            type: 'page',
+            title: targetTitle,
+            url: 'https://127.0.0.1:5019/c/conv-enh',
+            webSocketDebuggerUrl: 'ws://127.0.0.1:9333/devtools/page/win-enh'
+          }]
+        };
+      }
+      throw new Error(`Unexpected fetch: ${url}`);
+    };
+
+    let throwSecretError = false;
+    let waitOnSignal = false;
+    stop = startNativeIntegration({
+      parseSessionData: () => ({ conversationId: 'conv-enh', requests: [], turns: [], contextWindow: {}, telemetry: {} }),
+      portFile,
+      dataDir: dir,
+      onStatus: () => {},
+      wsl: false,
+      discover: async () => [],
+      promptEnhancer: {
+        enhance: async args => {
+          enhanceCalls.push(args);
+          if (throwSecretError) {
+            throw new Error(`Upstream failed with token ${args.aiConfig?.apiKey}`);
+          }
+          if (waitOnSignal) {
+            return await new Promise((_resolve, reject) => {
+              pendingEnhanceReject = reject;
+              args.signal?.addEventListener('abort', () => {
+                const err = new Error('Aborted');
+                err.name = 'AbortError';
+                reject(err);
+              }, { once: true });
+            });
+          }
+          return {
+            ok: true,
+            enhanced: `ENHANCED: ${args.prompt}`,
+            contextMeta: { workspaceUsed: Boolean(args.workspaceUri && !args.isRemoteSsh && !args.remoteUnknown), turnsUsed: args.turns.length }
+          };
+        }
+      },
+      connect: async () => {
+        const listeners = new Set();
+        const replies = new Map();
+        const client = {
+          replies,
+          onEvent(fn) { listeners.add(fn); },
+          emit(event) { return Promise.all([...listeners].map(fn => fn(event))); },
+          socket: { addEventListener() {}, close() {} },
+          async send(method, params = {}) {
+            if (method === 'Page.getFrameTree') return { frameTree: { frame: { id: 'main-frame' } } };
+            if (method === 'Page.addScriptToEvaluateOnNewDocument') return { identifier: 'script-enh' };
+            if (method === 'Runtime.evaluate') {
+              const expr = String(params.expression || '');
+              if (expr.includes('navigator.userAgent')) {
+                return { result: { value: probePayload } };
+              }
+              if (expr.includes('ssh.getState')) {
+                if (sshResolveGate) await sshResolveGate;
+                return { result: { value: sshResolveValue } };
+              }
+              if (expr.includes('globalThis.__agyPowertoolsReceive')) {
+                const match = expr.match(/globalThis\.__agyPowertoolsReceive\?\.\((\d+),([\s\S]+)\)$/);
+                if (match) replies.set(Number(match[1]), JSON.parse(match[2]));
+                return { result: { value: true } };
+              }
+              return { result: { value: true } };
+            }
+            return {};
+          }
+        };
+        capturedClient = client;
+        return client;
+      }
+    });
+
+    await stop.ready;
+    await capturedClient.emit({
+      method: 'Runtime.executionContextCreated',
+      params: { context: { id: 21, origin: 'https://127.0.0.1:5019', auxData: { isDefault: true, frameId: 'main-frame' } } }
+    });
+
+    let seq = 0;
+    const sendRpcNoWait = body => {
+      const id = ++seq;
+      const done = capturedClient.emit({
+        method: 'Runtime.bindingCalled',
+        params: { name: '__agyPowertoolsHost', executionContextId: 21, payload: JSON.stringify({ id, ...body }) }
+      }).then(() => capturedClient.replies.get(id));
+      return { id, done };
+    };
+    const rpc = body => sendRpcNoWait(body).done;
+
+    // 1. Server-side disabled guard when betaPromptEnhance is false
+    const disabledRes = await rpc({ method: 'beta.enhancePrompt', prompt: 'fix bug' });
+    assert.equal(disabledRes.ok, false);
+    assert.equal(disabledRes.code, 'disabled');
+    assert.equal(enhanceCalls.length, 0);
+
+    // Configure two providers (default + enhance override)
+    const p1 = await rpc({
+      method: 'beta.providerSave',
+      provider: { name: 'Default Prov', protocol: 'openai', baseUrl: 'https://api.openai.com/v1', apiKey: 'sk-default-secret-9999', models: ['gpt-4.1-mini'] }
+    });
+    const p2 = await rpc({
+      method: 'beta.providerSave',
+      provider: { name: 'Enhance Prov', protocol: 'anthropic', baseUrl: 'https://api.anthropic.com/v1', apiKey: 'sk-enhance-secret-8888', models: ['claude-sonnet-4'] }
+    });
+    await rpc({
+      method: 'settings.set',
+      settings: {
+        betaPromptEnhance: true,
+        betaPromptEnhanceContext: true,
+        betaPromptEnhanceHistory: false,
+        betaPromptEnhanceGlobalRules: false,
+        betaPromptEnhanceInstructions: 'Be concise',
+        betaAiModel: `${p1.provider.id}::gpt-4.1-mini`,
+        betaAiEnhanceModel: `${p2.provider.id}::claude-sonnet-4`
+      }
+    });
+
+    // 2. History gating: turns MUST NOT be forwarded when betaPromptEnhanceHistory is false (even if req.includeHistory === true)
+    const sampleTurns = [{ user: 'u1', assistant: 'a1' }];
+    const noHistRes = await rpc({
+      method: 'beta.enhancePrompt',
+      reqId: 'enh-1',
+      prompt: 'optimize query',
+      workspaceUri: 'file:///workspace/demo',
+      includeHistory: true,
+      turns: sampleTurns
+    });
+    assert.equal(noHistRes.ok, true);
+    assert.equal(enhanceCalls.length, 1);
+    assert.equal(enhanceCalls[0].aiConfig.model, 'claude-sonnet-4');
+    assert.equal(enhanceCalls[0].includeHistory, false);
+    assert.deepEqual(enhanceCalls[0].turns, []);
+    assert.equal(enhanceCalls[0].workspaceUri, 'file:///workspace/demo');
+    assert.equal(enhanceCalls[0].isRemoteSsh, false);
+    assert.equal(enhanceCalls[0].remoteUnknown, false);
+
+    // Enable betaPromptEnhanceHistory -> turns ARE forwarded only when includeHistory === true
+    await rpc({ method: 'settings.set', settings: { betaPromptEnhanceHistory: true } });
+    await rpc({
+      method: 'beta.enhancePrompt',
+      reqId: 'enh-2',
+      prompt: 'optimize query 2',
+      workspaceUri: 'file:///workspace/demo',
+      includeHistory: false,
+      turns: sampleTurns
+    });
+    assert.equal(enhanceCalls.at(-1).includeHistory, false);
+    assert.deepEqual(enhanceCalls.at(-1).turns, []);
+
+    await rpc({
+      method: 'beta.enhancePrompt',
+      reqId: 'enh-3',
+      prompt: 'optimize query 3',
+      workspaceUri: 'file:///workspace/demo',
+      includeHistory: true,
+      turns: sampleTurns
+    });
+    assert.equal(enhanceCalls.at(-1).includeHistory, true);
+    assert.deepEqual(enhanceCalls.at(-1).turns, sampleTurns);
+
+    // 3. API key redaction when enhancer throws
+    throwSecretError = true;
+    const redactedRes = await rpc({ method: 'beta.enhancePrompt', reqId: 'enh-err', prompt: 'test error' });
+    assert.equal(redactedRes.ok, false);
+    assert.equal(redactedRes.error.includes('sk-enhance-secret-8888'), false);
+    assert.ok(redactedRes.error.includes('[REDACTED]'));
+    throwSecretError = false;
+
+    // 4. Deleting enhance provider clears betaAiEnhanceModel and falls back to betaAiModel
+    const delRes = await rpc({ method: 'beta.providerDelete', providerId: p2.provider.id });
+    assert.equal(delRes.ok, true);
+    assert.equal(delRes.settings.betaAiEnhanceModel, '');
+    assert.equal(delRes.settings.betaAiModel, `${p1.provider.id}::gpt-4.1-mini`);
+    const fallbackRes = await rpc({ method: 'beta.enhancePrompt', reqId: 'enh-fb', prompt: 'fallback check' });
+    assert.equal(fallbackRes.ok, true);
+    assert.equal(enhanceCalls.at(-1).aiConfig.model, 'gpt-4.1-mini');
+
+    // 5. Disabling betaPromptEnhance / context settings aborts in-flight enhance immediately
+    waitOnSignal = true;
+    const inflight = sendRpcNoWait({ method: 'beta.enhancePrompt', reqId: 'enh-live-disable', prompt: 'long enhance' });
+    await new Promise(r => setTimeout(r, 15));
+    await rpc({ method: 'settings.set', settings: { betaPromptEnhanceHistory: false } });
+    const abortedBySetting = await inflight.done;
+    assert.equal(abortedBySetting.ok, false);
+    assert.equal(abortedBySetting.aborted, true);
+    waitOnSignal = false;
+    void pendingEnhanceReject;
+
+    // 6. Reconnect as SSH window with unresolved sshHost (sshKind: 'ssh', sshHost: ''):
+    //    (a) Early beta.abortEnhance BEFORE resolveHost() completes cancels cleanly without calling promptEnhancer!
+    //    (b) Unresolved SSH window fails closed (isRemoteSsh: true, remoteUnknown: true, workspaceUri: '')!
+    await stop();
+    probePayload = { ua: 'Antigravity/2.35.2', isHub: true, sshKind: 'ssh', sshHost: '', title: 'Antigravity' };
+    sshResolveValue = { sshHost: '', title: 'Antigravity' };
+    let releaseHostResolve = null;
+    sshResolveGate = new Promise(resolve => { releaseHostResolve = resolve; });
+
+    stop = startNativeIntegration({
+      parseSessionData: () => ({ conversationId: 'conv-enh', requests: [], turns: [], contextWindow: {}, telemetry: {} }),
+      portFile,
+      dataDir: dir,
+      onStatus: () => {},
+      wsl: false,
+      discover: async () => [],
+      promptEnhancer: {
+        enhance: async args => {
+          enhanceCalls.push(args);
+          return { ok: true, enhanced: `SSH-SAFE: ${args.prompt}` };
+        }
+      },
+      connect: async () => {
+        const listeners = new Set();
+        const replies = new Map();
+        const client = {
+          replies,
+          onEvent(fn) { listeners.add(fn); },
+          emit(event) { return Promise.all([...listeners].map(fn => fn(event))); },
+          socket: { addEventListener() {}, close() {} },
+          async send(method, params = {}) {
+            if (method === 'Page.getFrameTree') return { frameTree: { frame: { id: 'main-frame' } } };
+            if (method === 'Page.addScriptToEvaluateOnNewDocument') return { identifier: 'script-ssh' };
+            if (method === 'Runtime.evaluate') {
+              const expr = String(params.expression || '');
+              if (expr.includes('navigator.userAgent')) {
+                return { result: { value: probePayload } };
+              }
+              if (expr.includes('ssh.getState')) {
+                if (sshResolveGate) await sshResolveGate;
+                return { result: { value: sshResolveValue } };
+              }
+              if (expr.includes('globalThis.__agyPowertoolsReceive')) {
+                const match = expr.match(/globalThis\.__agyPowertoolsReceive\?\.\((\d+),([\s\S]+)\)$/);
+                if (match) replies.set(Number(match[1]), JSON.parse(match[2]));
+                return { result: { value: true } };
+              }
+              return { result: { value: true } };
+            }
+            return {};
+          }
+        };
+        capturedClient = client;
+        return client;
+      }
+    });
+
+    // Note: attach() evaluates navigator.userAgent + ssh.getState once during connect; release once for attach, then gate again!
+    releaseHostResolve();
+    await stop.ready;
+    await capturedClient.emit({
+      method: 'Runtime.executionContextCreated',
+      params: { context: { id: 31, origin: 'https://127.0.0.1:5019', auxData: { isDefault: true, frameId: 'main-frame' } } }
+    });
+
+    const sendSshRpc = body => {
+      const id = ++seq;
+      const done = capturedClient.emit({
+        method: 'Runtime.bindingCalled',
+        params: { name: '__agyPowertoolsHost', executionContextId: 31, payload: JSON.stringify({ id, ...body }) }
+      }).then(() => capturedClient.replies.get(id));
+      return { id, done };
+    };
+
+    // Gate resolveHost() so beta.abortEnhance arrives BEFORE resolveHost() finishes!
+    sshResolveGate = new Promise(resolve => { releaseHostResolve = resolve; });
+    const callsBeforeEarlyAbort = enhanceCalls.length;
+    const earlyReq = sendSshRpc({
+      method: 'beta.enhancePrompt',
+      reqId: 'early-abort-req',
+      prompt: 'abort me before resolveHost',
+      workspaceUri: 'file:///local/secret/path'
+    });
+    const earlyAbortReply = await sendSshRpc({ method: 'beta.abortEnhance', reqId: 'early-abort-req' }).done;
+    assert.deepEqual(earlyAbortReply, { ok: true, aborted: true });
+    releaseHostResolve();
+    const earlyEnhanceReply = await earlyReq.done;
+    assert.equal(earlyEnhanceReply.ok, false);
+    assert.equal(earlyEnhanceReply.aborted, true);
+    assert.equal(enhanceCalls.length, callsBeforeEarlyAbort, 'promptEnhancer.enhance must not run when aborted before resolveHost()');
+
+    // Unresolved SSH host (sshKind === 'ssh', sshHost === '') MUST pass isRemoteSsh: true, remoteUnknown: true, and blank workspaceUri!
+    sshResolveGate = null;
+    const unresolvedSshReply = await sendSshRpc({
+      method: 'beta.enhancePrompt',
+      reqId: 'unresolved-ssh-req',
+      prompt: 'enhance on unresolved ssh',
+      workspaceUri: 'file:///local/secret/path',
+      workspacePath: '/local/secret/path'
+    }).done;
+    assert.equal(unresolvedSshReply.ok, true);
+    const sshCall = enhanceCalls.at(-1);
+    assert.equal(sshCall.isRemoteSsh, true);
+    assert.equal(sshCall.remoteUnknown, true);
+    assert.equal(sshCall.workspaceUri, '');
+    assert.equal(sshCall.workspacePath, '');
+  } finally {
+    await stop?.();
+    globalThis.fetch = origFetch;
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('PR #196 end-to-end native-host + real createPromptEnhancer wires native-beta-ai { draft } payload through to model completion', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'agy-enhance-e2e-'));
+  const wsDir = join(dir, 'project');
+  mkdirSync(wsDir, { recursive: true });
+  writeFileSync(join(wsDir, 'AGENTS.md'), '# Project Rules\nAlways run unit tests.\n');
+  const portFile = join(dir, 'DevToolsActivePort');
+  writeFileSync(portFile, '9334\n/devtools/browser/test\n');
+  const origFetch = globalThis.fetch;
+  let capturedBody = null;
+  let capturedClient = null;
+  let stop = null;
+
+  try {
+    globalThis.fetch = async (url, init) => {
+      const u = String(url);
+      if (u.includes('/json/list')) {
+        return {
+          ok: true,
+          json: async () => [{
+            id: 'win-e2e',
+            type: 'page',
+            title: 'Antigravity',
+            url: 'https://127.0.0.1:5020/c/conv-e2e',
+            webSocketDebuggerUrl: 'ws://127.0.0.1:9334/devtools/page/win-e2e'
+          }]
+        };
+      }
+      if (u === 'https://api.openai.com/v1/chat/completions') {
+        capturedBody = JSON.parse(String(init?.body || '{}'));
+        return makeJsonResponse({
+          choices: [{ message: { content: 'Fix auth bug and run unit tests per AGENTS.md.' } }]
+        });
+      }
+      throw new Error(`Unexpected fetch: ${url}`);
+    };
+
+    stop = startNativeIntegration({
+      parseSessionData: () => ({ conversationId: 'conv-e2e', requests: [], turns: [], contextWindow: {}, telemetry: {} }),
+      portFile,
+      dataDir: dir,
+      home: dir,
+      onStatus: () => {},
+      wsl: false,
+      discover: async () => [],
+      connect: async () => {
+        const listeners = new Set();
+        const replies = new Map();
+        const client = {
+          replies,
+          onEvent(fn) { listeners.add(fn); },
+          emit(event) { return Promise.all([...listeners].map(fn => fn(event))); },
+          socket: { addEventListener() {}, close() {} },
+          async send(method, params = {}) {
+            if (method === 'Page.getFrameTree') return { frameTree: { frame: { id: 'main-frame' } } };
+            if (method === 'Page.addScriptToEvaluateOnNewDocument') return { identifier: 'script-e2e' };
+            if (method === 'Runtime.evaluate') {
+              const expr = String(params.expression || '');
+              if (expr.includes('navigator.userAgent')) {
+                return { result: { value: { ua: 'Antigravity/2.35.2', isHub: true, sshKind: '', sshHost: '', title: 'Antigravity' } } };
+              }
+              if (expr.includes('globalThis.__agyPowertoolsReceive')) {
+                const match = expr.match(/globalThis\.__agyPowertoolsReceive\?\.\((\d+),([\s\S]+)\)$/);
+                if (match) replies.set(Number(match[1]), JSON.parse(match[2]));
+                return { result: { value: true } };
+              }
+              return { result: { value: true } };
+            }
+            return {};
+          }
+        };
+        capturedClient = client;
+        return client;
+      }
+    });
+
+    await stop.ready;
+    await capturedClient.emit({
+      method: 'Runtime.executionContextCreated',
+      params: { context: { id: 41, origin: 'https://127.0.0.1:5020', auxData: { isDefault: true, frameId: 'main-frame' } } }
+    });
+
+    let seq = 0;
+    const rpc = async body => {
+      const id = ++seq;
+      await capturedClient.emit({
+        method: 'Runtime.bindingCalled',
+        params: { name: '__agyPowertoolsHost', executionContextId: 41, payload: JSON.stringify({ id, ...body }) }
+      });
+      return capturedClient.replies.get(id);
+    };
+
+    const prov = await rpc({
+      method: 'beta.providerSave',
+      provider: { name: 'OpenAI E2E', protocol: 'openai', baseUrl: 'https://api.openai.com/v1', apiKey: 'sk-e2e-test-1234', models: ['gpt-4.1-mini'] }
+    });
+    await rpc({
+      method: 'settings.set',
+      settings: {
+        betaPromptEnhance: true,
+        betaPromptEnhanceContext: true,
+        betaPromptEnhanceHistory: false,
+        betaAiModel: `${prov.provider.id}::gpt-4.1-mini`
+      }
+    });
+
+    // Send exact payload shape emitted by lib/native-beta-ai.js (`draft` field!)
+    const { pathToFileURL } = await import('node:url');
+    const res = await rpc({
+      method: 'beta.enhancePrompt',
+      reqId: 'e2e-1',
+      conversationId: 'conv-e2e',
+      workspaceUri: pathToFileURL(wsDir).href,
+      draft: 'fix auth bug',
+      turns: [{ user: 'secret history turn', assistant: 'should be excluded' }],
+      includeHistory: true,
+      language: 'en'
+    });
+    assert.equal(res.ok, true, res.error);
+    assert.equal(res.enhanced, 'Fix auth bug and run unit tests per AGENTS.md.');
+    assert.deepEqual(res.contextUsed?.projectRules, ['AGENTS.md']);
+    const serializedPrompt = JSON.stringify(capturedBody);
+    assert.ok(serializedPrompt.includes('Always run unit tests.'));
+    assert.equal(serializedPrompt.includes('secret history turn'), false, 'History must be excluded when betaPromptEnhanceHistory is false');
+  } finally {
+    await stop?.();
+    globalThis.fetch = origFetch;
+    rmSync(dir, { recursive: true, force: true });
   }
 });

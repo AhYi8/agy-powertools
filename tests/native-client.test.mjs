@@ -1434,3 +1434,174 @@ test('runtime option setters survive early boot before conversation service moun
 
   adapter.dispose();
 });
+
+test('PR #196 composer draft helpers resolve workspaceUri and propagate boolean failures in replaceComposerText and restoreComposerSnapshot', () => {
+  let currentState = {
+    toJSON: () => ({
+      root: {
+        type: 'root',
+        children: [
+          {
+            type: 'paragraph',
+            children: [
+              { type: 'text', text: 'Check ' },
+              { type: 'mention', mentionName: 'settings.mjs' },
+              { type: 'linebreak' },
+              { type: 'text', text: 'carefully' }
+            ]
+          },
+          {
+            type: 'paragraph',
+            children: [{ type: 'text', text: 'and run tests' }]
+          }
+        ]
+      }
+    })
+  };
+  let throwOnSet = false;
+  let returnFalseOnSet = false;
+  let throwOnParse = false;
+  let throwOnBuild = false;
+
+  const lexicalEditor = {
+    getEditorState: () => currentState,
+    setEditorState(next) {
+      if (throwOnSet) throw new Error('setEditorState failed');
+      if (returnFalseOnSet) return false;
+      currentState = next;
+      return true;
+    },
+    focus() {}
+  };
+
+  const summaries = {
+    'conv-1': {
+      trajectoryMetadata: {
+        workspaces: [{ workspaceFolderAbsoluteUri: 'file:///workspace/alpha' }]
+      }
+    },
+    'conv-proj': {
+      projectId: 'proj-2',
+      lastModifiedTime: { seconds: 200 },
+      trajectoryMetadata: {
+        projectId: 'proj-2',
+        workspaces: [{ workspaceFolderAbsoluteUri: 'file:///workspace/beta' }]
+      }
+    }
+  };
+  const reduxStore = {
+    getState: () => ({
+      trajectorySummaries: { summaries },
+      projects: { projects: { 'proj-3': { folderUri: 'file:///workspace/gamma' } } }
+    }),
+    dispatch() {}
+  };
+  const inputBoxEl = {
+    closest: () => inputBoxEl,
+    matches: () => false,
+    querySelector: () => null,
+    '__reactFiber$composer': {
+      tag: 10,
+      type: {},
+      memoizedProps: { value: { store: reduxStore } },
+      return: {
+        tag: 10,
+        type: {},
+        memoizedProps: {
+          value: {
+            inputBoxRef: { current: { lexicalRef: { current: lexicalEditor } } },
+            getLexicalEditor: () => lexicalEditor
+          }
+        },
+        return: null
+      }
+    }
+  };
+
+  const loc = { pathname: '/c/conv-1', search: '' };
+  const context = vm.createContext({
+    location: loc,
+    URLSearchParams,
+    document: {
+      activeElement: inputBoxEl,
+      querySelector: () => inputBoxEl,
+      querySelectorAll: () => [inputBoxEl]
+    },
+    LN(items) {
+      if (throwOnBuild) throw new Error('LN failed');
+      const text = items?.[0]?.chunk?.value ?? '';
+      return JSON.stringify({
+        root: {
+          type: 'root',
+          children: [{ type: 'paragraph', children: [{ type: 'text', text }] }]
+        }
+      });
+    },
+    IJ(_editor, serialized) {
+      if (throwOnParse) throw new Error('IJ parse failed');
+      const parsed = typeof serialized === 'string' ? JSON.parse(serialized) : serialized;
+      return { toJSON: () => parsed };
+    }
+  });
+
+  vm.runInContext(readFileSync(new URL('../lib/native-client.js', import.meta.url), 'utf8'), context);
+  const adapter = context.__agyNativeAdapter;
+
+  // 1. workspaceUri resolution across explicit id, active /c/<id> route, and ?project=<id>
+  assert.equal(adapter.workspaceUri('conv-1'), 'file:///workspace/alpha');
+  assert.equal(adapter.workspaceUri(''), 'file:///workspace/alpha');
+  loc.pathname = '/';
+  loc.search = '?project=proj-2';
+  assert.equal(adapter.workspaceUri(''), 'file:///workspace/beta');
+  loc.search = '?project=proj-3';
+  assert.equal(adapter.workspaceUri(''), 'file:///workspace/gamma');
+  loc.search = '?project=unknown';
+  assert.equal(adapter.workspaceUri('missing'), '');
+
+  // 2. readComposerDraft reads text + Lexical snapshot cleanly
+  const initialDraft = adapter.readComposerDraft(inputBoxEl);
+  assert.equal(initialDraft.text, 'Check @settings.mjs\ncarefully\nand run tests');
+  assert.equal(typeof initialDraft.snapshot?.json, 'string');
+  assert.ok(initialDraft.snapshot?.state);
+
+  // 3. replaceComposerText succeeds when healthy and returns false (never true!) on write/binding failures
+  assert.equal(adapter.replaceComposerText('Enhanced prompt text', inputBoxEl), true);
+  assert.equal(adapter.readComposerDraft(inputBoxEl).text, 'Enhanced prompt text');
+
+  assert.equal(adapter.replaceComposerText(null, inputBoxEl), false);
+  throwOnSet = true;
+  assert.equal(adapter.replaceComposerText('Should fail set', inputBoxEl), false);
+  assert.equal(adapter.readComposerDraft(inputBoxEl).text, 'Enhanced prompt text');
+  throwOnSet = false;
+
+  returnFalseOnSet = true;
+  assert.equal(adapter.replaceComposerText('Should fail false return', inputBoxEl), false);
+  returnFalseOnSet = false;
+
+  throwOnParse = true;
+  assert.equal(adapter.replaceComposerText('Should fail IJ', inputBoxEl), false);
+  throwOnParse = false;
+
+  throwOnBuild = true;
+  assert.equal(adapter.replaceComposerText('Should fail LN', inputBoxEl), false);
+  throwOnBuild = false;
+
+  // 4. restoreComposerSnapshot returns false when Lexical snapshot apply fails (never swallows errors!)
+  throwOnParse = true;
+  assert.equal(adapter.restoreComposerSnapshot(initialDraft.snapshot, inputBoxEl), false);
+  assert.equal(adapter.readComposerDraft(inputBoxEl).text, 'Enhanced prompt text');
+  throwOnParse = false;
+
+  throwOnSet = true;
+  assert.equal(adapter.restoreComposerSnapshot(initialDraft.snapshot, inputBoxEl), false);
+  throwOnSet = false;
+
+  assert.equal(adapter.restoreComposerSnapshot({ text: 'plain only without lexical state' }, inputBoxEl), false);
+  assert.equal(adapter.restoreComposerSnapshot(null, inputBoxEl), false);
+
+  // Healthy restore brings back exact original rich draft (including @mention and linebreaks)
+  assert.equal(adapter.restoreComposerSnapshot(initialDraft.snapshot, inputBoxEl), true);
+  assert.equal(adapter.readComposerDraft(inputBoxEl).text, 'Check @settings.mjs\ncarefully\nand run tests');
+
+  adapter.dispose();
+});

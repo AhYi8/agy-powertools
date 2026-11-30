@@ -11299,3 +11299,114 @@ test('native-client and native-ui wire manual OAuth authorization code fallback 
   p.context.__agyPowertools.dispose();
   adapter.dispose();
 });
+
+test('PR #196 & Issue #208 native-ui wiring: zero-injection lazy-load when disabled, betaPromptEnhance mount contract & 48s timeout, and includeCliUsage dashboard refresh', async () => {
+  const p = page(true);
+  const hostCalls = [];
+  const timeoutsRecorded = [];
+  let mountedArgs = null;
+  let disposeCalls = 0;
+  let stored = {
+    enabled: true,
+    includeCliUsage: true,
+    betaThinkingTranslate: false,
+    betaComposerPredict: false,
+    betaPromptEnhance: false,
+    betaPromptEnhanceContext: true,
+    betaPromptEnhanceHistory: false,
+    betaPromptEnhanceGlobalRules: false,
+    betaPromptEnhanceInstructions: '',
+    betaAiEnhanceModel: '',
+    language: 'zh-CN'
+  };
+  let env = null;
+  let adapterReplaceResult = true;
+  let adapterRestoreResult = true;
+
+  p.context.setTimeout = (_fn, ms) => { timeoutsRecorded.push(ms); return timeoutsRecorded.length; };
+  p.context.clearTimeout = () => {};
+  p.context.__agyPanels = value => { env = value; return { Page: () => null, Sidebar: () => null, dispose() {} }; };
+  p.context.__agyNativeAdapter.installPage = () => true;
+  p.context.__agyNativeAdapter.workspaceUri = cid => `file:///ws/${cid || 'default'}`;
+  p.context.__agyNativeAdapter.readComposerDraft = () => ({ text: 'draft', snapshot: { json: '{}' } });
+  p.context.__agyNativeAdapter.replaceComposerText = () => adapterReplaceResult;
+  p.context.__agyNativeAdapter.restoreComposerSnapshot = () => adapterRestoreResult;
+  p.context.__agyInitialSettings = { ...stored };
+  p.context.__agyPowertoolsHost = raw => {
+    const req = JSON.parse(raw);
+    hostCalls.push(req);
+    queueMicrotask(() => {
+      if (req.method === 'settings.get') {
+        p.context.__agyPowertoolsReceive(req.id, { ...stored });
+      } else if (req.method === 'settings.set') {
+        stored = { ...stored, ...req.settings };
+        p.context.__agyPowertoolsReceive(req.id, { ...stored });
+      } else if (req.method === 'beta.ensureLoaded') {
+        p.context.__agyBetaAi = {
+          mountBetaAi(args) {
+            mountedArgs = args;
+            return {
+              sync() {},
+              dispose() { disposeCalls++; }
+            };
+          }
+        };
+        p.context.__agyPowertoolsReceive(req.id, { ok: true });
+      } else if (req.method === 'beta.enhancePrompt') {
+        p.context.__agyPowertoolsReceive(req.id, { ok: true, enhanced: 'enhanced draft' });
+      } else if (req.method === 'beta.abortEnhance') {
+        p.context.__agyPowertoolsReceive(req.id, { ok: true, aborted: true });
+      } else {
+        p.context.__agyPowertoolsReceive(req.id, { ok: true, requests: [], errors: [] });
+      }
+    });
+  };
+
+  vm.runInContext(source, p.context);
+  await new Promise(r => setImmediate(r));
+  await new Promise(r => setImmediate(r));
+
+  // 1. Zero-injection when all Beta AI toggles (including betaPromptEnhance) are false
+  assert.equal(hostCalls.some(c => c.method === 'beta.ensureLoaded'), false);
+  assert.equal(mountedArgs, null);
+
+  // 2. Enabling betaPromptEnhance alone triggers lazy beta.ensureLoaded and passes full prompt-enhancer contract
+  await env.change({ betaPromptEnhance: true });
+  await new Promise(r => setImmediate(r));
+  await new Promise(r => setImmediate(r));
+  assert.equal(hostCalls.filter(c => c.method === 'beta.ensureLoaded').length, 1);
+  assert.ok(mountedArgs);
+  assert.equal(mountedArgs.options().betaPromptEnhance, true);
+  assert.equal(mountedArgs.options().betaPromptEnhanceContext, true);
+  assert.equal(mountedArgs.options().betaPromptEnhanceHistory, false);
+  assert.equal(mountedArgs.workspaceUri('c1'), 'file:///ws/c1');
+  assert.deepEqual(mountedArgs.readComposerDraft({}), { text: 'draft', snapshot: { json: '{}' } });
+
+  // Boolean failure propagation on draft write / snapshot restore
+  assert.equal(mountedArgs.replaceComposerText('next', {}), true);
+  adapterReplaceResult = false;
+  assert.equal(mountedArgs.replaceComposerText('next', {}), false);
+  assert.equal(mountedArgs.restoreComposerSnapshot({}, {}), true);
+  adapterRestoreResult = false;
+  assert.equal(mountedArgs.restoreComposerSnapshot({}, {}), false);
+
+  // 48s UI timeout on enhancePrompt and 5s on abortEnhance
+  timeoutsRecorded.length = 0;
+  const enhRes = await mountedArgs.enhancePrompt({ reqId: 'e1', prompt: 'hi' });
+  assert.equal(enhRes.ok, true);
+  assert.ok(timeoutsRecorded.includes(48000));
+  const abtRes = await mountedArgs.abortEnhance('e1');
+  assert.equal(abtRes.aborted, true);
+
+  // Disabling betaPromptEnhance disposes Beta AI immediately
+  await env.change({ betaPromptEnhance: false });
+  assert.equal(disposeCalls, 1);
+
+  // 3. Issue #208: toggling includeCliUsage refreshes dashboard immediately
+  const dashCallsBefore = hostCalls.filter(c => c.method === 'dashboard').length;
+  await env.change({ includeCliUsage: false });
+  await new Promise(r => setImmediate(r));
+  assert.ok(hostCalls.filter(c => c.method === 'dashboard').length > dashCallsBefore);
+
+  p.context.__agyPowertools.dispose();
+});
