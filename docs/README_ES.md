@@ -224,6 +224,17 @@ Cada ajuste se aplica al instante en **Powertools -> Configuración** y se guard
 
 ## Registro de cambios
 
+### v2.20.0-beta.2
+
+**Novedades (Versión preliminar Beta)**
+- `analytics` Atribuye el origen de escritorio (`App`) y de `agy` CLI (`CLI`) en eventos de uso locales, en caché, por SSH y sincronizados; muestra automáticamente filtros de origen e insignias por fila cuando existen registros de CLI, y añade el interruptor `Combinar uso de Antigravity CLI` en Telemetría y progreso (activado por defecto, recalculando los puntos de control de cuota al cambiarlo; #208, gracias a @zxc1518343069)
+- `accounts` Añade un respaldo manual mediante código de autorización OAuth dentro del diálogo Añadir cuenta usando el modo de código de autorización del `authService` nativo, admitiendo pegar directamente el código o la URL de retorno y restaurando el estado de autenticación activo al cancelar (#195, gracias a @xinjiajuan)
+- `beta-ai` Añade en Avanzado (Beta) la Mejora de prompts en el cuadro de entrada (`Alt+Shift+E`, desactivada por defecto) reutilizando proveedores personalizados existentes con restauración del borrador en un clic, reforzada con redacción de secretos previa al recorte en todos los campos, interruptor opcional independiente del historial reciente, comprobaciones de `.env*` sin distinción de mayúsculas y de enlaces simbólicos acotados, y manejo SSH fail-closed (adaptado y reforzado a partir de PR #196, gracias a @nyt999sq)
+- `office-preview` Añade en Mejoras de conversación la Vista previa de Office (Beta) (desactivada por defecto) para visualizar sin conexión `.xlsx`, `.csv`, `.tsv` y `.docx` en pestañas de archivo nativas y en Sidecar (búsqueda en hojas, paginación, esquema, zoom y adjuntar fragmentos), reforzada con saneamiento por lista blanca en documento inerte fuera de pantalla antes del montaje DOM, límites dobles de cabecera ZIP y bytes descomprimidos reales, y validación de raíz de espacio de trabajo controlada por el host (adaptado y reforzado a partir de PR #164, gracias a @we1jia)
+
+**Correcciones**
+- Incluye todas las correcciones de `v2.19.3` (`sync --disable` y serialización de instantáneas #180, seguimiento de cuota de modelos sin precio #182, y `waitMs: 0`/`async: true` más protección ante `cwd` omitido en subagentes #183)
+
 ### v2.19.3
 
 **Correcciones**

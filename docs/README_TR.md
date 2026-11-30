@@ -215,6 +215,17 @@ Her ayar **Powertools -> Ayarlar** altında canlı olarak uygulanır ve otomatik
 <a id="surum-notlari"></a>
 ## Sürüm Notları
 
+### v2.20.0-beta.2
+
+**Yeni Özellikler (Beta Ön Sürümü)**
+- `analytics` Yerel, önbellekteki, SSH ve eşitlenen kullanım olaylarında masaüstü (`App`) ile `agy` CLI (`CLI`) kaynaklarını işaretler; CLI kayıtları bulunduğunda kaynak filtrelerini ve satır rozetlerini otomatik gösterir ve Telemetri ve ilerleme altına `Antigravity CLI kullanımını birleştir` anahtarını ekler (varsayılan açık, değiştirildiğinde kota kontrol noktalarını yeniden hesaplar; #208, teşekkürler @zxc1518343069)
+- `accounts` Hesap Ekle penceresine yerel `authService` yetkilendirme kodu kipini kullanan manuel OAuth yetkilendirme kodu yedeği ekler; doğrudan kod veya geri dönüş URL'si yapıştırmayı destekler ve iptal edildiğinde etkin oturum durumunu geri yükler (#195, teşekkürler @xinjiajuan)
+- `beta-ai` Gelişmiş (Beta) altına mevcut özel sağlayıcıları kullanarak taslağı yerinde yeniden yazan ve tek tıkla geri yükleme sunan isteğe bağlı giriş kutusu İstem geliştirme özelliğini (`Alt+Shift+E`, varsayılan kapalı) ekler; tüm alanlarda kırpma öncesi gizli bilgi maskeleme, bağımsız varsayılan kapalı son konuşma geçmişi anahtarı, büyük/küçük harf duyarsız `.env*` ile sınırlı sembolik bağlantı denetimleri ve fail-closed SSH işleme ile güçlendirilmiştir (PR #196 temel alınarak uyarlanıp güçlendirildi, teşekkürler @nyt999sq)
+- `office-preview` Sohbet iyileştirmeleri altına yerel dosya sekmelerinde ve Sidecar'da çevrimdışı `.xlsx`, `.csv`, `.tsv` ve `.docx` görüntüleme için isteğe bağlı Office önizlemesi (Beta) özelliğini (varsayılan kapalı) ekler (sayfa içi arama, sayfalama, ana hat, yakınlaştırma ve alıntı ekleme); DOM'a eklemeden önce ekran dışı etkisiz izin listesi temizliği, çift yönlü ZIP üstbilgisi ve gerçek açılan bayt sınırları ile ana süreç çalışma alanı kök doğrulamasıyla güçlendirilmiştir (PR #164 temel alınarak uyarlanıp güçlendirildi, teşekkürler @we1jia)
+
+**Hata Düzeltmeleri**
+- `v2.19.3` sürümündeki tüm düzeltmeleri içerir (`sync --disable` ve anlık görüntü sıralaması #180, fiyatlandırılmamış model kota takibi #182 ve alt ajan `waitMs: 0`/`async: true` ile belirtilmeyen `cwd` koruması #183)
+
 ### v2.19.3
 
 **Hata Düzeltmeleri**

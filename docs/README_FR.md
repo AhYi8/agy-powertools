@@ -224,6 +224,17 @@ Chaque réglage s'applique en temps réel dans **Powertools -> Paramètres** et 
 
 ## Historique des versions
 
+### v2.20.0-beta.2
+
+**Nouveautés (Préversion Bêta)**
+- `analytics` Attribue les sources bureau (`App`) et `agy` CLI (`CLI`) sur l'ensemble des événements d'utilisation locaux, en cache, SSH et synchronisés ; affiche automatiquement les filtres de source et les badges de ligne dès que des entrées CLI existent, et ajoute l'option `Fusionner l'utilisation d'Antigravity CLI` sous Télémétrie et progression (activée par défaut, avec recalcul des points de contrôle de quota au basculement ; #208, merci @zxc1518343069)
+- `accounts` Ajoute un repli manuel par code d'autorisation OAuth dans la fenêtre Ajouter un compte via le mode code d'autorisation natif d'`authService`, prenant en charge le collage direct du code ou de l'URL de rappel et restaurant l'état d'authentification actif en cas d'annulation (#195, merci @xinjiajuan)
+- `beta-ai` Ajoute dans Avancé (Bêta) l'option Amélioration de prompt dans la zone de saisie (`Alt+Shift+E`, désactivée par défaut) s'appuyant sur les fournisseurs personnalisés existants avec restauration du brouillon en un clic, durcie par le masquage des secrets avant troncature sur tous les champs, une option indépendante désactivée par défaut pour l'historique récent, des contrôles `.env*` insensibles à la casse et de liens symboliques bornés, ainsi qu'une gestion SSH fail-closed (adapté et durci à partir de la PR #196, merci @nyt999sq)
+- `office-preview` Ajoute dans Améliorations des conversations l'option Aperçu Office (Bêta) (désactivée par défaut) pour la consultation hors ligne des fichiers `.xlsx`, `.csv`, `.tsv` et `.docx` dans les onglets de fichiers natifs et Sidecar (recherche dans les feuilles, pagination, plan, zoom et insertion d'extraits), durcie par un assainissement hors écran inerte par liste blanche avant montage DOM, des limites doubles sur les en-têtes ZIP et les octets réellement décompressés, et la vérification côté hôte de la racine d'espace de travail (adapté et durci à partir de la PR #164, merci @we1jia)
+
+**Corrections**
+- Inclut tous les correctifs de `v2.19.3` (`sync --disable` et sérialisation des instantanés #180, suivi de quota des modèles sans tarif #182, et `waitMs: 0`/`async: true` ainsi que la protection en cas de `cwd` omis pour les sous-agents #183)
+
 ### v2.19.3
 
 **Corrections**

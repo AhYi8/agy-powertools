@@ -224,6 +224,17 @@ Alle Einstellungen greifen sofort unter **Powertools -> Einstellungen** und werd
 
 ## Changelog
 
+### v2.20.0-beta.2
+
+**Neue Funktionen (Beta-Vorabversion)**
+- `analytics` Ordnet Desktop- (`App`) und `agy`-CLI-Quellen (`CLI`) über lokale, zwischengespeicherte, SSH- und synchronisierte Nutzungsereignisse hinweg zu; blendet Quellenfilter und Zeilenabzeichen automatisch ein, sobald CLI-Einträge vorliegen, und ergänzt unter Telemetrie & Fortschritt den Schalter `Antigravity-CLI-Nutzung einbeziehen` (standardmäßig aktiv, berechnet Kontingent-Checkpoints beim Umschalten neu; #208, danke an @zxc1518343069)
+- `accounts` Ergänzt im Dialog „Konto hinzufügen“ einen manuellen OAuth-Autorisierungscode-Fallback über den nativen `authService`-Autorisierungscode-Modus mit direkter Code- oder Callback-URL-Einfügung und Wiederherstellung des aktiven Anmeldestatus beim Abbrechen (#195, danke an @xinjiajuan)
+- `beta-ai` Ergänzt unter Erweitert (Beta) eine standardmäßig deaktivierte Prompt-Optimierung im Eingabefeld (`Alt+Shift+E`) über vorhandene benutzerdefinierte Anbieter mit Ein-Klick-Wiederherstellung des Entwurfs, gehärtet durch Geheimnis-Schwärzung vor dem Kürzen über alle Felder, einen unabhängigen standardmäßig deaktivierten Schalter für den jüngsten Gesprächsverlauf, groß-/kleinschreibungsunabhängige `.env*`- und begrenzte Symlink-Prüfungen sowie Fail-Closed-SSH-Behandlung (adaptiert und gehärtet aus PR #196, danke an @nyt999sq)
+- `office-preview` Ergänzt unter Unterhaltungserweiterungen eine standardmäßig deaktivierte Office-Vorschau (Beta) zur Offline-Anzeige von `.xlsx`, `.csv`, `.tsv` und `.docx` in nativen Datei-Tabs und im Sidecar (Tabellensuche, Seitennummerierung, Gliederung, Zoom und Auszug-Anhängen), gehärtet durch inerte Offscreen-Allowlist-Bereinigung vor dem DOM-Einhängen, doppelte ZIP-Header- und tatsächliche Entpack-Byte-Limits sowie hostseitige Arbeitsbereichs-Stammverzeichnisprüfung (adaptiert und gehärtet aus PR #164, danke an @we1jia)
+
+**Fehlerbehebungen**
+- Enthält alle Korrekturen aus `v2.19.3` (`sync --disable` & Snapshot-Serialisierung #180, Kontingenterfassung unbepreister Modelle #182 sowie `waitMs: 0`/`async: true` & Schutz bei ausgelassenem `cwd` für Subagenten #183)
+
 ### v2.19.3
 
 **Fehlerbehebungen**

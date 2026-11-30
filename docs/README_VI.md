@@ -229,6 +229,17 @@ Mọi thiết lập áp dụng trực tiếp trong **Powertools -> Cài đặt**
 <a id="lich-su-phien-ban"></a>
 ## Lịch sử phiên bản
 
+### v2.20.0-beta.2
+
+**Tính năng mới (Bản phát hành trước Beta)**
+- `analytics` Gắn nhãn nguồn ứng dụng máy tính (`App`) và `agy` CLI (`CLI`) trên các sự kiện sử dụng cục bộ, bộ nhớ đệm, SSH và đồng bộ; tự động hiển thị bộ lọc nguồn cùng huy hiệu dòng khi có bản ghi CLI, đồng thời bổ sung công tắc `Gộp mức sử dụng Antigravity CLI` dưới mục Thống kê & tiến độ (mặc định bật, tự tính lại mốc kiểm tra hạn mức khi chuyển đổi; #208, cảm ơn @zxc1518343069)
+- `accounts` Bổ sung phương án dự phòng nhập mã ủy quyền OAuth thủ công trong hộp thoại Thêm tài khoản bằng chế độ mã ủy quyền của `authService` gốc, hỗ trợ dán trực tiếp mã hoặc URL callback và khôi phục trạng thái đăng nhập hiện hành khi hủy (#195, cảm ơn @xinjiajuan)
+- `beta-ai` Bổ sung tính năng Nâng cấp câu lệnh trong ô nhập liệu dạng chọn tham gia (`Alt+Shift+E`, mặc định tắt) dưới mục Nâng cao (Beta) sử dụng các nhà cung cấp tùy chỉnh sẵn có kèm khôi phục bản nháp một chạm; gia cố bằng che thông tin nhạy cảm trước khi cắt ngắn trên mọi trường, công tắc lịch sử lượt hội thoại gần đây độc lập tắt mặc định, kiểm tra `.env*` không phân biệt hoa thường cùng liên kết tượng trưng có giới hạn và xử lý SSH fail-closed (chuyển thể và gia cố từ PR #196, cảm ơn @nyt999sq)
+- `office-preview` Bổ sung tính năng Xem trước tài liệu Office (Beta) dạng chọn tham gia (mặc định tắt) dưới mục Tăng cường hội thoại để xem ngoại tuyến `.xlsx`, `.csv`, `.tsv` và `.docx` ngay trong thẻ tệp gốc và Sidecar (tìm kiếm trang tính, phân trang, mục lục, thu phóng và đính kèm đoạn trích); gia cố bằng làm sạch theo danh sách trắng trên tài liệu trơ ngoài màn hình trước khi gắn vào DOM, giới hạn kép tiêu đề ZIP và số byte giải nén thực tế cùng kiểm tra thư mục gốc không gian làm việc từ phía host (chuyển thể và gia cố từ PR #164, cảm ơn @we1jia)
+
+**Sửa lỗi**
+- Bao gồm toàn bộ bản sửa lỗi từ `v2.19.3` (`sync --disable` & tuần tự hóa bản chụp #180, theo dõi hạn mức mô hình chưa có giá #182, và `waitMs: 0`/`async: true` cùng bảo vệ khi lược bỏ `cwd` cho tác nhân phụ #183)
+
 ### v2.19.3
 
 **Sửa lỗi**

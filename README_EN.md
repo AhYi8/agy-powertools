@@ -107,13 +107,13 @@
 
 - **12 UI languages**: Supports Simplified/Traditional Chinese, English, French, Japanese, Korean, German, Spanish, Russian, Vietnamese, Brazilian Portuguese, and Turkish across menus, dialogs, settings, and Swarm panels while leaving chat text and code blocks untouched; supports hot-reloading `custom-i18n.json`.
 - **Context, speed, and dual-ring quota**: Adds a context usage ring (category breakdown, step cache reuse, compaction count, and Orchestrator per-model bars), a speed dial (14-request throughput sparkline, TTFT, and estimated session cost), and an optional concentric `5h + Weekly` quota indicator next to the composer, with muted-gray and icon-only styles.
-- **Local usage dashboard and multi-device sync**: Adds a `Powertools` sidebar page (and optional titlebar quick popover) combining Desktop and `agy` CLI usage, with a 53-week heatmap, compaction accounting, short-interval cache drop flags, one-click error copy, USD/CNY live exchange rates, and optional shared-folder or SSH multi-device aggregation (never syncing chat bodies).
+- **Local usage dashboard and multi-device sync**: Adds a `Powertools` sidebar page (and optional titlebar quick popover) combining Desktop and `agy` CLI usage (with source filters and an independent merge toggle), with a 53-week heatmap, compaction accounting, short-interval cache drop flags, one-click error copy, USD/CNY live exchange rates, and optional shared-folder or SSH multi-device aggregation (never syncing chat bodies).
 - **Compact layout, stage updates, and full-text search**: Tightens line height and spacing while keeping your client font size; reports short progress updates during multi-step tool runs and folds them into the top duration header when finished; extends the native search picker to match message bodies, code blocks, and commands.
-- **Session branching, inline editing, and input helpers**: Fork a new chat from any reply or menu with full history preserved (including subagent sessions); edit sent messages in place via the native composer; supports auto-attaching long pasted text as `.txt` (off by default), converting >20 MB drops to native file mentions, folder-drop project creation, and a dynamic file context menu with **Open with >** (`#L:C` jump).
+- **Session branching, inline editing, and input helpers**: Fork a new chat from any reply or menu with full history preserved (including subagent sessions); edit sent messages in place via the native composer; supports auto-attaching long pasted text as `.txt` (off by default), offline Office preview for `.xlsx`, `.csv`, `.tsv`, and `.docx` (off by default), converting >20 MB drops to native file mentions, folder-drop project creation, and a dynamic file context menu with **Open with >** (`#L:C` jump).
 - **Overview progress and taskbar unread badges**: Parses native step checklists in Overview with a 3D particle orb, 20-dot progress bar, collapsible quotas, narrow-window pinning, and single-line subagent stats; shows `(N)` unread counts in the window title when background chats finish.
-- **Multi-account switching and no-TUN proxy (off by default)**: Isolates multiple Google accounts locally via Windows Credential Manager, macOS Keychain, or Linux Secret Service (with optional auto-switch on depletion); routes only Antigravity through HTTP/SOCKS5 with one-click proxy auto-detection, connectivity testing, and Force HTTP/1.1.
+- **Multi-account switching and no-TUN proxy (off by default)**: Isolates multiple Google accounts locally via Windows Credential Manager, macOS Keychain, or Linux Secret Service (with optional auto-switch on depletion and manual OAuth code fallback); routes only Antigravity through HTTP/SOCKS5 with one-click proxy auto-detection, connectivity testing, and Force HTTP/1.1.
 - **SSH remote and WSL2 support**: Reads remote session and dashboard telemetry in desktop `SSH` windows over local OpenSSH without installing anything on the server; handles Windows + WSL2 cross-system CDP bridging (NAT and Mirrored), credential isolation, and relaunches.
-- **Experimental AI features (off by default)**: Includes **Subagents (Powertools)** (delegate local repository tasks via official MCP to local OpenAI Codex or custom provider models with per-conversation scoping, selection Quote chips, native collapsible tool groups, 4-protocol SSE streaming, automatic context compaction, docked side pane, full-screen workspace, and provider-native web search), Thinking translation (built-in login-free translation or custom AI streaming, bilingual view, optional step summary translation), auto-translate new conversation titles, composer `Tab` intent prediction, and multi-protocol custom providers (OpenAI, OpenAI Responses, Anthropic, Gemini over `http://` or `https://`).
+- **Experimental AI features (off by default)**: Includes **Subagents (Powertools)** (delegate local repository tasks via official MCP to local OpenAI Codex or custom provider models with per-conversation scoping, selection Quote chips, native collapsible tool groups, 4-protocol SSE streaming, automatic context compaction, docked side pane, full-screen workspace, and provider-native web search), Thinking translation (built-in login-free translation or custom AI streaming, bilingual view, optional step summary translation), auto-translate new conversation titles, composer `Tab` intent prediction, composer prompt enhancer (`Alt+Shift+E` in-place draft rewrite with one-click restore), and multi-protocol custom providers (OpenAI, OpenAI Responses, Anthropic, Gemini over `http://` or `https://`).
 
 ---
 
@@ -213,6 +213,7 @@ Every option applies live across the 6 categorized tabs in **Powertools -> Setti
 | Setting | Default | Description |
 | --- | --- | --- |
 | Cost basis / Token unit / Currency | Standard / `K/M/B` / `USD` | Switch standard/promo rates, international/Chinese units, and USD/CNY with live exchange rates |
+| Merge Antigravity CLI usage | On | Merges desktop and `agy` CLI usage with `App` / `CLI` source filters, recalculating quota checkpoints on toggle |
 | Context ring / Speed & statistics | On | Context breakdown ring and speed dial (with throughput sparkline), supporting muted and icon-only modes |
 | Composer quota indicator | Off | Displays active model quota beside the context ring (`Auto`, `5h`, `Weekly`, or concentric `5h + Weekly`) |
 | Task progress / Show quota in Overview | On / Off | 3D particle orb (individually toggleable), 20-dot bar, live step checklist, and collapsible quota section in Overview |
@@ -221,6 +222,7 @@ Every option applies live across the 6 categorized tabs in **Powertools -> Setti
 | Full-text search in native picker | On | Searches message bodies, code blocks, and terminal commands inside the native search modal |
 | Branching / Edit / File menu / SSH paste | On | Native fork, inline edit, dynamic Open With file menu (`#L:C`), and `ssh` command paste parsing |
 | Auto-attach long pasted text | Off | Converts plain-text pastes above threshold (`1K-8K` chars) into private `.txt` attachments |
+| Office preview (Beta) | Off | Offline `.xlsx`, `.csv`, `.tsv`, and `.docx` preview in native file tabs and Sidecar (search, pagination, sheets, outline, and excerpt attach) |
 | Drop folders onto sidebar | On | Drag local folders onto the sidebar to create or open projects (optional auto-pin) |
 
 ### Accounts & Proxy
@@ -247,6 +249,7 @@ Every option applies live across the 6 categorized tabs in **Powertools -> Setti
 | Thinking translation | Off | Translates thinking blocks via built-in free engine or custom AI model (translated-only or bilingual, optional step summary translation) |
 | Auto-translate new conversation titles | Off | Translates auto-generated non-target-language titles of new conversations without touching history or user edits |
 | Composer intent prediction | Off | Shows inline `Tab` follow-up suggestions in idle empty composers (requires a custom AI model) |
+| Composer prompt enhancer (Beta) | Off | `Alt+Shift+E` draft rewrite using existing custom providers with workspace rule context and one-click restore |
 | Subagents (Powertools) | Off | Delegates local repository tasks via official MCP to local OpenAI Codex or custom providers with per-session isolation, selection quote chips, collapsible tool groups, 4-protocol SSE streaming, and auto-compaction |
 | Custom providers & model selection | - | Manage OpenAI, OpenAI Responses, Anthropic, and Gemini providers (`http://` and `https://`) and assign models per task |
 
@@ -265,6 +268,17 @@ Every option applies live across the 6 categorized tabs in **Powertools -> Setti
 ---
 
 ## Changelog
+
+### v2.20.0-beta.2
+
+**Features (Beta Pre-release)**
+- `analytics` Attribute desktop (`App`) and `agy` CLI (`CLI`) sources across local, cached, SSH, and synced usage events; show source filters and row badges automatically when CLI records exist, and add a `Merge Antigravity CLI usage` toggle under Telemetry & progress (on by default, recalculating quota checkpoints on toggle; #208, thanks @zxc1518343069)
+- `accounts` Add a manual OAuth authorization code fallback inside the Add Account modal using native `authService` auth-code mode, supporting direct code or callback URL paste and restoring active auth state on cancel (#195, thanks @xinjiajuan)
+- `beta-ai` Add an opt-in Composer prompt enhancer (`Alt+Shift+E`, default off) under Advanced (Beta) using existing custom providers with one-click draft restore, hardened with pre-trim secret redaction across all fields, an independent opt-in recent-turn history toggle, case-insensitive `.env*` / bounded symlink checks, and fail-closed SSH handling (adapted and hardened from PR #196, thanks @nyt999sq)
+- `office-preview` Add an opt-in Office preview (Beta) (default off) under Conversation Enhancements for offline `.xlsx`, `.csv`, `.tsv`, and `.docx` viewing in native file tabs and Sidecar (sheet search, pagination, outline, zoom, and excerpt attach), hardened with inert offscreen allowlist sanitization before DOM mount, ZIP dual-header and actual inflated-byte limits, and host-owned workspace root enforcement (adapted and hardened from PR #164, thanks @we1jia)
+
+**Bug Fixes**
+- Includes all fixes from `v2.19.3` (`sync --disable` & snapshot serialization #180, unpriced quota tracking #182, and subagent `waitMs: 0`/`async: true` & omitted `cwd` guard #183)
 
 ### v2.20.0-beta.1
 
