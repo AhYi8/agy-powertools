@@ -1534,24 +1534,32 @@ test('MutationObserver ignores mutations inside contenteditable elements while o
   const editableChild = h('p', {}, 'Typing...');
   const editorTrue = h('div', { contenteditable: 'true', role: 'textbox' }, editableChild);
   const editorEmptyAttr = h('div', { contenteditable: '' }, h('span', {}, 'Bare attr'));
+  const extChild = h('span', {}, 'Companion plugin text');
+  const extRoot = h('div', { 'data-agy-ext-root': 'true' }, extChild);
   const normalNode = h('div', { className: 'conversation-step' }, 'Step');
   document.body.appendChild(editorTrue);
   document.body.appendChild(editorEmptyAttr);
+  document.body.appendChild(extRoot);
   document.body.appendChild(normalNode);
 
   const controller = api.mountBetaAi(env);
   assert.equal(moInstances.length, 1);
   assert.equal(timers.pendingCount(), 0);
 
-  // Mutations on or inside contenteditable="true" or contenteditable="" MUST be ignored
+  // Mutations on or inside contenteditable="true", contenteditable="", or [data-agy-ext-root] MUST be ignored
   moInstances[0].trigger([{ target: editorTrue }]);
   moInstances[0].trigger([{ target: editableChild }]);
   moInstances[0].trigger([{ target: editableChild.firstChild }]);
   moInstances[0].trigger([{ target: editorEmptyAttr }]);
   moInstances[0].trigger([{ target: editorEmptyAttr.firstChild }]);
+  moInstances[0].trigger([{ target: extRoot }]);
+  moInstances[0].trigger([{ target: extChild }]);
+  moInstances[0].trigger([{ target: extChild.firstChild }]);
+  moInstances[0].trigger([{ type: 'childList', target: document.body, addedNodes: [extRoot], removedNodes: [] }]);
+  moInstances[0].trigger([{ type: 'childList', target: document.body, addedNodes: [], removedNodes: [extRoot] }]);
   assert.equal(timers.pendingCount(), 0);
 
-  // Mutation outside contenteditable schedules debounced sync
+  // Mutation outside ignored subtrees schedules debounced sync
   moInstances[0].trigger([{ target: normalNode }]);
   assert.equal(timers.pendingCount(), 1);
 

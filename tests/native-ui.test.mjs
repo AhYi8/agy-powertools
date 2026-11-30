@@ -1533,10 +1533,13 @@ test('long-conversation mount skips redundant document style writes, skips uncha
   assert.ok(writesAfterBoot > 0);
   assert.ok(rendersAfterBoot >= 1);
 
-  // Mutations inside [contenteditable] or [data-markdown-root] should be ignored completely
+  // Mutations inside [contenteditable], [data-markdown-root], or [data-agy-ext-root] (plus direct [data-agy-ext-root] childList nodes) should be ignored completely
   const timersBefore = timers.length;
   observerCb([{ target: { closest: sel => sel.includes('[contenteditable]') ? {} : null } }]);
   observerCb([{ target: { closest: sel => sel.includes('[data-markdown-root]') ? {} : null } }]);
+  observerCb([{ target: { closest: sel => sel.includes('[data-agy-ext-root]') ? {} : null } }]);
+  observerCb([{ type: 'childList', target: { closest: () => null }, addedNodes: [{ nodeType: 1, matches: sel => sel.includes('[data-agy-ext-root]') }], removedNodes: [] }]);
+  observerCb([{ type: 'childList', target: { closest: () => null }, addedNodes: [], removedNodes: [{ nodeType: 1, matches: sel => sel.includes('[data-agy-ext-root]') }] }]);
   assert.equal(timers.length, timersBefore);
 
   // During active IME composition, non-ignored mutations defer mount until compositionend

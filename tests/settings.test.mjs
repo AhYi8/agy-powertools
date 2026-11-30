@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import {
   AUTO_ALLOW_SCOPES,
+  AUTO_COLLAPSE_MCP_MODES,
   COMPOSER_HALO_TONES,
   COMPOSER_INDICATOR_TONES,
   createSettingsStore,
@@ -1610,23 +1611,29 @@ test('PR #164 Office Preview defaults to false, validates as a boolean, and stay
   }
 });
 
-test('PR #216 sidebarTitleContext and Issue #218 autoExpandThinking/autoCollapseMcpTools default to false, validate as booleans, and are portable', () => {
+test('PR #216 sidebarTitleContext and Issue #218 autoExpandThinking/autoCollapseMcpTools/autoCollapseMcpMode validate cleanly and are portable', () => {
   const keys = ['sidebarTitleContext', 'autoExpandThinking', 'autoCollapseMcpTools'];
   for (const key of keys) {
     assert.equal(DEFAULT_SETTINGS[key], false, `${key} should default to false`);
     assert.equal(NON_PORTABLE_SETTING_KEYS.has(key), false, `${key} should be portable`);
   }
+  assert.deepEqual([...AUTO_COLLAPSE_MCP_MODES], ['done', 'always']);
+  assert.equal(DEFAULT_SETTINGS.autoCollapseMcpMode, 'done');
+  assert.equal(NON_PORTABLE_SETTING_KEYS.has('autoCollapseMcpMode'), false);
 
   const dir = mkdtempSync(join(tmpdir(), 'agy-sidebar-collapse-settings-'));
   try {
     const store = createSettingsStore(dir);
     for (const key of keys) assert.equal(store.get()[key], false);
+    assert.equal(store.get().autoCollapseMcpMode, 'done');
 
-    const updated = store.set({ sidebarTitleContext: true, autoExpandThinking: true, autoCollapseMcpTools: true });
+    const updated = store.set({ sidebarTitleContext: true, autoExpandThinking: true, autoCollapseMcpTools: true, autoCollapseMcpMode: 'always' });
     for (const key of keys) {
       assert.equal(updated[key], true);
       assert.equal(createSettingsStore(dir).get()[key], true);
     }
+    assert.equal(updated.autoCollapseMcpMode, 'always');
+    assert.equal(createSettingsStore(dir).get().autoCollapseMcpMode, 'always');
 
     const before = readFileSync(join(dir, 'settings.json'), 'utf8');
     for (const key of keys) {
@@ -1634,12 +1641,16 @@ test('PR #216 sidebarTitleContext and Issue #218 autoExpandThinking/autoCollapse
         assert.throws(() => store.set({ [key]: bad }), /设置/);
       }
     }
+    for (const badMode of ['never', 'immediate', '', true, 1, null]) {
+      assert.throws(() => store.set({ autoCollapseMcpMode: badMode }), /设置/);
+    }
     assert.equal(readFileSync(join(dir, 'settings.json'), 'utf8'), before);
 
-    const exported = exportSettingsPayload(store.get(), { pluginVersion: '2.20.0-beta.2' });
+    const exported = exportSettingsPayload(store.get(), { pluginVersion: '2.20.0-beta.3' });
     for (const key of keys) {
       assert.equal(exported.settings[key], true, `exported settings should include ${key}`);
     }
+    assert.equal(exported.settings.autoCollapseMcpMode, 'always');
 
     const imported = sanitizeImportedSettings({
       format: SETTINGS_EXPORT_FORMAT,
@@ -1647,15 +1658,28 @@ test('PR #216 sidebarTitleContext and Issue #218 autoExpandThinking/autoCollapse
       settings: {
         sidebarTitleContext: true,
         autoExpandThinking: true,
-        autoCollapseMcpTools: false
+        autoCollapseMcpTools: false,
+        autoCollapseMcpMode: 'done'
       }
     });
     assert.deepEqual(imported.patch, {
       sidebarTitleContext: true,
       autoExpandThinking: true,
-      autoCollapseMcpTools: false
+      autoCollapseMcpTools: false,
+      autoCollapseMcpMode: 'done'
     });
     assert.deepEqual(imported.skippedKeys, []);
+
+    const badModeImport = sanitizeImportedSettings({
+      format: SETTINGS_EXPORT_FORMAT,
+      schemaVersion: SETTINGS_EXPORT_SCHEMA_VERSION,
+      settings: {
+        autoCollapseMcpTools: true,
+        autoCollapseMcpMode: 'invalid-mode'
+      }
+    });
+    assert.deepEqual(badModeImport.patch, { autoCollapseMcpTools: true });
+    assert.deepEqual(badModeImport.skippedKeys, ['autoCollapseMcpMode']);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

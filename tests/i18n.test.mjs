@@ -2113,6 +2113,26 @@ test('PR #216 sidebar title context and Issue #218 thinking/MCP collapse strings
       '默认关闭。开启后在所有 MCP 工具卡片（含第三方 MCP 与 Powertools 子智能体 MCP）执行完成后自动收起；运行中、等待确认、出错或手动展开的卡片不会收起。',
       '預設關閉。開啟後在所有 MCP 工具卡片（含第三方 MCP 與 Powertools 子智能體 MCP）執行完成後自動收起；執行中、等待確認、出錯或手動展開的卡片不會收起。',
       'Disabled by default. Automatically collapses all MCP tool cards (including third-party MCP and Powertools subagent MCP) after completion without collapsing running, waiting, errored, or manually expanded cards.'
+    ],
+    [
+      '收起时机',
+      '收起時機',
+      'Collapse timing'
+    ],
+    [
+      '选择何时自动收起 MCP 工具卡片（等待确认、出错或手动展开的卡片始终不收起）。',
+      '選擇何時自動收起 MCP 工具卡片（等待確認、出錯或手動展開的卡片始終不收起）。',
+      'Choose when to auto-collapse MCP tool cards (waiting, errored, or manually expanded cards are never collapsed).'
+    ],
+    [
+      '完成后自动收起',
+      '完成後自動收起',
+      'Collapse when finished'
+    ],
+    [
+      '默认立即收起',
+      '預設立即收起',
+      'Collapse immediately'
     ]
   ];
 
@@ -2137,4 +2157,112 @@ test('PR #216 sidebar title context and Issue #218 thinking/MCP collapse strings
       assert.doesNotMatch(rendered, forbiddenDot, `${lang}: forbidden dot in ${en}`);
     }
   }
+});
+
+test('localizer and MutationObserver skip [data-agy-ext-root] companion plugins and [translate="no"] elements', () => {
+  const makeNode = (value, matchedSelectors = []) => ({
+    nodeType: 3,
+    nodeValue: value,
+    isConnected: true,
+    parentElement: {
+      nodeType: 1,
+      closest: sel => matchedSelectors.some(m => sel.includes(m)) ? {} : null
+    }
+  });
+  const makeAttrEl = (placeholder, title, matchedSelectors = []) => {
+    const map = new Map([['placeholder', placeholder], ['title', title]]);
+    return {
+      nodeType: 1,
+      isConnected: true,
+      closest: sel => matchedSelectors.some(m => sel.includes(m)) ? {} : null,
+      getAttribute: k => map.has(k) ? map.get(k) : null,
+      setAttribute: (k, v) => map.set(k, String(v)),
+      hasAttribute: k => map.has(k),
+      removeAttribute: k => map.delete(k)
+    };
+  };
+
+  const extText = makeNode('Settings', ['[data-agy-ext-root]']);
+  const noTranslateText = makeNode('Settings', ['[translate="no"]']);
+  const normalText = makeNode('Settings', []);
+  const nodes = [extText, noTranslateText, normalText];
+
+  const extAttrEl = makeAttrEl('Search shortcuts...', 'Settings', ['[data-agy-ext-root]']);
+  const noTranslateAttrEl = makeAttrEl('Search shortcuts...', 'Settings', ['[translate="no"]']);
+  const normalAttrEl = makeAttrEl('Search shortcuts...', 'Settings', []);
+  const attrEls = [extAttrEl, noTranslateAttrEl, normalAttrEl];
+
+  let observerCallback = null;
+  let treeWalkerCalls = 0;
+  const document = {
+    nodeType: 9,
+    body: {
+      nodeType: 1,
+      getAttribute: () => null,
+      closest: () => null,
+      querySelectorAll: () => attrEls
+    },
+    createTreeWalker: () => {
+      treeWalkerCalls += 1;
+      let i = 0;
+      return { nextNode: () => nodes[i++] || null };
+    },
+    querySelectorAll: () => attrEls
+  };
+  const context = vm.createContext({
+    document,
+    NodeFilter: { SHOW_TEXT: 4 },
+    MutationObserver: class { constructor(cb) { observerCallback = cb; } observe() {} disconnect() {} },
+    __agyToZhTw: toZhTw,
+    __agyInitialSettings: { language: 'zh-CN' }
+  });
+  vm.runInContext(readFileSync('lib/native-i18n.js', 'utf8'), context);
+
+  // Initial scan skips [data-agy-ext-root] and [translate="no"] for both text and attributes
+  assert.equal(extText.nodeValue, 'Settings');
+  assert.equal(noTranslateText.nodeValue, 'Settings');
+  assert.equal(normalText.nodeValue, '设置');
+  assert.equal(extAttrEl.getAttribute('placeholder'), 'Search shortcuts...');
+  assert.equal(extAttrEl.getAttribute('title'), 'Settings');
+  assert.equal(noTranslateAttrEl.getAttribute('placeholder'), 'Search shortcuts...');
+  assert.equal(noTranslateAttrEl.getAttribute('title'), 'Settings');
+  assert.equal(normalAttrEl.getAttribute('placeholder'), '搜索快捷键...');
+  assert.equal(normalAttrEl.getAttribute('title'), '设置');
+
+  // tAttr also skips [data-agy-ext-root] and [translate="no"]
+  assert.equal(context.__agyI18n.tAttr(extAttrEl, 'Settings', 'zh-CN'), 'Settings');
+  assert.equal(context.__agyI18n.tAttr(noTranslateAttrEl, 'Settings', 'zh-CN'), 'Settings');
+  assert.equal(context.__agyI18n.tAttr(normalAttrEl, 'Settings', 'zh-CN'), '设置');
+
+  // MutationObserver skips addedNodes inside [data-agy-ext-root] and direct [data-agy-ext-root] / [translate="no"] roots without walking
+  const walksBefore = treeWalkerCalls;
+  const addedExtRoot = {
+    nodeType: 1,
+    closest: sel => sel.includes('[data-agy-ext-root]') ? {} : null,
+    getAttribute: () => null,
+    querySelectorAll: () => []
+  };
+  const addedNoTranslateRoot = {
+    nodeType: 1,
+    closest: sel => sel.includes('[translate="no"]') ? {} : null,
+    getAttribute: () => null,
+    querySelectorAll: () => []
+  };
+  const addedInsideExt = makeNode('Settings', ['[data-agy-ext-root]']);
+  observerCallback([
+    { type: 'childList', target: { nodeType: 1, closest: () => null }, addedNodes: [addedExtRoot, addedNoTranslateRoot] },
+    { type: 'childList', target: { nodeType: 1, closest: sel => sel.includes('[data-agy-ext-root]') ? {} : null }, addedNodes: [addedInsideExt] },
+    { type: 'characterData', target: extText },
+    { type: 'characterData', target: noTranslateText },
+    { type: 'attributes', target: extAttrEl },
+    { type: 'attributes', target: noTranslateAttrEl }
+  ]);
+  assert.equal(treeWalkerCalls, walksBefore, 'must not create TreeWalker for [data-agy-ext-root] or [translate="no"] roots');
+  assert.equal(addedInsideExt.nodeValue, 'Settings');
+  assert.equal(extText.nodeValue, 'Settings');
+  assert.equal(noTranslateText.nodeValue, 'Settings');
+  assert.equal(extAttrEl.getAttribute('title'), 'Settings');
+  assert.equal(noTranslateAttrEl.getAttribute('title'), 'Settings');
+
+  context.__agyLocalization.dispose();
 });

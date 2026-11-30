@@ -6187,3 +6187,48 @@ test('Issue #208 CLI source badges/filters/search & includeCliUsage toggle and h
     assert.equal(ui.collectText(settingsTree).includes(forbidden), false);
   }
 });
+
+test('Issue #218 / PR #219: autoCollapseMcpTools renders subordinate autoCollapseMcpMode selector when enabled', () => {
+  const changes = [];
+  let opts = {
+    enabled: true,
+    language: 'zh-CN',
+    autoExpandThinking: false,
+    autoCollapseMcpTools: false,
+    autoCollapseMcpMode: 'done'
+  };
+  const ui = createPanelHarness(null, opts, {
+    onChange: patch => {
+      changes.push(patch);
+      opts = { ...opts, ...patch };
+    }
+  });
+
+  let tree = ui.renderSettings();
+  ui.find(tree, 'agy-settings-cat-features').props.onClick();
+  tree = ui.renderSettings();
+
+  assert.ok(ui.find(tree, 'agy-setting-row-autoExpandThinking'));
+  assert.ok(ui.find(tree, 'agy-setting-row-autoCollapseMcpTools'));
+  assert.equal(ui.find(tree, 'agy-setting-row-autoCollapseMcpMode'), null, 'subordinate mode drawer hidden when OFF');
+
+  ui.find(tree, 'agy-setting-autoCollapseMcpTools').props.onCheckedChange(true);
+  assert.deepEqual({ ...changes.at(-1) }, { autoCollapseMcpTools: true });
+  tree = ui.renderSettings();
+
+  assert.ok(ui.find(tree, 'agy-setting-row-autoCollapseMcpMode'), 'subordinate mode drawer visible when ON');
+  const doneItem = ui.find(tree, 'agy-setting-autoCollapseMcpMode-done');
+  const alwaysItem = ui.find(tree, 'agy-setting-autoCollapseMcpMode-always');
+  assert.ok(doneItem && alwaysItem);
+  assert.equal(ui.collectText(doneItem).trim(), '完成后自动收起');
+  assert.equal(ui.collectText(alwaysItem).trim(), '默认立即收起');
+
+  alwaysItem.props.onClick();
+  assert.deepEqual({ ...changes.at(-1) }, { autoCollapseMcpMode: 'always' });
+  doneItem.props.onClick();
+  assert.deepEqual({ ...changes.at(-1) }, { autoCollapseMcpMode: 'done' });
+
+  for (const forbidden of ['\u00b7', '\u2022', '\u2027', '\u30fb']) {
+    assert.equal(ui.collectText(tree).includes(forbidden), false);
+  }
+});
