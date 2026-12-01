@@ -10,7 +10,7 @@ import { startNativeIntegration } from '../lib/native-host.mjs';
 const origin = 'https://127.0.0.1:54999';
 const fileMethods = ['open', 'openWithList', 'openWith', 'reveal', 'copy', 'path', 'attach'];
 
-async function startHost(t, { evaluateProbe, platform = process.platform, env = {} }) {
+async function startHost(t, { evaluateProbe, platform = process.platform, env = {}, settings = {}, translator }) {
   const dataDir = mkdtempSync(join(tmpdir(), 'agy-host-security-'));
   const portFile = join(dataDir, 'DevToolsActivePort');
   const localFile = join(dataDir, 'Downloads sample.png');
@@ -27,16 +27,17 @@ async function startHost(t, { evaluateProbe, platform = process.platform, env = 
   const createContext = () => receive({ method: 'Runtime.executionContextCreated', params: { context: {
     id: contextId, origin, auxData: { isDefault: true, frameId: 'frame' }
   } } });
-  const rpc = async (method, uri = pathToFileURL(localFile).href) => {
+  const rpc = async (method, uri = pathToFileURL(localFile).href, payload = {}) => {
     const id = ++requestId;
     await receive({ method: 'Runtime.bindingCalled', params: {
-      name: '__agyPowertoolsHost', executionContextId: contextId, payload: JSON.stringify({ id, method, uri })
+      name: '__agyPowertoolsHost', executionContextId: contextId, payload: JSON.stringify({ id, method, uri, ...payload })
     } });
     return replies.get(id);
   };
   const host = startNativeIntegration({
     dataDir, portFile, platform, env, wsl: false,
-    settings: { get: () => ({ enabled: true, fileContextMenu: true }) },
+    settings: { get: () => ({ enabled: true, fileContextMenu: true, ...settings }) },
+    translator,
     parseSessionData: () => ({}),
     onStatus() {},
     discover: async () => [],
@@ -74,6 +75,28 @@ async function startHost(t, { evaluateProbe, platform = process.platform, env = 
     }
   };
 }
+
+test('Thinking RPC forwards the cache opt-out and native shutdown flushes the translator', async t => {
+  const options = [];
+  let flushes = 0;
+  const { rpc, host } = await startHost(t, {
+    evaluateProbe: () => ({ result: { value: { isHub: true } } }),
+    settings: { betaThinkingTranslate: true },
+    translator: {
+      translate(opts) {
+        options.push(opts);
+        return { ok: true, text: 'Translated text', engine: 'free' };
+      },
+      flushCache() { flushes += 1; }
+    }
+  });
+  assert.equal((await rpc('beta.translateThinking', undefined, { text: 'Streaming tail', useCache: false })).ok, true);
+  assert.equal((await rpc('beta.translateThinking', undefined, { text: 'Complete paragraph' })).ok, true);
+  assert.deepEqual(options.map(opts => opts.useCache), [false, true]);
+  assert.equal(flushes, 0);
+  await host();
+  assert.equal(flushes, 1);
+});
 
 test('CDP retries the hub probe before installing its binding and preserves local attachment after navigation', async t => {
   let probes = 0;

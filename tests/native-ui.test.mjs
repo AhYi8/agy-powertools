@@ -12047,6 +12047,8 @@ test('PR #196 & Issue #208 native-ui wiring: zero-injection lazy-load when disab
   const timeoutsRecorded = [];
   let mountedArgs = null;
   let disposeCalls = 0;
+  let memoClears = 0;
+  let cacheClearOk = false;
   let stored = {
     enabled: true,
     includeCliUsage: true,
@@ -12088,6 +12090,7 @@ test('PR #196 & Issue #208 native-ui wiring: zero-injection lazy-load when disab
             mountedArgs = args;
             return {
               sync() {},
+              clearTranslationMemo() { memoClears++; },
               dispose() { disposeCalls++; }
             };
           }
@@ -12097,6 +12100,8 @@ test('PR #196 & Issue #208 native-ui wiring: zero-injection lazy-load when disab
         p.context.__agyPowertoolsReceive(req.id, { ok: true, enhanced: 'enhanced draft' });
       } else if (req.method === 'beta.abortEnhance') {
         p.context.__agyPowertoolsReceive(req.id, { ok: true, aborted: true });
+      } else if (req.method === 'beta.clearTranslateCache') {
+        p.context.__agyPowertoolsReceive(req.id, { ok: cacheClearOk });
       } else {
         p.context.__agyPowertoolsReceive(req.id, { ok: true, requests: [], errors: [] });
       }
@@ -12138,6 +12143,12 @@ test('PR #196 & Issue #208 native-ui wiring: zero-injection lazy-load when disab
   assert.ok(timeoutsRecorded.includes(48000));
   const abtRes = await mountedArgs.abortEnhance('e1');
   assert.equal(abtRes.aborted, true);
+
+  assert.equal((await env.betaClearTranslateCache()).ok, false);
+  assert.equal(memoClears, 0);
+  cacheClearOk = true;
+  assert.equal((await env.betaClearTranslateCache()).ok, true);
+  assert.equal(memoClears, 1);
 
   // Disabling betaPromptEnhance disposes Beta AI immediately
   await env.change({ betaPromptEnhance: false });

@@ -2205,7 +2205,7 @@ test('Inline activity translation translates steps/focus/loading/summaries, pres
   // Verify translated text & tooltips
   assert.equal(stepSpan.textContent, '正在检查认证中间件');
   assert.equal(stepSpan.hasAttribute('title'), false);
-  assert.equal(stepSpan.getAttribute('data-pt-tip'), '正在检查认证中间件');
+  assert.equal(stepSpan.getAttribute('data-pt-tip'), '正在检查认证中间件\nInspecting authentication middleware');
   assert.equal(focusSpan.textContent, '正在更新配置加载器');
   assert.equal(loadingShimmer.textContent, '正在分析工作区...');
   assert.equal(loadingEl.getAttribute('data-pt-tip'), 'Analyzing workspace...');
@@ -2343,7 +2343,7 @@ test('Inline activity translation translates steps/focus/loading/summaries, pres
   assert.equal(pendingBatches.length, 2);
   const secondBatchReqId = pendingBatches[1].params.reqId;
   assert.equal(aiItems[0].textContent, '[AI] Checking module number 1 now');
-  assert.equal(aiItems[0].getAttribute('data-pt-tip'), '[AI] Checking module number 1 now');
+  assert.equal(aiItems[0].getAttribute('data-pt-tip'), '[AI] Checking module number 1 now\nChecking module number 1 now');
 
   // Dispose while second batch is in-flight -> aborts in-flight batch and restores 100% of DOM cleanly!
   controller.dispose();
@@ -2890,3 +2890,293 @@ test('betaTranslateTargetLang decouples thinking & inline activity translation f
 
   controller.dispose();
 });
+
+test('Incremental streaming failures do not retry-storm on sync(), preserve Retry button, keep control bar DOM stable, and clearTranslationMemo invalidates frontend LRU', async () => {
+  const harness = createHarness({
+    enabled: true,
+    language: 'zh-CN',
+    betaThinkingTranslate: true,
+    betaThinkingDisplay: 'replace',
+    betaThinkingTrigger: 'auto',
+    betaComposerPredict: true
+  }, { useFakeTimers: true });
+  const { h, document, api, env, requests, flushMicrotasks } = harness;
+
+  const trigger = h('button', { 'data-testid': 'thinking-collapsible-trigger', 'aria-expanded': 'true' },
+    h('span', { className: 'animate-spin' }),
+    'Thinking...'
+  );
+  const mdEl = h('div', { 'data-markdown-root': 'true' },
+    h('p', {}, 'Paragraph one fails initially.'),
+    h('p', {}, 'Paragraph two succeeds immediately.'),
+    h('p', {}, 'Still streaming tail')
+  );
+  const view = h('div', { 'data-testid': 'conversation-view' },
+    h('div', {}, trigger, h('div', {}, mdEl))
+  );
+  document.body.appendChild(view);
+
+  let failFirst = true;
+  harness.setRequestHandler((method, params) => {
+    if (method === 'beta.translateThinking') {
+      if (params.text === 'Paragraph one fails initially.' && failFirst) {
+        return { ok: false, error: 'HTTP 429 rate limited' };
+      }
+      return { ok: true, text: `[ZH] ${params.text}`, cached: false, engineUsed: 'free' };
+    }
+    return { ok: true };
+  });
+
+  const controller = api.mountBetaAi(env);
+  await flushMicrotasks();
+
+  // Only 2 requests fired (one per ready paragraph); failed para 1 must NOT keep firing on repeated sync() ticks
+  assert.equal(requests.filter(r => r.method === 'beta.translateThinking').length, 2);
+  controller.sync();
+  controller.sync();
+  controller.sync();
+  await flushMicrotasks();
+  assert.equal(requests.filter(r => r.method === 'beta.translateThinking').length, 2);
+
+  // Even though paragraph 2 succeeded, Retry button & error remain visible for failed paragraph 1
+  const retryBtnBefore = view.querySelector('[data-testid="agy-thinking-translate-retry"]');
+  const toggleBtnBefore = view.querySelector('[data-testid="agy-thinking-translate-toggle"]');
+  assert.ok(retryBtnBefore, 'Retry button should remain visible while a paragraph failed');
+  assert.ok(toggleBtnBefore, 'Toggle button should exist');
+
+  // Unchanged sync() ticks must keep the exact same button DOM nodes (no click drop / focus loss)
+  controller.sync();
+  assert.strictEqual(view.querySelector('[data-testid="agy-thinking-translate-retry"]'), retryBtnBefore);
+  assert.strictEqual(view.querySelector('[data-testid="agy-thinking-translate-toggle"]'), toggleBtnBefore);
+
+  // Clicking Retry clears failedParas and retries paragraph 1 cleanly
+  failFirst = false;
+  retryBtnBefore.click();
+  await flushMicrotasks();
+  assert.equal(requests.filter(r => r.method === 'beta.translateThinking').length, 3);
+  assert.equal(view.querySelector('[data-testid="agy-thinking-translate-retry"]'), null);
+  const translatedBody = view.querySelector('.agy-beta-translate-body');
+  assert.ok(translatedBody.textContent.includes('[ZH] Paragraph one fails initially.'));
+  assert.ok(translatedBody.textContent.includes('[ZH] Paragraph two succeeds immediately.'));
+
+  // Finish streaming and verify clearTranslationMemo() forces fresh RPC on re-open
+  trigger.textContent = 'Thought for 3s';
+  controller.sync();
+  await flushMicrotasks();
+  const countBeforeClear = requests.filter(r => r.method === 'beta.translateThinking').length;
+
+  // Collapse & clear frontend memo -> re-expand must trigger fresh RPC instead of stale memo
+  trigger.setAttribute('aria-expanded', 'false');
+  controller.sync();
+  controller.clearTranslationMemo();
+  trigger.setAttribute('aria-expanded', 'true');
+  controller.sync();
+  await flushMicrotasks();
+  assert.equal(requests.filter(r => r.method === 'beta.translateThinking').length, countBeforeClear + 1);
+
+  // Turning betaThinkingTranslate off while another beta feature stays enabled also clears frontend memo
+  const countBeforeDisable = requests.filter(r => r.method === 'beta.translateThinking').length;
+  harness.setOptions({ betaThinkingTranslate: false });
+  controller.sync();
+  harness.setOptions({ betaThinkingTranslate: true });
+  controller.sync();
+  await flushMicrotasks();
+  assert.equal(requests.filter(r => r.method === 'beta.translateThinking').length, countBeforeDisable + 1);
+
+  controller.dispose();
+});
+
+test('Streaming pendingTail sends useCache: false, evicts superseded tail from memo, and aborts superseded in-flight tail requests', async () => {
+  const harness = createHarness({
+    enabled: true,
+    language: 'zh-CN',
+    betaThinkingTranslate: true,
+    betaThinkingDisplay: 'replace',
+    betaThinkingTrigger: 'auto'
+  }, { useFakeTimers: true });
+  const { h, document, api, env, timers, requests, flushMicrotasks } = harness;
+
+  const trigger = h('button', { 'data-testid': 'thinking-collapsible-trigger', 'aria-expanded': 'true' },
+    h('span', { className: 'animate-spin' }),
+    'Thinking...'
+  );
+  const tailP = h('p', {}, 'Half written tail');
+  const mdEl = h('div', { 'data-markdown-root': 'true' },
+    h('p', {}, 'Completed first paragraph.'),
+    tailP
+  );
+  const view = h('div', { 'data-testid': 'conversation-view' },
+    h('div', {}, trigger, h('div', {}, mdEl))
+  );
+  document.body.appendChild(view);
+
+  const pendingTailResolvers = new Map();
+  harness.setRequestHandler((method, params) => {
+    if (method === 'beta.translateThinking') {
+      if (params.text === 'Completed first paragraph.') {
+        return { ok: true, text: '[ZH] Completed first paragraph.', cached: false, engineUsed: 'free' };
+      }
+      return new Promise(resolve => {
+        pendingTailResolvers.set(params.reqId, resolve);
+      });
+    }
+    return { ok: true };
+  });
+
+  const controller = api.mountBetaAi(env);
+  await flushMicrotasks();
+
+  // Flush first pendingTail after 480ms idle
+  timers.advance(500);
+  await flushMicrotasks();
+  const tailReq1 = requests.find(r => r.method === 'beta.translateThinking' && r.params.text === 'Half written tail');
+  assert.ok(tailReq1, 'pendingTail should flush after 480ms');
+  assert.equal(tailReq1.params.useCache, false, 'pendingTail must opt out of persistent disk cache');
+
+  // While tailReq1 is still in-flight, streaming grows the tail -> must abort tailReq1!
+  tailP.textContent = 'Half written tail now extended.';
+  controller.sync();
+  await flushMicrotasks();
+  assert.ok(
+    requests.some(r => r.method === 'beta.abortTranslate' && r.params.reqId === tailReq1.params.reqId),
+    'Superseded in-flight pendingTail request must be aborted'
+  );
+
+  // Flush tailReq2, let it finish, then grow tail again -> superseded prefix must be evicted from frontend memo
+  timers.advance(500);
+  await flushMicrotasks();
+  const tailReq2 = requests.find(r => r.method === 'beta.translateThinking' && r.params.text === 'Half written tail now extended.');
+  assert.ok(tailReq2);
+  assert.equal(tailReq2.params.useCache, false);
+  pendingTailResolvers.get(tailReq2.params.reqId)({
+    ok: true,
+    text: '[ZH] Half written tail now extended.',
+    cached: false,
+    engineUsed: 'free'
+  });
+  await flushMicrotasks();
+
+  tailP.textContent = 'Half written tail now extended even further.';
+  controller.sync();
+  await flushMicrotasks();
+
+  // Superseded tail prefix was evicted from frontend memo (new block with that stale prefix misses memo)
+  const trigger2 = h('button', { 'data-testid': 'thinking-collapsible-trigger', 'aria-expanded': 'true' }, 'Thought for 1s');
+  const mdEl2 = h('div', { 'data-markdown-root': 'true' }, h('p', {}, 'Half written tail now extended.'));
+  view.appendChild(h('div', {}, trigger2, h('div', {}, mdEl2)));
+  controller.sync();
+  await flushMicrotasks();
+  const stalePrefixReqs = requests.filter(r => r.method === 'beta.translateThinking' && r.params.text === 'Half written tail now extended.');
+  assert.equal(stalePrefixReqs.length, 2, 'Superseded tail prefix must be evicted from frontend memo');
+
+  controller.dispose();
+});
+
+function mountStreamingTail(onTranslate) {
+  const harness = createHarness({
+    enabled: true,
+    language: 'en',
+    betaThinkingTranslate: true,
+    betaThinkingDisplay: 'replace',
+    betaThinkingTrigger: 'auto'
+  }, { useFakeTimers: true });
+  const { h, document, api, env } = harness;
+  const trigger = h('button', { 'data-testid': 'thinking-collapsible-trigger', 'aria-expanded': 'true' },
+    h('span', { className: 'animate-spin' }),
+    'Thinking...'
+  );
+  const tail = h('p', {}, 'Draft paragraph');
+  const md = h('div', { 'data-markdown-root': 'true' }, tail);
+  const view = h('div', { 'data-testid': 'conversation-view' }, h('div', {}, trigger, h('div', {}, md)));
+  document.body.appendChild(view);
+  harness.setRequestHandler((method, params) => method === 'beta.translateThinking'
+    ? onTranslate(params)
+    : { ok: true });
+  const controller = api.mountBetaAi(env);
+  return {
+    ...harness,
+    controller,
+    trigger,
+    md,
+    tail,
+    retry: () => view.querySelector('[data-testid="agy-thinking-translate-retry"]'),
+    translated: () => view.querySelector('.agy-beta-translate-body').textContent
+  };
+}
+
+test('A failed streaming tail loses its Retry state when the paragraph grows and translates', async t => {
+  const state = mountStreamingTail(({ text }) => text === 'Draft paragraph'
+    ? { ok: false, error: 'Translation unavailable' }
+    : { ok: true, text: 'Translated complete paragraph' });
+  const { controller, tail, timers, requests, flushMicrotasks, retry, translated } = state;
+  t.after(() => controller.dispose());
+  timers.advance(500);
+  await flushMicrotasks();
+  assert.ok(retry());
+
+  tail.textContent = 'Draft paragraph with more text';
+  controller.sync();
+  assert.equal(retry(), null);
+  timers.advance(500);
+  await flushMicrotasks();
+  assert.equal(requests.filter(r => r.method === 'beta.translateThinking').length, 2);
+  assert.equal(translated(), 'Translated complete paragraph');
+  assert.equal(retry(), null);
+});
+
+test('Retry requeues a failed tail even when the streamed text is unchanged', async t => {
+  let count = 0;
+  const { controller, timers, flushMicrotasks, retry, translated } = mountStreamingTail(() => {
+    count += 1;
+    return count === 1
+      ? { ok: false, error: 'Translation unavailable' }
+      : { ok: true, text: 'Translated draft' };
+  });
+  t.after(() => controller.dispose());
+  timers.advance(500);
+  await flushMicrotasks();
+  controller.sync();
+  timers.advance(500);
+  await flushMicrotasks();
+  assert.equal(count, 1);
+
+  assert.ok(retry());
+  retry().click();
+  timers.advance(500);
+  await flushMicrotasks();
+  assert.equal(count, 2);
+  assert.equal(translated(), 'Translated draft');
+  assert.equal(retry(), null);
+});
+
+for (const endsStreaming of [true, false]) {
+  test(`An in-flight tail translation survives ${endsStreaming ? 'the end of streaming' : 'the next paragraph'}`, async t => {
+    const { promise, resolve } = Promise.withResolvers();
+    const state = mountStreamingTail(({ text }) => text === 'Draft paragraph'
+      ? promise
+      : { ok: true, text: 'Translated next paragraph' });
+    const { h, controller, trigger, md, timers, requests, flushMicrotasks, translated } = state;
+    t.after(() => controller.dispose());
+    timers.advance(500);
+    await flushMicrotasks();
+    const first = requests.find(r => r.method === 'beta.translateThinking');
+    assert.ok(first);
+    assert.equal(first.params.useCache, false);
+
+    if (endsStreaming) {
+      trigger.textContent = 'Thought for 1s';
+    } else {
+      md.appendChild(h('p', {}, 'Next streaming paragraph'));
+    }
+    controller.sync();
+    timers.advance(500);
+    await flushMicrotasks();
+    assert.equal(requests.some(r => r.method === 'beta.abortTranslate' && r.params.reqId === first.params.reqId), false);
+    assert.equal(requests.filter(r => r.method === 'beta.translateThinking' && r.params.text === 'Draft paragraph').length, 1);
+
+    resolve({ ok: true, text: 'Translated draft' });
+    await flushMicrotasks();
+    assert.ok(translated().startsWith('Translated draft'));
+    if (!endsStreaming) assert.ok(translated().includes('Translated next paragraph'));
+  });
+}
