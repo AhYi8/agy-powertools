@@ -229,6 +229,22 @@ Mọi thiết lập áp dụng trực tiếp trong **Powertools -> Cài đặt**
 <a id="lich-su-phien-ban"></a>
 ## Lịch sử phiên bản
 
+### v2.20.0-beta.7
+
+**Cải tiến Beta và gia cố hiệu năng**
+- `translate` Gia cố trình dịch và dịch suy nghĩ trực tiếp: dự phòng hết thời gian chờ theo lô và khôi phục trình giữ chỗ hỗn hợp toàn/bán chiều rộng (PR #266), chống bão thử lại khi lỗi / ổn định DOM thanh điều khiển / đồng bộ LRU khi xóa bộ nhớ đệm (PR #267), hiển thị nguyên bản khi di chuột ở chế độ thay thế (PR #268), ghi bộ nhớ đệm nguyên tử bất đồng bộ có debounce / đuôi luồng `useCache: false` và nâng cấp an toàn / gom lô miễn phí nhiều đoạn (PR #269, cảm ơn @GavinYeow123), cùng bảo vệ nhẹ cho tên tệp trần và định danh mã (#270)
+- `beta-ai` Tách biệt dịch tóm tắt bước và lệnh (`betaActivityTranslate`) thành công tắc độc lập, hoạt động trong chế độ thủ công và ngay cả khi tắt dịch quá trình suy nghĩ (#271)
+- `proxy` Gia cố nhóm đường hầm proxy HTTPS Keep-Alive, tái sử dụng phiên TLS cô lập theo proxy và tách riêng thời gian chờ kết nối/luồng (PR #277, cảm ơn @Hi-Jiajun)
+- `analytics` Bổ sung ghi nguyên tử bất đồng bộ theo khối cho bộ nhớ đệm phân tích (`db-events-cache.json`, `usage-history-cache.json`) kèm thử lại đổi tên trên Windows và xả dữ liệu khi tắt gọn (PR #278, cảm ơn @Hi-Jiajun)
+
+**Bao gồm toàn bộ cải tiến ổn định của v2.19.8**
+- `paste` Hỗ trợ dán văn bản thuần kích thước lớn (1-32 MiB) lưu bất đồng bộ dưới dạng tham chiếu tệp cục bộ với tự động dọn dẹp (14 ngày / 256 MiB) trên đầy đủ 13 ngôn ngữ giao diện (PR #265, cảm ơn @LeonMinGod)
+- `composer` Sửa lọc tốc độ/đo từ xa và TTFT dưới 1 giây dạng `xxxms`, thanh bộ nhớ đệm cũ trước khi nén, vòng lỗi đầy đủ khi vượt dung lượng, hiển thị `<0.1%` cho cửa sổ 1M, `SpeedIcon` thang logarit, thụt lề token suy nghĩ kèm giải thích 13 ngôn ngữ và tọa độ di chuột SVG có khung đệm (PR #260, #261, #262, cảm ơn @GavinYeow123)
+- `overview` Sửa biểu đồ, bộ lọc Tổng quan, tràn ngăn xếp >100k yêu cầu, bảo vệ biệt danh khỏi dịch nhầm và dự phòng model/ID; tách trạng thái hạn mức tuần `expired` và `unstarted`, thêm làm mới thủ công có mục tiêu theo WAL/ngang hàng thư mục, đồng bộ `recorded`/`retryErrors`/`avgTps` giữa Tổng quan và Trạng thái, đồng thời tạm dừng thăm dò 15 giây khi ẩn hoặc ở tab khác (PR #273, #274, #276, #275, cảm ơn @GavinYeow123)
+- `session` Đồng bộ tổng token `telemetry` với SQLite `requests`, khử trùng lặp `errorCount`, tính thời lượng không truyền trực tiếp/điểm kiểm tra vào `modelTimeMs` và lưu đệm đọc giá/tỷ giá theo `mtimeMs:size` (#263, cảm ơn @GavinYeow123)
+- `accounts` Kiểm tra lại `stillDepleted()` trước/sau khi tìm ứng viên và trước khi thực thi đếm ngược tự động chuyển tài khoản, kèm dự phòng `active` cho trường hợp một nhóm (PR #259, cảm ơn @yulong-ge)
+- `sidebar` Gia cố nhận diện DOM/fiber khi theo dõi câu hỏi phụ `/btw` đa tab và dọn dẹp trình cung cấp dùng chung (#272, cảm ơn @foreverchen9)
+
 ### v2.20.0-beta.6
 
 **Bản sửa lỗi riêng cho Beta**

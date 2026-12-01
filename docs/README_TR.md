@@ -215,6 +215,22 @@ Her ayar **Powertools -> Ayarlar** altında canlı olarak uygulanır ve otomatik
 <a id="surum-notlari"></a>
 ## Sürüm Notları
 
+### v2.20.0-beta.7
+
+**Beta İyileştirmeleri ve Performans Güçlendirmesi**
+- `translate` Çevirici ve akış halinde düşünme çevirisi güçlendirildi: toplu zaman aşımı geri dönüşü ve karma tam/yarım genişlikli yer tutucu geri yükleme (PR #266), başarısız yeniden deneme fırtınası koruması / kontrol çubuğu DOM kararlılığı / önbellek temizlemede LRU eşitleme (PR #267), değiştirme modunda üzerine gelindiğinde özgün metni gösterme (PR #268), gecikmeli eşzamansız atomik önbellek yazımı / akış kuyruğu `useCache: false` ve güvenli yükseltme / çok paragraflı ücretsiz toplu çeviri (PR #269, teşekkürler @GavinYeow123) ve hafif yalın dosya adı ile kod tanımlayıcı koruması (#270)
+- `beta-ai` Adım ve komut özeti çevirisi (`betaActivityTranslate`), manuel modda ve düşünme çevirisi kapalıyken bile çalışacak bağımsız bir anahtar olarak ayrıldı (#271)
+- `proxy` Keep-Alive HTTPS proxy tünel havuzlama, proxy kapsamlı TLS oturumu yeniden kullanımı ve ayrılmış bağlantı/akış zaman aşımları güçlendirildi (PR #277, teşekkürler @Hi-Jiajun)
+- `analytics` Analitik önbellekleri (`db-events-cache.json`, `usage-history-cache.json`) için Windows yeniden adlandırma denemeli ve düzenli kapanış yazımlı parçalı eşzamansız atomik yazma eklendi (PR #278, teşekkürler @Hi-Jiajun)
+
+**v2.19.8 Kararlı İyileştirmelerinin Tamamını İçerir**
+- `paste` 1-32 MiB boyutundaki büyük pano düz metinlerini otomatik temizlemeli (14 gün / 256 MiB) yerel dosya başvurusu olarak eşzamansız kaydedip ekler, 13 arayüz dilinin tamamını destekler (PR #265, teşekkürler @LeonMinGod)
+- `composer` Hız/telemetri filtreleme ve saniye altı `xxxms` TTFT, sıkıştırma öncesi eski önbellek çubukları, kapasite aşımında tam hata halkası, 1M pencerede `<0.1%`, logaritmik `SpeedIcon`, 13 dilde açıklamalı girintili düşünme tokenları ve letterbox SVG üzerine gelme koordinatları düzeltildi (PR #260, #261, #262, teşekkürler @GavinYeow123)
+- `overview` Genel Bakış grafikleri, filtreleri, >100k yığın taşması, takma ad çeviri koruması ve model/kimlik yedekleri düzeltildi; haftalık `expired` ve `unstarted` durumları ayrıldı, hedefli WAL/klasör eş manuel yenilemesi eklendi, Genel Bakış/Sağlık `recorded`/`retryErrors`/`avgTps` metrikleri hizalandı ve pencere gizliyken veya pano dışı sekmelerde 15 sn yoklama duraklatıldı (PR #273, #274, #276, #275, teşekkürler @GavinYeow123)
+- `session` `telemetry` token toplamları SQLite `requests` ile hizalandı, `errorCount` tekilleştirildi, akış dışı/kontrol noktası süreleri `modelTimeMs` içine eklendi ve fiyat/kur okumaları `mtimeMs:size` ile önbelleğe alındı (#263, teşekkürler @GavinYeow123)
+- `accounts` Otomatik geçiş aday araması öncesi/sonrası ve geri sayım yürütülmeden önce `stillDepleted()` yeniden doğrulanır, tek grupta `active` geri dönüşü sağlanır (PR #259, teşekkürler @yulong-ge)
+- `sidebar` Çok sekmeli `/btw` yan soru takibi için DOM/fiber tanıma ve paylaşılan sağlayıcı temizliği güçlendirildi (#272, teşekkürler @foreverchen9)
+
 ### v2.20.0-beta.6
 
 **Beta Özel Düzeltmeleri**

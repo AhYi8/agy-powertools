@@ -224,6 +224,22 @@ Chaque réglage s'applique en temps réel dans **Powertools -> Paramètres** et 
 
 ## Historique des versions
 
+### v2.20.0-beta.7
+
+**Améliorations Bêta et durcissement des performances**
+- `translate` Durcit le traducteur et la traduction en flux de la réflexion : repli sur délai de lot et restauration des marqueurs mixtes pleine/demi-chasse (PR #266), garde contre les tempêtes de nouvelles tentatives / stabilité DOM de la barre de contrôle / synchronisation LRU lors de la purge du cache (PR #267), affichage du texte original au survol en mode remplacement (PR #268), vidage atomique asynchrone avec anti-rebond / fin de flux `useCache: false` avec promotion sûre / regroupement gratuit multi-paragraphes (PR #269, merci @GavinYeow123), et protection légère des noms de fichiers nus et identifiants de code (#270)
+- `beta-ai` Découple la traduction des résumés d'étapes et de commandes (`betaActivityTranslate`) en un interrupteur indépendant fonctionnant en mode manuel et même lorsque la traduction de la réflexion est désactivée (#271)
+- `proxy` Durcit le pool de tunnels proxy HTTPS Keep-Alive, la réutilisation de sessions TLS cloisonnée par proxy et la séparation des délais de connexion et de flux (PR #277, merci @Hi-Jiajun)
+- `analytics` Ajoute des écritures atomiques asynchrones par blocs pour les caches d'analytique (`db-events-cache.json`, `usage-history-cache.json`) avec nouvelles tentatives de renommage sous Windows et vidage propre à l'arrêt (PR #278, merci @Hi-Jiajun)
+
+**Inclut toutes les améliorations stables de v2.19.8**
+- `paste` Prend en charge le collage de texte brut volumineux (1 à 32 Mio) enregistré de manière asynchrone comme référence de fichier local avec purge automatique (14 jours / 256 Mio) dans les 13 langues d'interface (PR #265, merci @LeonMinGod)
+- `composer` Corrige le filtrage vitesse/télémétrie et le TTFT inférieur à la seconde en `xxxms`, les barres de cache obsolètes d'avant compactage, l'anneau d'erreur complet en dépassement, l'affichage `<0.1%` sur 1M, `SpeedIcon` logarithmique, l'indentation des tokens de réflexion avec explication en 13 langues et les coordonnées de survol des SVG avec bandes de cadrage (PR #260, #261, #262, merci @GavinYeow123)
+- `overview` Corrige les graphiques et filtres d'Aperçu, le débordement de pile au-delà de 100k requêtes, la protection des alias contre la traduction et les secours de modèles/ID ; distingue les états hebdomadaires `expired` et `unstarted`, ajoute le rafraîchissement manuel ciblé WAL/pairs de dossier, aligne `recorded`/`retryErrors`/`avgTps` entre Aperçu et Santé et met en pause l'interrogation du tableau de bord toutes les 15 s lorsqu'il est masqué ou hors onglet (PR #273, #274, #276, #275, merci @GavinYeow123)
+- `session` Aligne les totaux de tokens de `telemetry` sur SQLite `requests`, déduplique `errorCount`, inclut les durées hors streaming et de points de contrôle dans `modelTimeMs` et met en cache les lectures tarifs/taux de change par `mtimeMs:size` (#263, merci @GavinYeow123)
+- `accounts` Revérifie `stillDepleted()` avant/après la recherche de candidats et avant l'exécution du compte à rebours du changement automatique, avec repli `active` en groupe unique (PR #259, merci @yulong-ge)
+- `sidebar` Renforce la reconnaissance DOM/fiber du suivi des questions secondaires `/btw` multi-onglets et l'élagage des fournisseurs partagés (#272, merci @foreverchen9)
+
 ### v2.20.0-beta.6
 
 **Correctifs spécifiques Bêta**

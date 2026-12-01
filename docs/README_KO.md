@@ -224,6 +224,22 @@ sh ./install.sh
 
 ## 변경 이력
 
+### v2.20.0-beta.7
+
+**Beta 전용 개선 및 성능 강화**
+- `translate` 번역기 및 스트리밍 사고 과정 번역을 강화: 배치 타임아웃 폴백 및 전각/반각 혼합 플레이스홀더 복원 (PR #266), 실패 재시도 폭주 방지 / 컨트롤 바 DOM 안정화 / 캐시 초기화 시 LRU 동기화 (PR #267), 치환 모드에서 호버 시 원문 표시 (PR #268), 디바운스 비동기 원자적 캐시 플러시 / 스트리밍 말미 `useCache: false` 및 안전 승격 / 다중 문단 무료 배치 번역 (PR #269, @GavinYeow123 감사), 경량 단일 파일명 및 코드 식별자 번역 보호 (#270)
+- `beta-ai` 단계 및 명령 요약 번역(`betaActivityTranslate`)을 독립 토글로 분리하여 수동 모드나 사고 과정 번역이 꺼진 상태에서도 단독으로 동작하도록 지원 (#271)
+- `proxy` Keep-Alive HTTPS 프록시 터널 풀링, 프록시 범위별 TLS 세션 재사용, 연결/스트림 타임아웃 분리를 강화 (PR #277, @Hi-Jiajun 감사)
+- `analytics` 분석 캐시(`db-events-cache.json`, `usage-history-cache.json`)에 청크 비동기 원자적 쓰기를 도입하고 Windows 이름 바꾸기 재시도 및 정상 종료 플러시를 지원 (PR #278, @Hi-Jiajun 감사)
+
+**v2.19.8의 모든 안정 개선 사항 포함**
+- `paste` 1-32 MiB 대용량 클립보드 일반 텍스트를 자동 정리(14일 / 256 MiB)와 함께 로컬 파일 참조로 비동기 저장 및 삽입하며 13개 전체 UI 언어를 지원 (PR #265, @LeonMinGod 감사)
+- `composer` 속도/텔레메트리 필터링 및 1초 미만 `xxxms` TTFT, 압축 전 잔여 캐시 막대, 용량 초과 전체 오류 링, 1M `<0.1%` 표시, 로그 스케일 `SpeedIcon`, 사고 토큰 들여쓰기 및 13개 언어 설명, 레터박스 SVG 호버 좌표 수정 (PR #260, #261, #262, @GavinYeow123 감사)
+- `overview` 개요 차트/필터, 10만 건 초과 스택 오버플로, 별칭 번역 보호 및 모델/ID 폴백을 수정하고, 주간 할당량 `expired`와 `unstarted` 분리, 대상 WAL/폴더 피어 수동 새로고침, 개요/상태 패널 `recorded`/`retryErrors`/`avgTps` 정렬 및 창 숨김/비대시보드 탭 전환 시 15초 폴링 일시 정지를 추가 (PR #273, #274, #276, #275, @GavinYeow123 감사)
+- `session` `telemetry` 토큰 합계를 SQLite `requests`에 맞추고 `errorCount` 중복 제거 및 `modelTimeMs`에 비스트리밍/체크포인트 시간 포함, `mtimeMs:size` 기반 가격표/환율 캐싱 추가 (#263, @GavinYeow123 감사)
+- `accounts` 자동 전환 후보 조회 전후와 카운트다운 실행 전에 `stillDepleted()`를 재검증하고 단일 그룹 `active` 폴백을 추가 (PR #259, @yulong-ge 감사)
+- `sidebar` 멀티 탭 `/btw` 사이드 질문 추적의 DOM/fiber 인식과 공유 프로바이더 정리를 강화 (#272, @foreverchen9 감사)
+
 ### v2.20.0-beta.6
 
 **Beta 전용 수정**

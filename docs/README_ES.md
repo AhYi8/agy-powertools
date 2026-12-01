@@ -224,6 +224,22 @@ Cada ajuste se aplica al instante en **Powertools -> Configuración** y se guard
 
 ## Registro de cambios
 
+### v2.20.0-beta.7
+
+**Mejoras de Beta y refuerzo de rendimiento**
+- `translate` Refuerza el traductor y la traducción de razonamiento en streaming: respaldo ante tiempo de espera por lote y restauración de marcadores mixtos de ancho completo/medio (PR #266), protección contra tormentas de reintentos fallidos / estabilidad DOM de la barra de control / sincronización LRU al purgar la caché (PR #267), texto original al pasar el cursor en modo reemplazo (PR #268), volcado asíncrono atómico con antirrebote / cola de streaming con `useCache: false` y promoción segura / agrupación gratuita multipárrafo (PR #269, gracias a @GavinYeow123), y protección ligera de nombres de archivo simples e identificadores de código (#270)
+- `beta-ai` Desacopla la traducción de resúmenes de pasos y comandos (`betaActivityTranslate`) en un interruptor independiente que funciona en modo manual e incluso con la traducción de razonamiento desactivada (#271)
+- `proxy` Refuerza el pool de túneles proxy HTTPS Keep-Alive, la reutilización de sesiones TLS acotada por proxy y la separación de tiempos de espera de conexión y streaming (PR #277, gracias a @Hi-Jiajun)
+- `analytics` Añade escrituras atómicas asíncronas por bloques para las cachés de analítica (`db-events-cache.json`, `usage-history-cache.json`) con reintentos de renombrado en Windows y volcado en cierre ordenado (PR #278, gracias a @Hi-Jiajun)
+
+**Incluye todas las mejoras estables de v2.19.8**
+- `paste` Admite pegar texto plano de gran tamaño (1-32 MiB) guardado de forma asíncrona como referencia de archivo local con limpieza automática (14 días / 256 MiB) en los 13 idiomas de la interfaz (PR #265, gracias a @LeonMinGod)
+- `composer` Corrige el filtrado de velocidad/telemetría y TTFT subsegundo `xxxms`, barras de caché obsoletas previas a compactación, anillo de error completo al superar la capacidad, `<0.1%` en ventanas de 1M, `SpeedIcon` logarítmico, tokens de razonamiento sangrados con explicación en 13 idiomas y coordenadas de puntero en SVG con márgenes (PRs #260, #261, #262, gracias a @GavinYeow123)
+- `overview` Corrige gráficos y filtros de Resumen, desbordamiento de pila con >100k solicitudes, protección de alias contra traducción y respaldos de modelo/ID; separa los estados semanales `expired` y `unstarted`, añade actualización manual dirigida de WAL/pares de carpeta, alinea `recorded`/`retryErrors`/`avgTps` entre Resumen y Salud y pausa el sondeo del panel cada 15 s cuando está oculto o en otras pestañas (PRs #273, #274, #276, #275, gracias a @GavinYeow123)
+- `session` Alinea los totales de tokens de `telemetry` con `requests` de SQLite, deduplica `errorCount`, incluye duraciones sin streaming y de puntos de control en `modelTimeMs` y cachea lecturas de precios/divisas por `mtimeMs:size` (#263, gracias a @GavinYeow123)
+- `accounts` Vuelve a verificar `stillDepleted()` antes y después de buscar candidatos y antes de ejecutar la cuenta atrás del cambio automático, con respaldo `active` para grupo único (PR #259, gracias a @yulong-ge)
+- `sidebar` Refuerza el reconocimiento DOM/fiber del seguimiento de preguntas secundarias `/btw` multipestaña y la depuración de proveedores compartidos (#272, gracias a @foreverchen9)
+
 ### v2.20.0-beta.6
 
 **Correcciones específicas de Beta**

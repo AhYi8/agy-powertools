@@ -282,6 +282,22 @@ sh ./install.sh
 
 ## 更新日志
 
+### v2.20.0-beta.7
+
+**Beta 专项改进与性能加固**
+- `translate` 全面加固翻译器与流式思考翻译：批量超时回退与全半角混合占位符还原（PR #266）、失败重试风暴防护 / 控制栏 DOM 稳定复用 / 清空缓存同步 LRU（PR #267）、替换模式悬停查看原文（PR #268）、防抖异步原子缓存落盘 / 流式尾部 `useCache: false` 与安全晋升 / 多段免费批量翻译（PR #269，感谢 @GavinYeow123），以及轻量级裸文件名与代码标识符防误翻保护（#270）
+- `beta-ai` 解耦步骤与命令摘要翻译（`betaActivityTranslate`）为独立开关，在手动触发模式或关闭思考过程翻译时依然可独立生效（#271）
+- `proxy` 加固 Keep-Alive HTTPS 代理隧道连接池、按代理作用域隔离的 TLS 会话复用，以及拆分连接与流式读取超时（PR #277，感谢 @Hi-Jiajun）
+- `analytics` 为分析缓存（`db-events-cache.json`、`usage-history-cache.json`）新增分块异步原子写入，支持 Windows 原子重命名重试与优雅退出落盘（PR #278，感谢 @Hi-Jiajun）
+
+**合并 v2.19.8 全部稳定改进**
+- `paste` 支持 1-32 MiB 超大剪贴板纯文本异步落盘并以文件引用形式插入输入框（自动执行 14 天 / 256 MiB 清理），覆盖全部 13 种界面语言（PR #265，感谢 @LeonMinGod）
+- `composer` 修复速率统计与折线图辅助/零输出请求过滤及亚秒级 `xxxms` 首字耗时，修复压缩后残留缓存占比条、超限错误环、1M 上下文 `<0.1%` 显示、对数刻度 `SpeedIcon`、思考 Token 缩进说明及等比缩放 SVG 悬停坐标偏移（PR #260、#261、#262，感谢 @GavinYeow123）
+- `overview` 修复费用折线图压平、年度热力图缩放、未定价与 `__other__` 展示、`yesterday`/`24h` 汇总、失效筛选回退、超 10 万条请求栈溢出及模型枚举回填与兜底 ID；区分周额度 `expired` 与 `unstarted` 状态、新增定向 WAL / 有界同伴手动刷新、对齐概览与健康面板 `recorded`/`retryErrors`/`avgTps` 指标，并在隐藏或切离仪表盘标签页时暂停 15 秒轮询（PR #273、#274、#276、#275，感谢 @GavinYeow123）
+- `session` 将 `telemetry` Token 总量对齐 SQLite `requests`、去重 `errorCount` 并在 `modelTimeMs` 中纳入非流式与检查点耗时，同时按 `mtimeMs:size` 缓存价表与汇率读取（#263，感谢 @GavinYeow123）
+- `accounts` 自动切号在候选查询前后及倒计时执行前复核 `stillDepleted()`，并在单分组场景补充 `active` 回退（PR #259，感谢 @yulong-ge）
+- `sidebar` 加固多标签页后台 `/btw` 侧边对话跟踪的 DOM / Fiber 识别与共享状态提供方清理（#272，感谢 @foreverchen9）
+
 ### v2.20.0-beta.6
 
 **Beta 专项修复**

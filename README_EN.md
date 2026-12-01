@@ -282,6 +282,22 @@ The extensions listed below are maintained and distributed independently by comm
 
 ## Changelog
 
+### v2.20.0-beta.7
+
+**Beta Improvements & Performance Hardening**
+- `translate` Harden the translator and streaming thinking translation: batch timeout fallback and mixed full/halfwidth placeholder restoration (PR #266), failure retry storm guard / control-bar DOM stability / cache-purge LRU sync (PR #267), original text on hover in replace mode (PR #268), debounced async atomic cache flush / streaming tail `useCache: false` & safe promotion / multi-paragraph free batching (PR #269, thanks @GavinYeow123), and lightweight bare-filename and code-identifier protection (#270)
+- `beta-ai` Decouple step and command summary translation (`betaActivityTranslate`) into an independent toggle that works in manual mode and even with thinking translation disabled (#271)
+- `proxy` Harden Keep-Alive HTTPS proxy tunnel pooling, proxy-scoped TLS session reuse, and split connect/stream timeouts (PR #277, thanks @Hi-Jiajun)
+- `analytics` Add chunked async atomic writes for analytics caches (`db-events-cache.json`, `usage-history-cache.json`) with Windows rename retries and graceful shutdown flush (PR #278, thanks @Hi-Jiajun)
+
+**Includes All v2.19.8 Stable Improvements**
+- `paste` Support 1-32 MiB oversized clipboard plain-text paste saved asynchronously as a local file reference with automatic 14-day / 256 MiB pruning across all 13 UI languages (PR #265, thanks @LeonMinGod)
+- `composer` Fix speed/telemetry filtering and sub-second `xxxms` TTFT, stale pre-compact cache bars, full over-capacity error ring, 1M `<0.1%` display, logarithmic `SpeedIcon`, indented thinking tokens with 13-language notes, and letterboxed SVG hover coordinates (PRs #260, #261, #262, thanks @GavinYeow123)
+- `overview` Fix Overview charts, filters, >100k stack overflow, alias translation guard, and model/ID fallbacks; separate weekly `expired` vs `unstarted` states, add targeted WAL/folder-peer manual refresh, align Overview/Health `recorded`/`retryErrors`/`avgTps` metrics, and pause 15s dashboard polling when hidden or on non-dashboard tabs (PRs #273, #274, #276, #275, thanks @GavinYeow123)
+- `session` Align `telemetry` token totals to SQLite `requests`, deduplicate `errorCount`, include non-streaming/checkpoint durations in `modelTimeMs`, and cache pricing/FX reads by `mtimeMs:size` (#263, thanks @GavinYeow123)
+- `accounts` Re-check `stillDepleted()` before/after candidate lookup and before auto-switch countdown execution, with a single-group `active` fallback (PR #259, thanks @yulong-ge)
+- `sidebar` Harden multi-tab `/btw` side-question tracking DOM/fiber recognition and shared provider cleanup (#272, thanks @foreverchen9)
+
 ### v2.20.0-beta.6
 
 **Beta Fixes**

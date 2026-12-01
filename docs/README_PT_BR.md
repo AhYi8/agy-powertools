@@ -224,6 +224,22 @@ Cada opção entra em vigor imediatamente em **Powertools -> Configurações** e
 
 ## Registro de alterações
 
+### v2.20.0-beta.7
+
+**Melhorias Beta e reforço de desempenho**
+- `translate` Reforça o tradutor e a tradução de pensamento em streaming: fallback de timeout em lote e restauração de marcadores mistos de largura total/meia (PR #266), proteção contra tempestade de novas tentativas / estabilidade DOM da barra de controle / sincronização LRU ao limpar cache (PR #267), texto original ao passar o mouse no modo substituição (PR #268), gravação atômica assíncrona com debounce / cauda de streaming `useCache: false` com promoção segura / agrupamento gratuito multiparágrafo (PR #269, obrigado a @GavinYeow123) e proteção leve de nomes de arquivos simples e identificadores de código (#270)
+- `beta-ai` Desacopla a tradução de resumos de etapas e comandos (`betaActivityTranslate`) em um interruptor independente que funciona no modo manual e mesmo com a tradução de pensamento desativada (#271)
+- `proxy` Reforça o pool de túneis proxy HTTPS Keep-Alive, a reutilização de sessões TLS isolada por proxy e a separação de timeouts de conexão e stream (PR #277, obrigado a @Hi-Jiajun)
+- `analytics` Adiciona gravações atômicas assíncronas em blocos para os caches de análise (`db-events-cache.json`, `usage-history-cache.json`) com novas tentativas de renomeação no Windows e descarga segura no encerramento (PR #278, obrigado a @Hi-Jiajun)
+
+**Inclui todas as melhorias estáveis da v2.19.8**
+- `paste` Suporta colagem de texto simples grande (1-32 MiB) salvo de forma assíncrona como referência de arquivo local com limpeza automática (14 dias / 256 MiB) nos 13 idiomas da interface (PR #265, obrigado a @LeonMinGod)
+- `composer` Corrige filtragem de velocidade/telemetria e TTFT abaixo de 1 s em `xxxms`, barras de cache obsoletas anteriores à compactação, anel de erro completo ao exceder a capacidade, `<0.1%` em janelas de 1M, `SpeedIcon` logarítmico, tokens de raciocínio recuados com explicação em 13 idiomas e coordenadas de hover em SVGs com letterbox (PRs #260, #261, #262, obrigado a @GavinYeow123)
+- `overview` Corrige gráficos e filtros da Visão geral, estouro de pilha acima de 100k requisições, proteção contra tradução de apelidos e fallbacks de modelo/ID; separa estados semanais `expired` e `unstarted`, adiciona atualização manual direcionada de WAL/pares de pasta, alinha `recorded`/`retryErrors`/`avgTps` entre Visão geral e Saúde e pausa a sondagem do painel a cada 15 s quando oculto ou em outras abas (PRs #273, #274, #276, #275, obrigado a @GavinYeow123)
+- `session` Alinha totais de tokens de `telemetry` com SQLite `requests`, remove duplicatas em `errorCount`, inclui durações sem streaming/checkpoints em `modelTimeMs` e mantém cache de preços/câmbio por `mtimeMs:size` (#263, obrigado a @GavinYeow123)
+- `accounts` Revalida `stillDepleted()` antes/depois da busca de candidatos e antes de executar a contagem regressiva da troca automática, com fallback `active` para grupo único (PR #259, obrigado a @yulong-ge)
+- `sidebar` Reforça o reconhecimento DOM/fiber no acompanhamento de perguntas secundárias `/btw` em múltiplas abas e a limpeza de provedores compartilhados (#272, obrigado a @foreverchen9)
+
 ### v2.20.0-beta.6
 
 **Correções específicas do Beta**
