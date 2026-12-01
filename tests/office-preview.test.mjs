@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto, { createHash } from 'node:crypto';
-import fs, { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import fs, { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -33,6 +33,7 @@ import {
 } from '../lib/office-preview.mjs';
 import { createOfficePreviewRequestHandler, renderOfficePreviewHtml } from '../lib/sidecar-office-ui.mjs';
 import { startNativeIntegration } from '../lib/native-host.mjs';
+import { createLocalHtmlPreviewStore } from '../lib/local-html-preview.mjs';
 import { createSettingsStore } from '../lib/settings.mjs';
 import { startSidecarWebUi } from '../lib/sidecar-ui.mjs';
 
@@ -613,7 +614,7 @@ test('Sidecar enforces auth, host roots and live settings on all routes', async 
     const list = await (await post('list', supplied)).json();
     assert.equal(list.hasWorkspace, true);
     assert.deepEqual(list.files.map(file => file.name).sort(), ['budget.xlsx', 'plan.docx']);
-    assert.ok(list.files.every(file => file.path.startsWith(workspace)));
+    assert.ok(list.files.every(file => file.path.startsWith(realpathSync(workspace))));
     for (const route of ['stat', 'excel', 'open', 'reveal']) {
       assert.equal((await post(route, { ...supplied, file: foreignDocx })).status, 403);
     }
@@ -627,7 +628,7 @@ test('Sidecar enforces auth, host roots and live settings on all routes', async 
     assert.equal(docxResponse.status, 200);
     assert.deepEqual(Buffer.from(await docxResponse.arrayBuffer()), readFileSync(docx));
     assert.equal((await post('open', { file: docx })).status, 200);
-    assert.deepEqual(opened, [{ uri: pathToFileURL(docx).href, action: 'open' }]);
+    assert.deepEqual(opened, [{ uri: pathToFileURL(realpathSync(docx)).href, action: 'open' }]);
 
     officeEnabled = false;
     for (const route of ['list', 'stat', 'excel', 'open', 'reveal']) {
@@ -1236,6 +1237,133 @@ test('native preview bounds spreadsheet rendering, debounces search, and manages
   assert.equal(ctx.__agyLoadOfficeVendor, undefined);
 });
 
+test('native preview mounts fallback body without split container, rejects multi-split/subbar, and dispatches openNativeTabOrSync object payloads', () => {
+  const code = readFileSync('lib/native-office-preview.js', 'utf8');
+  const head = createMockElement('head');
+  const body = createMockElement('body');
+  const docRoot = createMockElement('html');
+  docRoot.appendChild(head);
+  docRoot.appendChild(body);
+
+  const rightPane = createMockElement('div', { className: 'relative flex-1 flex min-w-0 h-full' });
+  const tabBar = createMockElement('div', { className: 'border-b flex' });
+  let existingClicks = 0;
+  const tabDocx = createMockElement('button', {
+    className: 'bg-secondary',
+    attrs: { 'data-tab-id': 'file__/Users/test/Desktop/报告.docx', title: '报告.docx' }
+  });
+  tabDocx.click = () => { existingClicks++; };
+  tabBar.appendChild(tabDocx);
+
+  const subbar = createMockElement('div', { className: 'group/file-row px-2' });
+  const fallbackBody = createMockElement('div');
+  rightPane.appendChild(tabBar);
+  rightPane.appendChild(subbar);
+  rightPane.appendChild(fallbackBody);
+  body.appendChild(rightPane);
+
+  const ctx = vm.createContext({
+    __agyLoadOfficeVendor: () => ({}),
+    React: {
+      createElement: (type, props, ...children) => ({ type, props, children }),
+      useState: init => [typeof init === 'function' ? init() : init, () => {}],
+      useEffect: () => {},
+      useRef: init => ({ current: init })
+    },
+    ReactDOM: {
+      createRoot: container => ({
+        render(view) { container._view = view; },
+        unmount() {}
+      })
+    },
+    document: {
+      head,
+      body,
+      documentElement: docRoot,
+      getElementById: id => docRoot.querySelectorAll('style,div').find(n => n.id === id) || null,
+      createElement: tag => createMockElement(tag),
+      querySelector: sel => docRoot.querySelector(sel),
+      querySelectorAll: sel => docRoot.querySelectorAll(sel),
+      addEventListener() {}
+    },
+    location: { search: '' },
+    history: { pushState() {}, replaceState() {} },
+    getComputedStyle: () => ({ position: 'static' }),
+    AbortController,
+    atob,
+    URL,
+    URLSearchParams,
+    Map,
+    Set,
+    setTimeout: () => 1,
+    clearTimeout: () => {},
+    setInterval: () => 1,
+    clearInterval: () => {},
+    MutationObserver: class { observe() {} disconnect() {} },
+    addEventListener() {}
+  });
+  ctx.globalThis = ctx;
+
+  vm.runInContext(code, ctx);
+  const api = ctx.__agyOfficePreview;
+  const { findEditorBodyCell } = api._internals;
+
+  // Mount into the fallback body and ignore editor-like elements inside the preview host.
+  assert.equal(findEditorBodyCell(rightPane), fallbackBody);
+  assert.equal(api.sync({ options: { enabled: true, officePreview: true }, text: zh => zh }), true);
+  const mountedHost = fallbackBody.children.find(c => c.dataset?.agyPowertoolsRoot === 'office-preview-host');
+  assert.ok(mountedHost);
+  mountedHost.appendChild(createMockElement('div', { style: { cssText: 'container-type: size' } }));
+  mountedHost.appendChild(createMockElement('div', { className: 'group/file-row' }));
+  assert.equal(findEditorBodyCell(rightPane), fallbackBody);
+  assert.equal(api.sync(), true);
+
+  // Multiple native split containers are ambiguous.
+  const splitA = createMockElement('div', { style: { cssText: 'container-type: size' } });
+  const splitB = createMockElement('div', { style: { cssText: 'container-type: size' } });
+  splitA.appendChild(createMockElement('div'));
+  splitB.appendChild(createMockElement('div'));
+  fallbackBody.appendChild(splitA);
+  fallbackBody.appendChild(splitB);
+  assert.equal(findEditorBodyCell(rightPane), null);
+  assert.equal(api.sync(), false);
+
+  // Multiple native file rows are also ambiguous.
+  splitB.remove();
+  assert.equal(findEditorBodyCell(rightPane), splitA.firstElementChild);
+  const extraSubbar = createMockElement('div', { className: 'group/file-row px-2' });
+  rightPane.appendChild(extraSubbar);
+  assert.equal(findEditorBodyCell(rightPane), null);
+  extraSubbar.remove();
+
+  // Reuse existing tabs and resolve SVG sources to a clickable ancestor.
+  assert.equal(api.openNativeTabOrSync({ uri: 'file:///Users/test/Desktop/报告.docx' }), true);
+  assert.equal(existingClicks, 1);
+
+  let rowClicks = 0;
+  const treeItem = {
+    click() { rowClicks++; },
+    closest: () => null
+  };
+  const svgIconChild = {
+    closest: sel => String(sel).includes('[role="treeitem"]') ? treeItem : null
+  };
+  assert.equal(api.openNativeTabOrSync({
+    uri: 'file:///Users/test/Desktop/fresh.xlsx',
+    source: svgIconChild
+  }), true);
+  assert.equal(rowClicks, 1);
+
+  let staleClicks = 0;
+  assert.equal(api.openNativeTabOrSync({
+    uri: 'file:///Users/test/Desktop/stale.xlsx',
+    source: { isConnected: false, click() { staleClicks++; }, closest: () => null }
+  }), false);
+  assert.equal(staleClicks, 0);
+
+  api.dispose();
+});
+
 test('parseXlsxBuffer handles self-closing empty cells/rows/t tags, escaped currency, and locale currency brackets', () => {
   const stylesXml = `<?xml version="1.0" encoding="UTF-8"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
@@ -1320,7 +1448,7 @@ test('parseDelimitedBuffer decodes GB18030 Chinese CSV bytes cleanly', () => {
   assert.equal(parsed.rows[1].cells[1].v, '123');
 });
 
-test('startNativeIntegration gates office.ensureLoaded & OFFICE_PREVIEW_RPC_METHODS on officePreview, blocks SSH fail-closed, and enforces host-owned workspace roots', async () => {
+test('native host scopes Office RPCs and re-probes local-only access after renderer reloads', async () => {
   const root = mkdtempSync(join(tmpdir(), 'agy-office-host-'));
   const dataDir = join(root, 'data');
   const wsDir = join(root, 'workspace');
@@ -1331,18 +1459,22 @@ test('startNativeIntegration gates office.ensureLoaded & OFFICE_PREVIEW_RPC_METH
 
   const insideCsv = join(wsDir, 'sales.csv');
   const outsideCsv = join(outsideDir, 'secret.csv');
+  const htmlFile = join(wsDir, 'index.html');
   writeFileSync(insideCsv, 'Item,Qty\nBook,3\n', 'utf8');
   writeFileSync(outsideCsv, 'Secret,Value\nToken,xyz\n', 'utf8');
+  writeFileSync(htmlFile, '<!doctype html><title>Local preview</title>', 'utf8');
 
   const portFile = join(root, 'DevToolsActivePort');
   writeFileSync(portFile, '19222\n/devtools/browser\n', 'utf8');
   const settings = createSettingsStore(dataDir);
   const origin = 'https://127.0.0.1:41999';
   let currentTitle = 'Project - Antigravity';
-  let currentSshKind = '';
-  let currentSshHost = '';
+  let currentSshKind = 'local';
+  let contextId = 1;
   let receiveEvent = null;
   let lastReply = null;
+  let lastEnhanceArgs;
+  const probeContextIds = [];
   const evaluatedExpressions = [];
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async url => {
@@ -1373,6 +1505,14 @@ test('startNativeIntegration gates office.ensureLoaded & OFFICE_PREVIEW_RPC_METH
       home: root,
       settings,
       wsl: false,
+      localHtmlPreview: createLocalHtmlPreviewStore(),
+      getSidecarOrigin: () => 'http://127.0.0.1:51999',
+      promptEnhancer: {
+        async enhance(args) {
+          lastEnhanceArgs = args;
+          return { ok: true, enhanced: 'Enhanced prompt' };
+        }
+      },
       onStatus() {},
       discover: async () => [],
       connect: async () => ({
@@ -1385,7 +1525,8 @@ test('startNativeIntegration gates office.ensureLoaded & OFFICE_PREVIEW_RPC_METH
             const expr = String(params?.expression || '');
             evaluatedExpressions.push(expr);
             if (expr.includes('navigator.userAgent') && expr.includes('isHub')) {
-              return { result: { value: { ua: 'Antigravity/2.36.0', isHub: true, sshKind: currentSshKind, sshHost: currentSshHost, title: currentTitle } } };
+              probeContextIds.push(params.contextId);
+              return { result: { value: { ua: 'Antigravity/2.36.0', isHub: true, sshKind: currentSshKind, sshHost: '', title: currentTitle } } };
             }
             if (expr.includes('workspaceUris')) {
               return { result: { value: { cid: 'conv-office-1', uris: [pathToFileURL(wsDir).href] } } };
@@ -1404,10 +1545,11 @@ test('startNativeIntegration gates office.ensureLoaded & OFFICE_PREVIEW_RPC_METH
     });
 
     await stopHost.ready;
-    await receiveEvent({
+    const createContext = () => receiveEvent({
       method: 'Runtime.executionContextCreated',
-      params: { context: { id: 1, origin, auxData: { isDefault: true, frameId: 'main-frame' } } }
+      params: { context: { id: contextId, origin, auxData: { isDefault: true, frameId: 'main-frame' } } }
     });
+    await createContext();
 
     const callRpc = async (id, method, extra = {}) => {
       lastReply = undefined;
@@ -1415,7 +1557,7 @@ test('startNativeIntegration gates office.ensureLoaded & OFFICE_PREVIEW_RPC_METH
         method: 'Runtime.bindingCalled',
         params: {
           name: '__agyPowertoolsHost',
-          executionContextId: 1,
+          executionContextId: contextId,
           payload: JSON.stringify({ id, method, ...extra })
         }
       });
@@ -1452,6 +1594,31 @@ test('startNativeIntegration gates office.ensureLoaded & OFFICE_PREVIEW_RPC_METH
       workspaceUris: [pathToFileURL(outsideDir).href]
     });
     assert.ok(spoofedOutside?.error, 'caller-supplied workspace roots must be ignored');
+    assert.ok((await stopHost.getAllowedWorkspaceRoots()).length >= 1);
+
+    const provider = await callRpc(9, 'beta.providerSave', {
+      provider: { name: 'Test', protocol: 'openai', baseUrl: 'https://api.openai.com/v1', apiKey: 'test-key', models: ['test-model'] }
+    });
+    assert.equal(provider.ok, true);
+    settings.set({
+      localHtmlPreview: true,
+      betaPromptEnhance: true,
+      betaPromptEnhanceContext: true,
+      betaAiEnhanceModel: `${provider.provider.id}::test-model`
+    });
+    const workspaceUri = pathToFileURL(wsDir).href;
+    const enhancePayload = { draft: 'Review this workspace', workspaceUri, workspacePath: wsDir };
+    const htmlPayload = { filePath: htmlFile };
+    const assertLocalEnhance = (reply) => {
+      assert.equal(reply.ok, true);
+      assert.equal(lastEnhanceArgs?.includeWorkspaceContext, true);
+      assert.equal(lastEnhanceArgs?.workspaceUri, workspaceUri);
+      assert.equal(lastEnhanceArgs?.workspacePath, wsDir);
+      assert.equal(lastEnhanceArgs?.isRemoteSsh, false);
+      assert.equal(lastEnhanceArgs?.remoteUnknown, false);
+    };
+    assert.equal((await callRpc(10, 'htmlPreview.register', htmlPayload)).fileName, 'index.html');
+    assertLocalEnhance(await callRpc(11, 'beta.enhancePrompt', enhancePayload));
 
     // 3. Remote SSH window title fail-closed on both ensureLoaded and RPCs
     currentTitle = 'Project [SSH: prod-box]';
@@ -1462,6 +1629,39 @@ test('startNativeIntegration gates office.ensureLoaded & OFFICE_PREVIEW_RPC_METH
 
     const sshParse = await callRpc(8, 'office.parseExcel', { uri: pathToFileURL(insideCsv).href });
     assert.match(String(sshParse?.error || ''), /SSH/);
+    assert.deepEqual(await stopHost.getAllowedWorkspaceRoots(), []);
+
+    currentTitle = 'Project - Antigravity';
+    await stopHost.check();
+    let reloadRpcId = 12;
+    const callAfterReload = async (method, payload) => {
+      await receiveEvent({ method: 'Runtime.executionContextsCleared' });
+      contextId += 1;
+      await createContext();
+      const probeCount = probeContextIds.length;
+      const reply = await callRpc(reloadRpcId++, method, payload);
+      assert.deepEqual(probeContextIds.slice(probeCount), [contextId], method);
+      return reply;
+    };
+
+    currentSshKind = ' LoCaL ';
+    assert.deepEqual(await callAfterReload('office.ensureLoaded'), { ok: true });
+    const reloadedParse = await callAfterReload('office.parseExcel', { uri: pathToFileURL(insideCsv).href });
+    assert.equal(reloadedParse.rows[1].cells[0].v, 'Book');
+    assert.equal((await callAfterReload('htmlPreview.register', htmlPayload)).fileName, 'index.html');
+    assertLocalEnhance(await callAfterReload('beta.enhancePrompt', enhancePayload));
+
+    currentSshKind = 'ssh';
+    const unresolved = await callAfterReload('office.ensureLoaded');
+    assert.equal(unresolved.ok, false);
+    assert.match(unresolved.error, /SSH/i);
+    assert.match((await callAfterReload('office.parseExcel', { uri: pathToFileURL(insideCsv).href })).error, /SSH/);
+    assert.equal((await callAfterReload('htmlPreview.register', htmlPayload)).errorCode, 'HTML_PREVIEW_LOCAL_ONLY');
+    lastEnhanceArgs = undefined;
+    assert.equal((await callAfterReload('beta.enhancePrompt', enhancePayload)).ok, true);
+    assert.equal(lastEnhanceArgs?.remoteUnknown, true);
+    assert.equal(lastEnhanceArgs?.workspaceUri, '');
+    assert.equal(lastEnhanceArgs?.workspacePath, '');
     assert.deepEqual(await stopHost.getAllowedWorkspaceRoots(), []);
   } finally {
     await stopHost?.();

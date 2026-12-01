@@ -13204,3 +13204,206 @@ test('Issue #237: native-host quota.observe wires settings.syncSharedQuotaPool f
   assert.equal(pooled.estimates[0].observedRequests, 3);
   assert.ok(pooled.estimates[0].estimateTokens > 0);
 });
+
+test('Office Preview lazy-loads for active Office tabs and follows native clicks without intercepting them', async () => {
+  const hostCalls = [];
+  const openCalls = [];
+  let officeSyncCalls = 0;
+  let env = null;
+  let stored = {
+    enabled: true,
+    fileContextMenu: true,
+    officePreview: false,
+    language: 'en'
+  };
+  let nextTimerId = 1;
+  const activeTimers = new Map();
+  const clearedTimerIds = [];
+  const renderedTrees = [];
+
+  const p = page(true);
+  p.document.body.appendChild = child => p.document.body.append(child);
+  let activeTabContainer = { getAttribute: name => name === 'data-active-tab-id' ? 'file__/ws/index.ts' : null };
+  let tabHostAttrNode = activeTabContainer;
+  const docxTabButton = {
+    className: 'bg-secondary',
+    getAttribute: name => name === 'data-tab-id' ? 'file__/ws/report.docx' : null,
+    closest: sel => String(sel) === '[data-active-tab-id]' ? tabHostAttrNode : null
+  };
+  p.document.querySelector = sel => {
+    if (String(sel) === '[data-active-tab-id]') return activeTabContainer;
+    return null;
+  };
+  p.document.querySelectorAll = sel => {
+    if (String(sel).includes('button[data-tab-id^="file__"]')) return [docxTabButton];
+    return [];
+  };
+  p.context.window = { addEventListener() {}, innerWidth: 1280, innerHeight: 800 };
+  p.context.sshRemote = { kind: 'local' };
+  p.context.setTimeout = (fn, ms) => {
+    const id = nextTimerId++;
+    activeTimers.set(id, { fn, ms });
+    return id;
+  };
+  p.context.clearTimeout = id => {
+    clearedTimerIds.push(id);
+    activeTimers.delete(id);
+  };
+  p.context.React = {
+    createElement: (type, props, ...children) => ({ type, props: props || {}, children }),
+    Fragment: Symbol('Fragment'),
+    useState: init => [typeof init === 'function' ? init() : init, () => {}],
+    useRef: init => ({ current: init }),
+    useEffect: () => {},
+    useLayoutEffect: () => {}
+  };
+  p.context.ReactDOM = {
+    createRoot: () => ({
+      render(tree) { renderedTrees.push(tree); },
+      unmount() {}
+    })
+  };
+  p.context.HC = props => props?.children;
+  p.context.IC = 'IC';
+  p.context.JC = 'JC';
+  p.context.KC = 'KC';
+  p.context.GC = 'GC';
+  p.context.dq = 'dq';
+  p.context.__agyPanels = value => { env = value; return { Page: () => null, Sidebar: () => null, dispose() {} }; };
+  p.context.__agyNativeAdapter.installPage = () => true;
+  p.context.__agyNativeAdapter.wrap = tree => tree;
+  p.context.__agyInitialSettings = { ...stored };
+
+  p.context.__agyPowertoolsHost = raw => {
+    const req = JSON.parse(raw);
+    hostCalls.push(req);
+    queueMicrotask(() => {
+      if (req.method === 'settings.get' || req.method === 'settings.set') {
+        if (req.method === 'settings.set') stored = { ...stored, ...req.settings };
+        p.context.__agyPowertoolsReceive(req.id, { ...stored });
+      } else if (req.method === 'office.ensureLoaded') {
+        p.context.__agyLoadOfficeVendor = () => ({});
+        p.context.__agyOfficePreview = {
+          sync() { officeSyncCalls++; return true; },
+          async openNativeTabOrSync(...args) { openCalls.push(args); return true; },
+          isActive() { return officeSyncCalls > 0; },
+          dispose() {}
+        };
+        p.context.__agyPowertoolsReceive(req.id, { ok: true });
+      } else {
+        p.context.__agyPowertoolsReceive(req.id, { ok: true, apps: [] });
+      }
+    });
+  };
+
+  vm.runInContext(source, p.context);
+  await new Promise(r => setImmediate(r));
+  await new Promise(r => setImmediate(r));
+
+  const click = (closest, onIntercept = () => {}) => {
+    for (const handler of p.callbacks.get('click')) {
+      handler({ button: 0, target: { closest }, preventDefault: onIntercept, stopPropagation: onIntercept });
+    }
+  };
+  const sourceTab = {
+    textContent: 'index.ts',
+    getAttribute: name => name === 'data-tab-id' ? 'file__/ws/index.ts' : null
+  };
+  const findSourceTab = sel => sel.includes('button[data-tab-id]') ? sourceTab : null;
+  const officeLoads = () => hostCalls.filter(c => c.method === 'office.ensureLoaded').length;
+
+  // The Office button is inactive according to its own tab container.
+  await env.change({ officePreview: true });
+  await new Promise(r => setImmediate(r));
+  assert.equal(officeLoads(), 0);
+  click(findSourceTab);
+  assert.equal([...activeTimers.values()].some(v => v.ms === 40), false);
+  assert.equal(officeLoads(), 0);
+
+  // Hover styling alone is insufficient, with or without classList.
+  activeTabContainer = { getAttribute: name => name === 'data-active-tab-id' ? 'chat' : null };
+  tabHostAttrNode = null;
+  docxTabButton.className = 'hover:bg-secondary';
+  await env.change({ officePreview: true });
+  await new Promise(r => setImmediate(r));
+  assert.equal(officeLoads(), 0);
+
+  docxTabButton.classList = { contains: name => docxTabButton.className.split(' ').includes(name) };
+  await env.change({ officePreview: true });
+  await new Promise(r => setImmediate(r));
+  assert.equal(officeLoads(), 0);
+
+  // An unrelated tab container does not override the button's active marker.
+  docxTabButton.className = 'bg-secondary';
+  await env.change({ officePreview: true });
+  await new Promise(r => setImmediate(r));
+  await new Promise(r => setImmediate(r));
+  assert.equal(officeLoads(), 1);
+  assert.equal(officeSyncCalls, 1);
+
+  // The context menu forwards a single payload object.
+  const findTestId = (node, testId) => {
+    if (!node || typeof node !== 'object') return null;
+    if (Array.isArray(node)) return node.map(c => findTestId(c, testId)).find(Boolean) || null;
+    if (typeof node.type === 'function') return findTestId(node.type({ ...(node.props || {}), children: node.children }), testId);
+    if (node.props?.['data-testid'] === testId) return node;
+    for (const child of node.children || []) {
+      const hit = Array.isArray(child) ? child.map(c => findTestId(c, testId)).find(Boolean) : findTestId(child, testId);
+      if (hit) return hit;
+    }
+    return null;
+  };
+  const sourceLink = { getAttribute: attr => attr === 'href' ? 'file:///ws/report.docx' : null };
+  renderedTrees.length = 0;
+  p.callbacks.get('contextmenu')[0]({
+    clientX: 12, clientY: 16,
+    target: { closest: sel => String(sel).includes('a[href^="file://"]') ? sourceLink : null },
+    preventDefault() {}, stopPropagation() {}
+  });
+  const previewBtn = findTestId(renderedTrees.at(-1), 'agy-file-office-preview');
+  assert.ok(previewBtn);
+  previewBtn.props.onClick();
+  await new Promise(r => setImmediate(r));
+  assert.equal(openCalls.length, 1);
+  assert.equal(openCalls[0].length, 1);
+  assert.equal(openCalls[0][0].uri, 'file:///ws/report.docx');
+  assert.equal(openCalls[0][0].source, sourceLink);
+  assert.equal(typeof openCalls[0][0].request, 'function');
+
+  // Let the native chat link open its tab and sync after the renderer updates.
+  officeSyncCalls = 0;
+  for (const [id, entry] of [...activeTimers.entries()]) {
+    if (entry.ms === 40 || entry.ms === 60 || entry.ms === 200) activeTimers.delete(id);
+  }
+  const xlsxLink = { getAttribute: attr => attr === 'href' ? 'file:///ws/sheet.xlsx' : null };
+  const findChatLink = sel => sel.includes('[data-testid="agent-response"]') ? xlsxLink : null;
+  for (const rootSelector of ['[data-agy-ext-root]', '[data-agy-powertools-root]']) {
+    click(sel => sel.includes(rootSelector) ? {} : findChatLink(sel));
+    assert.equal([...activeTimers.values()].some(v => v.ms === 60), false);
+  }
+  let intercepted = false;
+  click(findChatLink, () => { intercepted = true; });
+  assert.equal(intercepted, false);
+  const syncTimerEntry = [...activeTimers.entries()].find(([, v]) => v.ms === 60);
+  assert.ok(syncTimerEntry);
+  activeTimers.delete(syncTimerEntry[0]);
+  syncTimerEntry[1].fn();
+  assert.equal(officeSyncCalls, 1);
+  const followupEntry = [...activeTimers.entries()].find(([, v]) => v.ms === 200);
+  assert.ok(followupEntry);
+  activeTimers.delete(followupEntry[0]);
+  followupEntry[1].fn();
+  assert.equal(officeSyncCalls, 2);
+
+  // Switching away from Office syncs a loaded preview, and disposal cancels the followup.
+  click(findSourceTab);
+  const tabSyncEntry = [...activeTimers.entries()].find(([, v]) => v.ms === 40);
+  assert.ok(tabSyncEntry);
+  activeTimers.delete(tabSyncEntry[0]);
+  tabSyncEntry[1].fn();
+  assert.equal(officeSyncCalls, 3);
+  const pendingFollowup = [...activeTimers.entries()].find(([, v]) => v.ms === 200);
+  assert.ok(pendingFollowup);
+  p.context.__agyPowertools.dispose();
+  assert.ok(clearedTimerIds.includes(pendingFollowup[0]));
+});
