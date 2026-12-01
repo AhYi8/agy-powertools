@@ -224,6 +224,20 @@ Cada ajuste se aplica al instante en **Powertools -> Configuración** y se guard
 
 ## Registro de cambios
 
+### v2.20.0-beta.4
+
+**Novedades (Versión preliminar Beta)**
+- `subagent` Actualiza el selector `Modelo de ejecución` de subagentes a un panel de tres columnas para proveedor / modelo / nivel de pensamiento, admitiendo la configuración del nivel de pensamiento para modelos de proveedores personalizados en los cuatro protocolos (OpenAI / Responses / Anthropic / Gemini); lee primero los metadatos de capacidad de la API y filtra los niveles disponibles por familia de modelo cuando faltan (#228, gracias a @huangjinbo)
+- `browser` Añade en Mejoras de conversación y entrada el interruptor desactivado por defecto `Vista previa de HTML local en el navegador integrado (Beta)`, con accesos junto a la barra de direcciones del navegador integrado, en el menú contextual de archivos `.html` y al confirmar una ruta local en la barra de direcciones, sirviendo archivos HTML locales y recursos del mismo directorio mediante una ruta de bucle local protegida por un token aleatorio de 128 bits (#233, gracias a @meruchan0623)
+- `stats` Añade al gráfico de líneas del velocímetro una curva de tasa de acierto de caché por solicitud (0%–100%) y lecturas de doble leyenda en la parte inferior; los nombres largos de modelos ya no tapan la numeración y, cuando no hay datos de caché, el gráfico vuelve automáticamente a una sola curva (PR #230, gracias a @qimengdunjia)
+- `translate` Añade la opción compartida `Idioma de destino` (por defecto `Seguir idioma de la interfaz`) para la traducción del razonamiento y la traducción automática de títulos de nuevas conversaciones, permitiendo elegir un idioma de destino independiente con cachés aisladas (PR #221, gracias a @Aegisir)
+- `motion` Añade en macOS, dentro de Brillo y animaciones, la opción de límite `Frecuencia de cuadros de las animaciones` (por defecto `Seguir la pantalla`, con valores de 15 / 24 / 30 / 45 / 60 FPS) que regula de forma uniforme las animaciones de estado y la esfera 3D de progreso para reducir el uso de GPU en pantallas de alta frecuencia (PR #226, gracias a @F1yingWhite)
+
+**Mejoras y compatibilidad**
+- `chat` Incorpora mejoras de PR #219: el plegado automático de bloques de pensamiento del chat principal y de tarjetas MCP pasa a usar controladores React `onClick` sin propagación y pausa el escaneo mientras haya paneles flotantes visibles abiertos; añade la subopción `Momento de contracción` bajo el plegado automático de MCP (por defecto `Contraer al finalizar`, opcional `Contraer de inmediato`, protegiendo siempre tarjetas en espera de confirmación, con error o expandidas manualmente; gracias a @soaringmz)
+- `compat` Ignora de forma uniforme los nodos `[data-agy-ext-root]` en los MutationObserver y escáneres del DOM principales (`native-ui` / `native-beta-ai` / `native-i18n`, además de `[translate="no"]` en i18n) para garantizar la coexistencia segura de extensiones complementarias de la comunidad (gracias a @holoiallo)
+- Incluye todos los cambios estables de `v2.19.5` (tailandés y 16 divisas globales PR #232, sincronización conservadora de cuota en segundo plano #231 y tipografía y grosores unificados en la página de configuración #225)
+
 ### v2.20.0-beta.3
 
 **Novedades (Versión preliminar Beta)**

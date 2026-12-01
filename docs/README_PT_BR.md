@@ -224,6 +224,20 @@ Cada opção entra em vigor imediatamente em **Powertools -> Configurações** e
 
 ## Registro de alterações
 
+### v2.20.0-beta.4
+
+**Novidades (Pré-lançamento Beta)**
+- `subagent` Atualiza o seletor `Modelo de execução` de subagentes para um painel de três colunas de provedor / modelo / nível de pensamento, com suporte à configuração do nível de pensamento em modelos de provedores personalizados nos quatro protocolos (OpenAI / Responses / Anthropic / Gemini), priorizando metadados de capacidade da API e filtrando os níveis disponíveis por família de modelo quando ausentes (#228, obrigado a @huangjinbo)
+- `browser` Adiciona em Aprimoramentos de conversa e entrada o alternador desativado por padrão `Visualização de HTML local no navegador integrado (Beta)`, com acessos ao lado da barra de endereços do navegador integrado, no menu de contexto de arquivos `.html` e ao confirmar um caminho local na barra de endereços, exibindo HTML local e recursos do mesmo diretório por uma rota loopback protegida por token aleatório de 128 bits (#233, obrigado a @meruchan0623)
+- `stats` Adiciona ao gráfico do velocímetro uma curva de taxa de acerto de cache por solicitação (0%–100%) e leituras de legenda dupla na parte inferior; nomes longos de modelos não sobrepõem mais a numeração, e o gráfico volta automaticamente para uma única curva quando não há dados de cache (PR #230, obrigado a @qimengdunjia)
+- `translate` Adiciona a opção compartilhada `Idioma de destino` (padrão `Seguir idioma da interface`) para tradução do pensamento e tradução automática de títulos de novas conversas, permitindo escolher um idioma de destino separado com caches isolados (PR #221, obrigado a @Aegisir)
+- `motion` Adiciona no macOS, em Brilho e animações, a opção de limite `Taxa de quadros das animações` (padrão `Seguir a tela`, opções 15 / 24 / 30 / 45 / 60 FPS), limitando de forma unificada as animações de status e a esfera 3D de progresso para reduzir o uso de GPU em telas de alta taxa de atualização (PR #226, obrigado a @F1yingWhite)
+
+**Melhorias e compatibilidade**
+- `chat` Absorve melhorias da PR #219: o recolhimento automático de blocos de pensamento da conversa principal e de cartões MCP passa a usar manipuladores React `onClick` sem propagação e pausa a varredura enquanto popovers visíveis estiverem abertos; adiciona a subopção `Momento de recolher` abaixo do recolhimento automático de MCP (padrão `Recolher ao concluir`, opcional `Recolher imediatamente`, preservando sempre cartões aguardando confirmação, com erro ou expandidos manualmente; obrigado a @soaringmz)
+- `compat` Ignora de forma uniforme nós `[data-agy-ext-root]` nos MutationObservers e varredores DOM principais (`native-ui` / `native-beta-ai` / `native-i18n`, além de `[translate="no"]` no i18n) para garantir a coexistência segura de extensões complementares da comunidade (obrigado a @holoiallo)
+- Inclui todas as alterações estáveis da `v2.19.5` (tailandês e 16 moedas globais PR #232, sincronização conservadora de cota em segundo plano #231 e unificação da tipografia e dos pesos de fonte na página de configurações #225)
+
 ### v2.20.0-beta.3
 
 **Novidades (Pré-lançamento Beta)**

@@ -229,6 +229,20 @@ Mọi thiết lập áp dụng trực tiếp trong **Powertools -> Cài đặt**
 <a id="lich-su-phien-ban"></a>
 ## Lịch sử phiên bản
 
+### v2.20.0-beta.4
+
+**Tính năng mới (Bản phát hành trước Beta)**
+- `subagent` Nâng cấp mục `Mô hình thực thi` của tác nhân phụ thành bộ chọn 3 cột nhà cung cấp / mô hình / mức độ suy luận, hỗ trợ cấu hình mức độ suy luận cho mô hình nhà cung cấp tùy chỉnh trên cả bốn giao thức (OpenAI / Responses / Anthropic / Gemini), ưu tiên đọc siêu dữ liệu khả năng từ API và lọc các mức khả dụng theo họ mô hình khi thiếu siêu dữ liệu (#228, cảm ơn @huangjinbo)
+- `browser` Bổ sung công tắc mặc định tắt `Xem trước HTML cục bộ trong trình duyệt tích hợp (Beta)` trong mục Tăng cường hội thoại và nhập liệu, cung cấp lối vào cạnh thanh địa chỉ trình duyệt tích hợp, trong menu chuột phải tệp `.html` và khi nhập đường dẫn cục bộ rồi nhấn Enter trên thanh địa chỉ, xem trước an toàn tệp HTML cục bộ và tài nguyên cùng thư mục qua tuyến loopback được bảo vệ bằng mã thông báo ngẫu nhiên 128-bit (#233, cảm ơn @meruchan0623)
+- `stats` Bổ sung đường cong tỷ lệ trúng cache theo từng yêu cầu (0%–100%) cùng cặp chú giải chỉ số phía dưới cho biểu đồ đường tốc độ; tên mô hình dài không còn che số thứ tự và tự động quay về một đường duy nhất khi không có dữ liệu cache (PR #230, cảm ơn @qimengdunjia)
+- `translate` Bổ sung tùy chọn `Ngôn ngữ đích` dùng chung (mặc định `Theo ngôn ngữ giao diện`) cho tính năng dịch quá trình suy nghĩ và tự động dịch tiêu đề cuộc trò chuyện mới, cho phép chọn riêng ngôn ngữ đích với bộ nhớ đệm tách biệt độc lập (PR #221, cảm ơn @Aegisir)
+- `motion` Bổ sung trên macOS tùy chọn giới hạn `Tốc độ khung hình của hiệu ứng` (mặc định `Theo màn hình`, chọn 15 / 24 / 30 / 45 / 60 FPS) trong mục Hiệu ứng ánh sáng và chuyển động, đồng bộ tiết lưu hoạt ảnh trạng thái và quả cầu tiến độ 3D để giảm tải GPU trên màn hình tần số quét cao (PR #226, cảm ơn @F1yingWhite)
+
+**Cải tiến & Tương thích**
+- `chat` Tiếp nhận cải tiến từ PR #219: chuyển cơ chế tự động thu gọn khối suy nghĩ cuộc trò chuyện chính và thẻ MCP sang trình xử lý React `onClick` không nổi bọt, đồng thời tạm dừng quét khi có lớp nổi hiển thị đang mở; bổ sung tùy chọn phụ `Thời điểm thu gọn` bên dưới mục tự động thu gọn MCP (mặc định `Tự động thu gọn khi hoàn tất`, tùy chọn `Thu gọn ngay mặc định`, luôn bảo vệ thẻ đang chờ xác nhận, gặp lỗi hoặc được mở rộng thủ công; cảm ơn @soaringmz)
+- `compat` Bỏ qua đồng nhất các nút `[data-agy-ext-root]` trong các MutationObserver và bộ quét DOM cốt lõi (`native-ui` / `native-beta-ai` / `native-i18n`, cùng `[translate="no"]` trong i18n) để các tiện ích đồng hành của cộng đồng cùng tồn tại an toàn (cảm ơn @holoiallo)
+- Bao gồm toàn bộ thay đổi ổn định từ `v2.19.5` (tiếng Thái và 16 đơn vị tiền tệ toàn cầu PR #232, đồng bộ hạn mức nền thận trọng #231, cùng thống nhất kiểu chữ và độ đậm trang cài đặt #225)
+
 ### v2.20.0-beta.3
 
 **Tính năng mới (Bản phát hành trước Beta)**

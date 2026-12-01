@@ -282,6 +282,20 @@ The extensions listed below are maintained and distributed independently by comm
 
 ## Changelog
 
+### v2.20.0-beta.4
+
+**Features (Beta Pre-release)**
+- `subagent` Upgrade the subagent `Execution model` picker to a 3-column provider / model / thinking-level selector supporting 4-protocol reasoning levels (`OpenAI` / `Responses` / `Anthropic` / `Gemini`) for custom provider models, reading API capability metadata first and falling back to model-family level filtering when metadata is absent (#228, thanks @huangjinbo)
+- `browser` Add a default-off `Local HTML preview in built-in browser (Beta)` toggle under Conversation & Input, providing entry points beside the built-in browser address bar, in `.html` file context menus, and via local paths entered in the address bar, serving local HTML and same-directory assets over a 128-bit random-token loopback route (#233, thanks @meruchan0623)
+- `stats` Add a per-request cache hit rate curve (`0%–100%`) and bottom dual-legend readouts to the speed dial sparkline, prevent long model names from overlapping request numbers, and fall back automatically to a single throughput curve when no cache data is present (PR #230, thanks @qimengdunjia)
+- `translate` Add a shared `Target language` option (default `Follow UI language`) for thinking translation and automatic new-conversation title translation, allowing an independent target language with isolated translation caches (PR #221, thanks @Aegisir)
+- `motion` Add a macOS `Animation frame rate` cap option under Glow & Motion (default `Match display`, selectable `15` / `24` / `30` / `45` / `60 FPS`) that uniformly throttles status animations and the 3D progress orb to reduce GPU usage on high-refresh displays (PR #226, thanks @F1yingWhite)
+
+**Improvements & Compatibility**
+- `chat` Absorb PR #219 improvements: switch main-chat thinking-block and MCP card auto-collapse to non-bubbling React `onClick` handlers and pause DOM scanning while visible popovers are open; add a `Collapse timing` sub-option under MCP auto-collapse (default `Collapse when finished`, optional `Collapse immediately`, always preserving waiting, errored, and manually expanded cards; thanks @soaringmz)
+- `compat` Ignore `[data-agy-ext-root]` nodes uniformly across core MutationObservers and DOM scanners (`native-ui` / `native-beta-ai` / `native-i18n`, plus `[translate="no"]` in i18n) so community companion extensions coexist safely (thanks @holoiallo)
+- Includes all stable changes from `v2.19.5` (Thai language and 16 global display currencies PR #232, conservative background quota sync #231, and unified settings typography and font weights #225)
+
 ### v2.20.0-beta.3
 
 **Features (Beta Pre-release)**
