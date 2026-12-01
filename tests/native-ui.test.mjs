@@ -5106,6 +5106,7 @@ test('PR #102 & macOS direct-launch RPCs: native-host guards quota attribution a
         async send(method, params) {
           if (method === 'Page.getFrameTree') return { frameTree: { frame: { id: 'frame' } } };
           if (method === 'Page.addScriptToEvaluateOnNewDocument') return { identifier: 'script' };
+          if (method === 'Runtime.evaluate' && params?.expression?.includes('navigator.userAgent')) return { result: { value: { isHub: true } } };
           if (params?.expression?.startsWith('globalThis.__agyPowertoolsReceive?.(')) {
             vm.runInNewContext(params.expression, { __agyPowertoolsReceive: (_id, data) => { lastReply = JSON.parse(JSON.stringify(data)); } });
           }
@@ -7526,7 +7527,7 @@ test('Settings Advanced 6th category tab renders inline Beta tags, dropdowns, cu
   panels.dispose();
 });
 
-test('MultiDeviceSyncSection skips loadSyncStatus while disabled, loads on demand when enabled, runs sync, and Overview/EventTable filter by device', async () => {
+test('MultiDeviceSyncSection skips loadSyncStatus while disabled, loads on demand when enabled, runs sync, and Overview/EventTable filter by device', async t => {
   const i18nSrc = readFileSync('lib/native-i18n.js', 'utf8');
   const dashboardSrc = readFileSync('lib/dashboard.mjs', 'utf8').replaceAll('export function', 'function');
   const panelsSrc = readFileSync('lib/native-panels.js', 'utf8');
@@ -7564,6 +7565,7 @@ test('MultiDeviceSyncSection skips loadSyncStatus while disabled, loads on deman
     syncDir: '',
     syncSshHosts: '',
     syncPrivacyMode: false,
+    syncSharedQuotaPool: false,
     overviewRange: 'all',
     pricingMode: 'standard',
     tokenUnit: 'compact',
@@ -7759,6 +7761,7 @@ test('MultiDeviceSyncSection skips loadSyncStatus while disabled, loads on deman
   const masterSwitch = findByTestId(tree, 'agy-setting-syncEnabled');
   assert.ok(masterSwitch);
   assert.equal(findByTestId(tree, 'agy-sync-dir-input'), null);
+  assert.equal(findByTestId(tree, 'agy-setting-syncSharedQuotaPool'), null);
   assert.equal(loadSyncStatusCalls, 0, 'MultiDeviceSyncSection must not call loadSyncStatus while syncEnabled is false');
 
   // Enabling syncEnabled triggers loadSyncStatus on demand and renders controls cleanly
@@ -7773,10 +7776,29 @@ test('MultiDeviceSyncSection skips loadSyncStatus while disabled, loads on deman
   assert.ok(findByTestId(tree, 'agy-sync-save-btn'));
   const syncNowBtn = findByTestId(tree, 'agy-sync-now-btn');
   const privacySwitch = findByTestId(tree, 'agy-setting-syncPrivacyMode');
-  assert.ok(syncNowBtn && privacySwitch);
+  const sharedPoolSwitch = findByTestId(tree, 'agy-setting-syncSharedQuotaPool');
+  assert.ok(syncNowBtn && privacySwitch && sharedPoolSwitch);
+  assert.equal(sharedPoolSwitch.props.checked, false);
 
   await privacySwitch.props.onCheckedChange(true);
   assert.equal(changeCalls.at(-1)?.syncPrivacyMode, true);
+  await sharedPoolSwitch.props.onCheckedChange(true);
+  assert.equal(changeCalls.at(-1)?.syncSharedQuotaPool, true);
+  tree = renderSettings();
+  assert.equal(findByTestId(tree, 'agy-setting-syncSharedQuotaPool')?.props.checked, true);
+  await findByTestId(tree, 'agy-setting-syncSharedQuotaPool').props.onCheckedChange(false);
+  assert.equal(changeCalls.at(-1)?.syncSharedQuotaPool, false);
+
+  // Settings search indexes Shared quota pool (Family Group) in Chinese and English
+  const searchInput = findByTestId(tree, 'agy-settings-search');
+  assert.ok(searchInput);
+  for (const query of ['家庭组', 'family', 'quota pool']) {
+    searchInput.props.onChange({ target: { value: query } });
+    const filtered = renderSettings();
+    assert.ok(findByTestId(filtered, 'agy-setting-row-syncSharedQuotaPool'), `Expected query "${query}" to match syncSharedQuotaPool`);
+  }
+  searchInput.props.onChange({ target: { value: '' } });
+  tree = renderSettings();
 
   // 1-click SSH host chips toggle host in input and Copy Agent setup prompt copies prompt
   assert.ok(findByTestId(tree, 'agy-sync-ssh-suggestions'));
@@ -7841,6 +7863,24 @@ test('MultiDeviceSyncSection skips loadSyncStatus while disabled, loads on deman
   ovTree = renderOverview();
   assert.ok(findByTestId(ovTree, 'agy-device-distribution'));
 
+  const modelStatsTable = findByTestId(ovTree, 'agy-model-statistics');
+  assert.ok(modelStatsTable);
+  const thNodes = [];
+  const collectByType = (node, tag, acc = []) => {
+    if (!node || typeof node !== 'object') return acc;
+    if (Array.isArray(node)) { node.forEach(n => collectByType(n, tag, acc)); return acc; }
+    if (node.type === tag) acc.push(node);
+    if (node.children) collectByType(node.children, tag, acc);
+    return acc;
+  };
+  collectByType(modelStatsTable, 'th', thNodes);
+  assert.deepEqual(
+    thNodes.map(th => collectText(th).trim()),
+    ['模型', '请求次数', 'Token', '缓存命中', '费用', 'Avg TTFT', '平均速度', '峰值速度']
+  );
+  const ttftCells = collectAllByTestId(modelStatsTable, 'agy-model-avg-ttft');
+  assert.deepEqual(ttftCells.map(td => collectText(td).trim()), ['0.4s', '0.5s']);
+
   let reqTree = renderRequests();
   assert.ok(findByTestId(reqTree, 'agy-device-filter'));
   assert.equal(collectAllByTestId(reqTree, 'agy-request-device').length, 2);
@@ -7850,6 +7890,79 @@ test('MultiDeviceSyncSection skips loadSyncStatus while disabled, loads on deman
   assert.equal(collectAllByTestId(reqTree, 'agy-request-device').length, 0);
   assert.match(collectText(findByTestId(reqTree, 'agy-requests-table')), /Gemini 4 Neon/);
   assert.doesNotMatch(collectText(findByTestId(reqTree, 'agy-requests-table')), /Gemini 4 Carbon/);
+
+  await t.test('Overview weekly quota counts all accounts within the active account window', () => {
+    const day = 86_400_000;
+    dashboardData.quotaSamples = [{ bucketId: 'gemini-weekly', resetTimeMs: now + 6 * day }];
+    dashboardData.requests[1].accountEmail = 'peer@example.com';
+    dashboardData.requests.push(
+      { ...dashboardData.requests[1], id: 'peer-before-window', model: 'Gemini 4 Hydrogen', timestampMs: now - 2 * day },
+      { ...dashboardData.requests[0], id: 'unattributed', model: 'Gemini 4 Argon', accountEmail: '' }
+    );
+    ovTree = renderOverview();
+    findByTestId(ovTree, 'agy-range-weeklyQuota').props.onClick();
+    ovTree = renderOverview();
+    findByTestId(ovTree, 'agy-overview-account-filter-all').props.onClick();
+    const modelRows = () => {
+      const table = findByTestId(renderOverview(), 'agy-model-statistics');
+      const body = collectByType(table, 'tbody')[0];
+      return collectByType(body, 'tr').map(row => {
+        const [model, count] = collectByType(row, 'td');
+        return [collectText(model).trim(), collectText(count).trim()];
+      }).sort();
+    };
+    assert.deepEqual(modelRows(), [['gemini-4-argon', '1'], ['gemini-4-carbon', '1'], ['gemini-4-neon', '1']]);
+
+    ovTree = renderOverview();
+    findByTestId(ovTree, 'agy-overview-account-filter-user@example.com').props.onClick();
+    assert.deepEqual(modelRows(), [['gemini-4-carbon', '1']]);
+  });
+
+  await t.test('Overview defaults to All accounts when syncSharedQuotaPool is enabled with multiple accounts and still allows manual single-account selection (#237)', () => {
+    const clearOverviewHooks = () => {
+      for (const map of [states, effects]) {
+        for (const k of [...map.keys()]) {
+          if (k.startsWith('Overview:')) map.delete(k);
+        }
+      }
+    };
+    const modelRows = () => {
+      const table = findByTestId(renderOverview(), 'agy-model-statistics');
+      const body = collectByType(table, 'tbody')[0];
+      return collectByType(body, 'tr').map(row => {
+        const [model, count] = collectByType(row, 'td');
+        return [collectText(model).trim(), collectText(count).trim()];
+      }).sort();
+    };
+
+    // Default syncSharedQuotaPool: false -> defaults to activeEmail
+    clearOverviewHooks();
+    opts = { ...opts, overviewRange: 'weeklyQuota', syncSharedQuotaPool: false };
+    ovTree = renderOverview();
+    assert.equal(findByTestId(ovTree, 'agy-overview-account-filter-user@example.com').props.selected, true);
+    assert.equal(findByTestId(ovTree, 'agy-overview-account-filter-all').props.selected, false);
+    assert.deepEqual(modelRows(), [['gemini-4-carbon', '1']]);
+
+    // Toggling syncSharedQuotaPool: true before manual pick switches default to 'all'
+    opts = { ...opts, syncSharedQuotaPool: true };
+    ovTree = renderOverview();
+    ovTree = renderOverview();
+    assert.equal(findByTestId(ovTree, 'agy-overview-account-filter-all').props.selected, true);
+    assert.deepEqual(modelRows(), [['gemini-4-argon', '1'], ['gemini-4-carbon', '1'], ['gemini-4-neon', '1']]);
+
+    // Fresh mount with syncSharedQuotaPool: true -> immediately defaults to 'all'
+    clearOverviewHooks();
+    ovTree = renderOverview();
+    assert.equal(findByTestId(ovTree, 'agy-overview-account-filter-all').props.selected, true);
+    assert.deepEqual(modelRows(), [['gemini-4-argon', '1'], ['gemini-4-carbon', '1'], ['gemini-4-neon', '1']]);
+
+    // User can still manually pick a single email at any time and manual selection persists across re-renders
+    findByTestId(ovTree, 'agy-overview-account-filter-user@example.com').props.onClick();
+    ovTree = renderOverview();
+    assert.equal(findByTestId(ovTree, 'agy-overview-account-filter-user@example.com').props.selected, true);
+    assert.equal(findByTestId(ovTree, 'agy-overview-account-filter-all').props.selected, false);
+    assert.deepEqual(modelRows(), [['gemini-4-carbon', '1']]);
+  });
 
   panels.dispose();
 });
@@ -9977,6 +10090,146 @@ test('Issue #174 & PR #162: opt-in ComposerWorkingBeam animates under prefers-re
   p.context.__agyPowertools.dispose();
 });
 
+test('ComposerWorkingBeam avoids document.body mutations in accent palette and falls back on webglcontextlost', async () => {
+  const p = page(true);
+  const canvasListeners = new Map();
+  const addTo = (map, type, fn) => { if (!map.has(type)) map.set(type, new Set()); map.get(type).add(fn); };
+  let bodyAppends = 0;
+  const origBodyAppend = p.document.body.append;
+  p.document.body.append = (...args) => { bodyAppends++; return origBodyAppend?.apply(p.document.body, args); };
+  p.document.hidden = false;
+  p.document.hasFocus = () => true;
+  p.context.getComputedStyle = el => ({
+    color: 'rgb(66, 133, 244)',
+    getPropertyValue: prop => (el === p.document.documentElement && prop === '--primary' ? '#4285F4' : '')
+  });
+  const rafQueue = new Map();
+  let nextRaf = 1;
+  p.context.requestAnimationFrame = cb => { const id = nextRaf++; rafQueue.set(id, cb); return id; };
+  p.context.cancelAnimationFrame = id => { rafQueue.delete(id); };
+
+  const mockGl = {
+    VERTEX_SHADER: 1, FRAGMENT_SHADER: 2, COMPILE_STATUS: 3, LINK_STATUS: 4,
+    ARRAY_BUFFER: 5, STATIC_DRAW: 6, FLOAT: 7, COLOR_BUFFER_BIT: 8, TRIANGLE_STRIP: 9,
+    createShader: () => ({}), shaderSource() {}, compileShader() {}, getShaderParameter: () => true, deleteShader() {},
+    createProgram: () => ({}), attachShader() {}, linkProgram() {}, getProgramParameter: () => true, deleteProgram() {},
+    createBuffer: () => ({}), bindBuffer() {}, bufferData() {}, deleteBuffer() {},
+    getAttribLocation: () => 0, enableVertexAttribArray() {}, vertexAttribPointer() {}, useProgram() {},
+    getUniformLocation: (_prog, name) => name, viewport() {}, uniform2f() {}, uniform1f() {},
+    uniform4fv() {}, uniform1i() {}, clearColor() {}, clear() {}, drawArrays() {},
+    isContextLost: () => false
+  };
+  const mockCanvas = {
+    width: 0, height: 0,
+    getContext: () => mockGl,
+    addEventListener: (type, fn) => addTo(canvasListeners, type, fn),
+    removeEventListener: (type, fn) => canvasListeners.get(type)?.delete(fn)
+  };
+  const origCreateEl = p.document.createElement;
+  p.document.createElement = tag => {
+    const el = origCreateEl.call(p.document, tag);
+    if (tag === 'canvas') {
+      el.getContext = () => ({ clearRect() {}, fillRect() {}, getImageData: () => ({ data: [66, 133, 244, 255] }) });
+    }
+    return el;
+  };
+
+  const renderedTrees = [];
+  const card = {
+    children: [], isConnected: true, firstChild: null,
+    getBoundingClientRect() { return { width: 640, height: 104 }; },
+    insertBefore(node) { node.isConnected = true; this.children.push(node); }
+  };
+  const model = {
+    isConnected: true,
+    textContent: 'Gemini 4 Neon',
+    parentElement: { children: [], insertBefore() {} },
+    nextSibling: null,
+    closest: sel => (sel === '.surface-composer-card' ? card : null)
+  };
+  p.context.getComputedStyle = el => ({
+    borderRadius: '20px',
+    display: 'flex',
+    color: 'rgb(66, 133, 244)',
+    getPropertyValue: prop => (el === p.document.documentElement && prop === '--primary' ? '#4285F4' : '')
+  });
+  p.context.React.createElement = (type, props, ...children) => ({ type, props: props || {}, children });
+  p.context.React.Fragment = 'fragment';
+  p.context.React.useId = () => ':r-beam-accent:';
+  p.context.__agyNativeAdapter.wrap = el => el;
+  p.context.ReactDOM = {
+    createRoot(mount) {
+      return {
+        render(tree) { if (mount.dataset?.agyPowertoolsRoot === 'quota-halo') renderedTrees.push(tree); },
+        unmount() {}
+      };
+    }
+  };
+  p.document.querySelectorAll = sel => (sel === '[data-testid="model-selector-trigger"]' ? [model] : []);
+  p.context.__agyNativeAdapter.composerCascadeId = () => 'conv-beam-accent';
+  p.context.__agyNativeAdapter.executionState = cid => ({ conversationId: cid, status: 2, notFullyIdle: true });
+  p.context.__agyInitialSettings = { enabled: true, composerWorkingBeam: true, composerWorkingBeamPalette: 'accent' };
+  p.context.__agyPowertoolsHost = raw => {
+    const req = JSON.parse(raw);
+    queueMicrotask(() => p.context.__agyPowertoolsReceive(req.id, req.method === 'settings.get' ? p.context.__agyInitialSettings : {}));
+  };
+  vm.runInContext(source, p.context);
+  await new Promise(r => setTimeout(r, 20));
+
+  const haloTree = renderedTrees.at(-1);
+  assert.ok(haloTree);
+  const refs = [];
+  const states = [];
+  let refIdx = 0; let stateIdx = 0;
+  const pendingEffects = [];
+  const cleanups = [];
+  let fallbackTriggered = false;
+  p.context.React.useRef = v => { if (refIdx >= refs.length) refs.push({ current: v }); return refs[refIdx++]; };
+  p.context.React.useState = init => {
+    const i = stateIdx++;
+    if (i >= states.length) states.push(typeof init === 'function' ? init() : init);
+    return [states[i], v => {
+      const next = typeof v === 'function' ? v(states[i]) : v;
+      states[i] = next;
+      if (next === true) fallbackTriggered = true;
+    }];
+  };
+  p.context.React.useEffect = fn => { pendingEffects.push(fn); };
+
+  haloTree.type(haloTree.props);
+  for (const fn of pendingEffects.splice(0)) { const c = fn(); if (typeof c === 'function') cleanups.push(c); }
+  refIdx = 0; stateIdx = 0;
+  const haloOut = haloTree.type(haloTree.props);
+  const beamEl = (Array.isArray(haloOut.children) ? haloOut.children : [haloOut.children]).find(c => c && typeof c.type === 'function');
+  assert.ok(beamEl);
+
+  refs.length = 0; states.length = 0; refIdx = 0; stateIdx = 0; pendingEffects.length = 0;
+  const canvasNode = beamEl.type(beamEl.props);
+  canvasNode.props.ref.current = mockCanvas;
+  for (const fn of pendingEffects.splice(0)) { const c = fn(); if (typeof c === 'function') cleanups.push(c); }
+
+  // Run multiple frames spanning >500ms palette refresh intervals; document.body must never be mutated
+  bodyAppends = 0;
+  for (const ts of [100, 700, 1400]) {
+    const [id, cb] = rafQueue.entries().next().value;
+    rafQueue.delete(id);
+    cb(ts);
+  }
+  assert.equal(bodyAppends, 0, 'resolveAccentRgb must not append temporary probe elements to document.body');
+
+  // webglcontextlost must stop RAF and switch to SVG fallback cleanly
+  let prevented = false;
+  for (const fn of [...(canvasListeners.get('webglcontextlost') || [])]) {
+    fn({ preventDefault() { prevented = true; } });
+  }
+  assert.equal(prevented, true);
+  assert.equal(rafQueue.size, 0);
+  assert.equal(fallbackTriggered, true);
+
+  for (const fn of cleanups) fn();
+  p.context.__agyPowertools.dispose();
+});
+
 test('PR #166: native-ui syncs defaults, wires installAutoAllow with localizer.originalText, logs autoAllow.log RPC, and exposes autoAllowLog', async () => {
   const p = page(true);
   p.context.location.pathname = '/c/conv-auto-1';
@@ -11980,4 +12233,974 @@ test('PR #164 Office Preview lazy-loads only when enabled, guards in-flight ensu
   assert.equal(officeOpenCalls, 0);
   assert.equal(p.context.__agyOfficePreview, undefined);
   assert.equal(p.context.__agyLoadOfficeVendor, undefined);
+});
+
+test('Overview model statistics table displays Avg TTFT column after Cost with buffered-tail filtering, en/zh-CN headers, and dash for missing samples', () => {
+  const panelsSrc = readFileSync(new URL('../lib/native-panels.js', import.meta.url), 'utf8');
+  const dashboardSrc = readFileSync(new URL('../lib/dashboard.mjs', import.meta.url), 'utf8').replace(/\bexport\s+/g, '');
+  const i18nSrc = readFileSync(new URL('../lib/native-i18n.js', import.meta.url), 'utf8');
+  const now = Date.now();
+  const dashboardData = {
+    activeAccountEmail: '',
+    accountEmails: [],
+    devices: [],
+    requests: [
+      {
+        id: 'r1',
+        conversationId: 'c1',
+        model: 'Gemini 4 Hydrogen (High)',
+        timestampMs: now - 1000,
+        inputTokens: 1000,
+        cacheReadTokens: 2000,
+        outputTokens: 500,
+        status: 'success',
+        tps: 200,
+        ttftMs: 1240,
+        streamingMs: 2500,
+        durationMs: 3740,
+        costUsd: 0.12
+      },
+      {
+        id: 'r2',
+        conversationId: 'c1',
+        model: 'Gemini 4 Hydrogen (Medium)',
+        timestampMs: now - 2000,
+        inputTokens: 500,
+        cacheReadTokens: 500,
+        outputTokens: 300,
+        status: 'success',
+        tps: 180,
+        ttftMs: 2260,
+        streamingMs: 1667,
+        durationMs: 3927,
+        costUsd: 0.08
+      },
+      {
+        id: 'r2b',
+        conversationId: 'c1',
+        model: 'Gemini 4 Hydrogen (High)',
+        timestampMs: now - 2200,
+        inputTokens: 400,
+        cacheReadTokens: 0,
+        outputTokens: 1000,
+        status: 'success',
+        tps: 40,
+        ttftMs: 25000,
+        streamingMs: 100,
+        durationMs: 25100,
+        tpsMode: 'whole',
+        costUsd: 0.06
+      },
+      {
+        id: 'r3',
+        conversationId: 'c2',
+        model: 'Gemini 4 Carbon (High)',
+        timestampMs: now - 2500,
+        inputTokens: 600,
+        cacheReadTokens: 0,
+        outputTokens: 900,
+        status: 'success',
+        tps: 63,
+        ttftMs: 14200,
+        streamingMs: 100,
+        durationMs: 14300,
+        tpsMode: 'whole',
+        costUsd: 0.07
+      },
+      {
+        id: 'r4',
+        conversationId: 'c3',
+        model: 'Gemini 4 Neon (High)',
+        timestampMs: now - 3000,
+        inputTokens: 400,
+        cacheReadTokens: 0,
+        outputTokens: 100,
+        status: 'success',
+        tps: 100,
+        ttftMs: null,
+        streamingMs: 1000,
+        durationMs: 1000,
+        costUsd: 0.05
+      },
+      {
+        id: 'r5',
+        conversationId: 'c3',
+        model: 'Gemini 4 Neon (Medium)',
+        timestampMs: now - 3200,
+        inputTokens: 100,
+        cacheReadTokens: 0,
+        outputTokens: 50,
+        status: 'success',
+        tps: 50,
+        ttftMs: 0,
+        streamingMs: 1000,
+        durationMs: 1000,
+        costUsd: 0.01
+      }
+    ],
+    errors: []
+  };
+
+  let slotIdx = 0;
+  const states = new Map();
+  const ctx = vm.createContext({
+    document: {
+      head: { append() {} },
+      createElement: () => ({ dataset: {}, textContent: '', remove() {} }),
+      createTreeWalker: () => ({ nextNode: () => null }),
+      querySelectorAll: () => []
+    },
+    NodeFilter: { SHOW_TEXT: 4 },
+    MutationObserver: class { observe() {} disconnect() {} },
+    URL,
+    window: { addEventListener() {}, removeEventListener() {} },
+    navigator: { platform: 'Linux', userAgent: '' },
+    location: { pathname: '/powertools' },
+    setTimeout: () => 1,
+    clearTimeout() {},
+    __agyToZhTw: toZhTw,
+    React: {
+      Fragment: Symbol('Fragment'),
+      createElement: (type, props, ...children) => ({ type, props: props || {}, children: children.flat() }),
+      useState: init => {
+        const key = `slot:${slotIdx++}`;
+        if (!states.has(key)) states.set(key, typeof init === 'function' ? init() : init);
+        return [states.get(key), next => { states.set(key, typeof next === 'function' ? next(states.get(key)) : next); }];
+      },
+      useEffect: () => {},
+      useRef: v => ({ current: v }),
+      useMemo: fn => fn(),
+      useCallback: fn => fn,
+      useSyncExternalStore: (_, g) => g()
+    },
+    HC: ({ children }) => children,
+    IC: ({ children }) => children,
+    JC: ({ children }) => children,
+    KC: ({ children }) => children,
+    GC: ({ children }) => children,
+    kT: ({ children }) => children,
+    lT: ({ children }) => children,
+    mT: ({ children }) => children,
+    nT: props => ({ type: 'menu-item', props, children: props.children || [] }),
+    Uy: props => ({ type: 'button', props, children: props.children || [] }),
+    XP: props => ({ type: 'switch', props, children: [] }),
+    UP: props => ({ type: 'row', props, children: [props.label] }),
+    TP: ({ children }) => ({ type: 'card', props: {}, children }),
+    VP: ({ children }) => ({ type: 'section', props: {}, children }),
+    dq: props => ({ type: 'icon', props, children: [] }),
+    Sy: ({ children }) => children,
+    Wz: ({ children }) => children
+  });
+  vm.runInContext(`(() => { ${dashboardSrc}; globalThis.__agyDashboard = { modelIdentity, timestampToMs, resolveWeeklyQuotaWindow, dateRange, summarizeRequests, subscriptionIdentity, distributionModels, summarizeDevices, distributionDevices, annotateCacheAnomalies, isBufferedTailFlush, resolveRequestSpeed, robustPeakTps }; })();`, ctx);
+  vm.runInContext(i18nSrc, ctx);
+  vm.runInContext(panelsSrc, ctx);
+
+  const expand = node => {
+    if (!node || typeof node !== 'object') return node;
+    if (Array.isArray(node)) return node.map(expand);
+    if (typeof node.type === 'function') return expand(node.type({ ...(node.props || {}), children: node.children }));
+    return { ...node, children: Array.isArray(node.children) ? node.children.map(expand) : node.children };
+  };
+  const collectByTag = (node, tag, acc = []) => {
+    if (!node || typeof node !== 'object') return acc;
+    if (Array.isArray(node)) { node.forEach(n => collectByTag(n, tag, acc)); return acc; }
+    if (node.type === tag) acc.push(node);
+    if (node.children) collectByTag(node.children, tag, acc);
+    return acc;
+  };
+  const findById = (node, id) => {
+    if (!node || typeof node !== 'object') return null;
+    if (Array.isArray(node)) { for (const n of node) { const hit = findById(n, id); if (hit) return hit; } return null; }
+    if (node.props?.['data-testid'] === id) return node;
+    return node.children ? findById(node.children, id) : null;
+  };
+  const collectAllById = (node, id, acc = []) => {
+    if (!node || typeof node !== 'object') return acc;
+    if (Array.isArray(node)) { node.forEach(n => collectAllById(n, id, acc)); return acc; }
+    if (node.props?.['data-testid'] === id) acc.push(node);
+    if (node.children) collectAllById(node.children, id, acc);
+    return acc;
+  };
+  const textOf = node => {
+    if (node == null || typeof node === 'boolean') return '';
+    if (typeof node === 'string' || typeof node === 'number') return String(node);
+    if (Array.isArray(node)) return node.map(textOf).join('');
+    return node.children ? textOf(node.children) : '';
+  };
+
+  let lang = 'en';
+  const panels = ctx.__agyPanels({
+    adapter: { router: () => ({ navigate() {} }) },
+    t: s => ctx.__agyI18n.t(s, lang),
+    version: '2.19.5',
+    platform: 'linux',
+    defaults: { enabled: true, language: 'en' },
+    project: { name: 'Agy Powertools', githubUrl: '', subscriptionUrl: '' },
+    options: () => ({ enabled: true, language: lang, overviewRange: 'today' }),
+    dashboard: () => dashboardData,
+    state: () => null,
+    capabilities: () => ({ models: [] }),
+    subscribe: () => () => {},
+    revision: () => 0
+  });
+
+  slotIdx = 0;
+  const enTree = expand({ type: panels.Overview, props: { dashboard: dashboardData }, children: [] });
+  const enTable = findById(enTree, 'agy-model-statistics');
+  assert.ok(enTable);
+  const enHeaders = collectByTag(enTable, 'th').map(th => textOf(th).trim());
+  const costIdx = enHeaders.indexOf('Cost');
+  assert.ok(costIdx >= 0);
+  assert.equal(enHeaders[costIdx + 1], 'Avg TTFT');
+  assert.equal(enHeaders[costIdx + 2], 'Average speed');
+  const rows = collectByTag(collectByTag(enTable, 'tbody')[0], 'tr');
+  assert.equal(rows.length, 3);
+  const rowCells = rows.map(tr => collectByTag(tr, 'td').map(td => textOf(td).trim()));
+  assert.equal(rowCells[0][costIdx + 1], '1.8s');
+  assert.equal(rowCells[1][costIdx + 1], '14.2s');
+  assert.equal(rowCells[2][costIdx + 1], '-');
+  assert.deepEqual(
+    collectAllById(enTable, 'agy-model-avg-ttft').map(td => textOf(td).trim()),
+    ['1.8s', '14.2s', '-']
+  );
+
+  lang = 'zh-CN';
+  slotIdx = 0;
+  const zhTree = expand({ type: panels.Overview, props: { dashboard: dashboardData }, children: [] });
+  const zhHeaders = collectByTag(findById(zhTree, 'agy-model-statistics'), 'th').map(th => textOf(th).trim());
+  const zhCostIdx = zhHeaders.indexOf('费用');
+  assert.ok(zhCostIdx >= 0);
+  assert.equal(zhHeaders[zhCostIdx + 1], '平均首字');
+  assert.equal(zhHeaders[zhCostIdx + 2], '平均速度');
+
+  panels.dispose();
+});
+
+test('Issue #248: active built-in browser tab switches to sibling non-browser native tab without clearing auxSubagentSelected (sync & async React commit)', async () => {
+  const p = page(true);
+  p.context.location.pathname = '/c/conv-browser-t1';
+  p.context.innerWidth = 1440;
+  const timers = new Map();
+  let nextTimerId = 1;
+  p.context.setTimeout = (fn, ms = 0) => {
+    const id = nextTimerId++;
+    timers.set(id, { fn, ms });
+    return id;
+  };
+  p.context.clearTimeout = id => { timers.delete(id); };
+  const flushShortTimers = (maxMs = 200) => {
+    for (const [id, entry] of [...timers.entries()]) {
+      if (entry.ms <= maxMs) {
+        timers.delete(id);
+        entry.fn();
+      }
+    }
+  };
+
+  let env = null;
+  const navigated = [];
+  let browserActive = true;
+  let asyncSwitchMode = false;
+  let browserTabClicks = 0;
+  let reviewTabClicks = 0;
+  let closeBtnClicks = 0;
+  let newTabClicks = 0;
+
+  const makeEl = (tag = 'div', width = 0, opts = {}) => {
+    const attrs = new Map(Object.entries(opts.attrs || {}));
+    const styleMap = new Map();
+    const listeners = new Map();
+    const el = {
+      tagName: String(tag).toUpperCase(),
+      nodeType: 1,
+      _width: width,
+      _left: 0,
+      dataset: { ...(opts.dataset || {}) },
+      className: opts.className || '',
+      textContent: opts.textContent || '',
+      children: [],
+      parentElement: null,
+      nextElementSibling: null,
+      nextSibling: null,
+      isConnected: true,
+      style: {
+        setProperty(k, v) { styleMap.set(k, String(v)); },
+        getPropertyValue(k) { return styleMap.get(k) || ''; },
+        removeProperty(k) { styleMap.delete(k); }
+      },
+      setAttribute(k, v) { attrs.set(k, String(v)); },
+      getAttribute(k) { return attrs.has(k) ? attrs.get(k) : null; },
+      hasAttribute(k) { return attrs.has(k); },
+      removeAttribute(k) { attrs.delete(k); },
+      getBoundingClientRect() { return { left: this._left, right: this._left + this._width, width: this._width, height: 32, top: 0, bottom: 32 }; },
+      addEventListener(type, fn) {
+        if (!listeners.has(type)) listeners.set(type, new Set());
+        listeners.get(type).add(fn);
+      },
+      removeEventListener(type, fn) { listeners.get(type)?.delete(fn); },
+      dispatchClick(target) {
+        for (const fn of listeners.get('click') || []) fn({ target });
+      },
+      closest(sel) {
+        if (sel.includes('agy-ext-aux-tab') && this.getAttribute('data-testid') === 'agy-ext-aux-tab') return this;
+        if (sel.includes('data-agy-powertools-root') && (this.dataset?.agyPowertoolsRoot || this.hasAttribute('data-agy-powertools-root'))) return this;
+        return this.parentElement?.closest?.(sel) || null;
+      },
+      insertBefore(node, before) {
+        const idx = this.children.indexOf(node);
+        if (idx >= 0) this.children.splice(idx, 1);
+        node.parentElement = this;
+        node.isConnected = true;
+        node.remove = () => {
+          const pos = this.children.indexOf(node);
+          if (pos >= 0) this.children.splice(pos, 1);
+          node.isConnected = false;
+          node.parentElement = null;
+        };
+        if (before && this.children.includes(before)) this.children.splice(this.children.indexOf(before), 0, node);
+        else this.children.push(node);
+        for (let i = 0; i < this.children.length; i++) {
+          this.children[i].nextSibling = this.children[i + 1] || null;
+          this.children[i].nextElementSibling = this.children[i + 1] || null;
+        }
+        return node;
+      },
+      querySelector() { return null; },
+      querySelectorAll() { return []; }
+    };
+    return el;
+  };
+
+  const origCreate = p.document.createElement.bind(p.document);
+  p.document.createElement = tag => {
+    const raw = origCreate(tag);
+    if (!raw.setAttribute) return makeEl(tag, 0);
+    return raw;
+  };
+
+  const auxSplit = makeEl('div', 1440);
+  const chatPane = makeEl('div', 700);
+  const nativeSash = makeEl('div', 0);
+  const nativeAux = makeEl('div', 740);
+  nativeAux._left = 700;
+  const tabBar = makeEl('div', 740, { className: 'agy-layout-vars shrink-0 flex items-center border-b' });
+  const tabStrip = makeEl('div', 600, { className: 'flex items-center overflow-x-auto' });
+  const auxBody = makeEl('div', 740, { className: 'flex-grow basis-0 overflow-hidden' });
+  const browserUrlBar = makeEl('div', 680, { attrs: { 'data-testid': 'browser-url-bar' } });
+  auxBody.querySelector = sel => (sel === '[data-testid="browser-url-bar"]' && browserActive ? browserUrlBar : null);
+
+  // Native active browser tab wrapper (with inner close button)
+  const browserTab = makeEl('div', 140, { attrs: { 'data-state': 'active', 'data-testid': 'aux-tab-browser' }, textContent: 'Browser' });
+  const browserCloseBtn = makeEl('button', 18, { attrs: { 'aria-label': 'Close tab', 'data-testid': 'aux-tab-close' }, textContent: '×' });
+  browserCloseBtn.click = () => { closeBtnClicks++; tabBar.dispatchClick(browserCloseBtn); };
+  browserTab.insertBefore(browserCloseBtn, null);
+  browserTab.click = () => {
+    browserTabClicks++;
+    tabBar.dispatchClick(browserTab);
+    browserActive = true;
+    browserTab.setAttribute('data-state', 'active');
+    reviewTab.setAttribute('data-state', 'inactive');
+  };
+
+  // Native inactive sibling non-browser tab wrapper (close button placed first to ensure close button is skipped)
+  const reviewTab = makeEl('div', 120, { attrs: { 'data-state': 'inactive', 'data-testid': 'aux-tab-review' }, textContent: 'Review' });
+  const reviewCloseBtn = makeEl('button', 18, { attrs: { 'aria-label': 'Close tab', 'data-testid': 'aux-tab-close' }, textContent: '×' });
+  reviewCloseBtn.click = () => { closeBtnClicks++; tabBar.dispatchClick(reviewCloseBtn); };
+  const reviewTriggerBtn = makeEl('button', 96, { textContent: 'Review' });
+  reviewTriggerBtn.click = () => {
+    reviewTabClicks++;
+    // Real DOM capture phase delivers click to tabBar BEFORE target handler runs
+    tabBar.dispatchClick(reviewTriggerBtn);
+    const commitSwitch = () => {
+      browserActive = false;
+      browserTab.setAttribute('data-state', 'inactive');
+      reviewTab.setAttribute('data-state', 'active');
+    };
+    if (asyncSwitchMode) queueMicrotask(commitSwitch);
+    else commitSwitch();
+  };
+  reviewTab.insertBefore(reviewCloseBtn, null);
+  reviewTab.insertBefore(reviewTriggerBtn, null);
+  reviewTab.querySelectorAll = () => [reviewCloseBtn, reviewTriggerBtn];
+
+  // Native '+' new-tab button inside tabStrip (must never be clicked)
+  const newTabBtn = makeEl('button', 24, { attrs: { 'aria-label': 'New tab', 'data-testid': 'new-tab-button' }, textContent: '+' });
+  newTabBtn.click = () => { newTabClicks++; tabBar.dispatchClick(newTabBtn); };
+
+  tabStrip.insertBefore(browserTab, null);
+  tabStrip.insertBefore(reviewTab, null);
+  tabStrip.insertBefore(newTabBtn, null);
+  tabBar.querySelector = sel => sel === '.overflow-x-auto' ? tabStrip : null;
+  tabBar.nextElementSibling = auxBody;
+  nativeAux.querySelector = sel => sel.includes('border-b') ? tabBar : null;
+  auxSplit.children.push(chatPane, nativeSash, nativeAux);
+
+  p.document.querySelector = sel => sel === '[data-testid="aux-pane-split"]' ? auxSplit : null;
+  p.context.getComputedStyle = () => ({ display: 'flex', visibility: 'visible' });
+  p.context.React = { createElement: (type, props, ...children) => ({ type, props: props || {}, children }) };
+  p.context.ReactDOM = { createRoot() { return { render() {}, unmount() {} }; } };
+  p.context.__agyNativeAdapter.wrap = el => el;
+  p.context.__agyNativeAdapter.installPage = () => true;
+  p.context.__agyNativeAdapter.router = () => ({ navigate: async opts => { navigated.push(opts?.to || ''); } });
+  p.context.__agyPanels = value => {
+    env = value;
+    return {
+      Page: () => null,
+      Sidebar: () => null,
+      AuxSubagentTab: props => ({ kind: 'tab', props }),
+      DockedSubagentPane: props => ({ kind: 'docked', props }),
+      SubagentWorkspaceView: props => ({ kind: 'ws', props }),
+      dispose() {}
+    };
+  };
+
+  const currentSettings = { enabled: true, externalSubagents: true };
+  p.context.__agyInitialSettings = currentSettings;
+  p.context.__agyPowertoolsHost = raw => {
+    const req = JSON.parse(raw);
+    queueMicrotask(() => p.context.__agyPowertoolsReceive?.(req.id, req.method === 'settings.get' ? currentSettings : {}));
+  };
+
+  vm.runInContext(source, p.context);
+  try {
+    await new Promise(r => setImmediate(r));
+    await new Promise(r => setImmediate(r));
+
+    // 1. Opening subagent while browser tab is active switches to sibling Review tab without clearing auxSubagentSelected
+    env.openExternalSubagent('sub_browser_t1', { role: 'Reviewer' });
+    assert.equal(reviewTabClicks, 1, 'Clicks sibling non-browser native tab once');
+    assert.equal(browserTabClicks, 0, 'Never clicks active browser tab');
+    assert.equal(closeBtnClicks, 0, 'Never clicks tab close buttons');
+    assert.equal(newTabClicks, 0, 'Never clicks new-tab button');
+    assert.equal(browserActive, false, 'Antigravity switched away from built-in browser tab');
+    assert.equal(env.isAuxSubagentSelected(), true, 'suppressAuxTabDeactivate guard keeps auxSubagentSelected true');
+    assert.equal(navigated.length, 0, 'Stays docked instead of navigating to fullscreen');
+    assert.ok(auxBody.children.some(c => c.dataset.agyPowertoolsRoot === 'ext-aux-pane'), 'Docked subagent body mounts inside auxBody');
+    assert.ok(tabStrip.children.some(c => c.dataset.agyPowertoolsRoot === 'ext-aux-tab'), 'Tab pill mounts in tabStrip');
+    assert.equal(tabStrip.getAttribute('data-agy-ext-tab-active'), '1');
+    assert.equal(auxBody.getAttribute('data-agy-ext-aux-body'), '1');
+
+    // 2. Real user click back on browser tab still deactivates auxSubagentSelected (guard was properly reset in finally)
+    browserTab.click();
+    assert.equal(browserActive, true);
+    assert.equal(env.isAuxSubagentSelected(), false, 'User click on browser tab deactivates docked subagent');
+    assert.equal(auxBody.children.some(c => c.dataset.agyPowertoolsRoot === 'ext-aux-pane'), false);
+    assert.ok(tabStrip.children.some(c => c.dataset.agyPowertoolsRoot === 'ext-aux-tab'), 'Tab pill remains clickable');
+
+    // 3. Re-activating ext-aux-tab when Antigravity commits tab switch asynchronously (React 18 batched commit) stays docked cleanly
+    asyncSwitchMode = true;
+    env.activateAuxSubagentTab();
+    assert.equal(reviewTabClicks, 2, 'Clicking ext-aux-tab triggers Tier 1 sibling tab click');
+    await new Promise(r => setImmediate(r));
+    flushShortTimers();
+    assert.equal(browserActive, false, 'Async tab switch cleared browser-url-bar');
+    assert.equal(navigated.length, 0, 'Async React commit must NOT falsely fall back to fullscreen');
+    assert.equal(env.isAuxSubagentSelected(), true, 'Docked subagent stays selected after async tab switch');
+    assert.ok(auxBody.children.some(c => c.dataset.agyPowertoolsRoot === 'ext-aux-pane'));
+  } finally {
+    p.context.__agyPowertools?.dispose?.();
+  }
+});
+
+test('Issue #248: sole built-in browser tab falls back to fullscreen on explicit open/tab-click, stays non-intrusive on passive restore, and handles failed sibling switch', async () => {
+  const p = page(true);
+  p.context.location.pathname = '/c/conv-a';
+  p.context.innerWidth = 1440;
+  const timers = new Map();
+  let nextTimerId = 1;
+  p.context.setTimeout = (fn, ms = 0) => {
+    const id = nextTimerId++;
+    timers.set(id, { fn, ms });
+    return id;
+  };
+  p.context.clearTimeout = id => { timers.delete(id); };
+  const flushShortTimers = (maxMs = 200) => {
+    for (const [id, entry] of [...timers.entries()]) {
+      if (entry.ms <= maxMs) {
+        timers.delete(id);
+        entry.fn();
+      }
+    }
+  };
+
+  let env = null;
+  const navigated = [];
+  let browserActive = true;
+  let browserTabClicks = 0;
+  let closeBtnClicks = 0;
+  let dudTabClicks = 0;
+
+  const makeEl = (tag = 'div', width = 0, opts = {}) => {
+    const attrs = new Map(Object.entries(opts.attrs || {}));
+    const styleMap = new Map();
+    const listeners = new Map();
+    const el = {
+      tagName: String(tag).toUpperCase(),
+      nodeType: 1,
+      _width: width,
+      _left: 0,
+      dataset: { ...(opts.dataset || {}) },
+      className: opts.className || '',
+      textContent: opts.textContent || '',
+      children: [],
+      parentElement: null,
+      nextElementSibling: null,
+      nextSibling: null,
+      isConnected: true,
+      style: {
+        setProperty(k, v) { styleMap.set(k, String(v)); },
+        getPropertyValue(k) { return styleMap.get(k) || ''; },
+        removeProperty(k) { styleMap.delete(k); }
+      },
+      setAttribute(k, v) { attrs.set(k, String(v)); },
+      getAttribute(k) { return attrs.has(k) ? attrs.get(k) : null; },
+      hasAttribute(k) { return attrs.has(k); },
+      removeAttribute(k) { attrs.delete(k); },
+      getBoundingClientRect() { return { left: this._left, right: this._left + this._width, width: this._width, height: 32, top: 0, bottom: 32 }; },
+      addEventListener(type, fn) {
+        if (!listeners.has(type)) listeners.set(type, new Set());
+        listeners.get(type).add(fn);
+      },
+      removeEventListener(type, fn) { listeners.get(type)?.delete(fn); },
+      dispatchClick(target) {
+        for (const fn of listeners.get('click') || []) fn({ target });
+      },
+      closest(sel) {
+        if (sel.includes('agy-ext-aux-tab') && this.getAttribute('data-testid') === 'agy-ext-aux-tab') return this;
+        if (sel.includes('data-agy-powertools-root') && (this.dataset?.agyPowertoolsRoot || this.hasAttribute('data-agy-powertools-root'))) return this;
+        return this.parentElement?.closest?.(sel) || null;
+      },
+      insertBefore(node, before) {
+        const idx = this.children.indexOf(node);
+        if (idx >= 0) this.children.splice(idx, 1);
+        node.parentElement = this;
+        node.isConnected = true;
+        node.remove = () => {
+          const pos = this.children.indexOf(node);
+          if (pos >= 0) this.children.splice(pos, 1);
+          node.isConnected = false;
+          node.parentElement = null;
+        };
+        if (before && this.children.includes(before)) this.children.splice(this.children.indexOf(before), 0, node);
+        else this.children.push(node);
+        for (let i = 0; i < this.children.length; i++) {
+          this.children[i].nextSibling = this.children[i + 1] || null;
+          this.children[i].nextElementSibling = this.children[i + 1] || null;
+        }
+        return node;
+      },
+      querySelector() { return null; },
+      querySelectorAll() { return []; }
+    };
+    return el;
+  };
+
+  const origCreate = p.document.createElement.bind(p.document);
+  p.document.createElement = tag => {
+    const raw = origCreate(tag);
+    if (!raw.setAttribute) return makeEl(tag, 0);
+    return raw;
+  };
+
+  const auxSplit = makeEl('div', 1440);
+  const chatPane = makeEl('div', 700);
+  const nativeSash = makeEl('div', 0);
+  const nativeAux = makeEl('div', 740);
+  nativeAux._left = 700;
+  const tabBar = makeEl('div', 740, { className: 'agy-layout-vars shrink-0 flex items-center border-b' });
+  const tabStrip = makeEl('div', 600, { className: 'flex items-center overflow-x-auto' });
+  const auxBody = makeEl('div', 740, { className: 'flex-grow basis-0 overflow-hidden' });
+  const browserUrlBar = makeEl('div', 680, { attrs: { 'data-testid': 'browser-url-bar' } });
+  auxBody.querySelector = sel => (sel === '[data-testid="browser-url-bar"]' && browserActive ? browserUrlBar : null);
+
+  const browserTab = makeEl('button', 140, { attrs: { role: 'tab', 'aria-selected': 'true', 'data-testid': 'aux-tab-browser' }, textContent: 'Browser' });
+  browserTab.click = () => { browserTabClicks++; tabBar.dispatchClick(browserTab); };
+  const closeOnlyBtn = makeEl('button', 18, { attrs: { 'aria-label': 'Close tab' }, textContent: '×' });
+  closeOnlyBtn.click = () => { closeBtnClicks++; tabBar.dispatchClick(closeOnlyBtn); };
+
+  tabStrip.insertBefore(browserTab, null);
+  tabStrip.insertBefore(closeOnlyBtn, null);
+  tabBar.querySelector = sel => sel === '.overflow-x-auto' ? tabStrip : null;
+  tabBar.nextElementSibling = auxBody;
+  nativeAux.querySelector = sel => sel.includes('border-b') ? tabBar : null;
+  auxSplit.children.push(chatPane, nativeSash, nativeAux);
+
+  p.document.querySelector = sel => sel === '[data-testid="aux-pane-split"]' ? auxSplit : null;
+  p.context.getComputedStyle = () => ({ display: 'flex', visibility: 'visible' });
+  p.context.React = { createElement: (type, props, ...children) => ({ type, props: props || {}, children }) };
+  p.context.ReactDOM = { createRoot() { return { render() {}, unmount() {} }; } };
+  p.context.__agyNativeAdapter.wrap = el => el;
+  p.context.__agyNativeAdapter.installPage = () => true;
+  p.context.__agyNativeAdapter.router = () => ({ navigate: async opts => { navigated.push(opts?.to || ''); } });
+  p.context.__agyPanels = value => {
+    env = value;
+    return {
+      Page: () => null,
+      Sidebar: () => null,
+      AuxSubagentTab: props => ({ kind: 'tab', props }),
+      DockedSubagentPane: props => ({ kind: 'docked', props }),
+      SubagentWorkspaceView: props => ({ kind: 'ws', props }),
+      dispose() {}
+    };
+  };
+
+  const workersByConv = {
+    'conv-a': {
+      ok: true,
+      conversationId: 'conv-a',
+      active: [{ sessionId: 'sub_passive_a', parentConversationId: 'conv-a', role: 'Passive Worker', status: 'running' }],
+      recent: []
+    },
+    'conv-b': { ok: true, conversationId: 'conv-b', active: [], recent: [] }
+  };
+  const currentSettings = { enabled: true, externalSubagents: true };
+  p.context.__agyInitialSettings = currentSettings;
+  p.context.__agyPowertoolsHost = raw => {
+    const req = JSON.parse(raw);
+    queueMicrotask(() => {
+      if (req.method === 'settings.get') p.context.__agyPowertoolsReceive?.(req.id, currentSettings);
+      else if (req.method === 'state') p.context.__agyPowertoolsReceive?.(req.id, { conversationId: req.conversationId, turns: [], requests: [] });
+      else if (req.method === 'external.workers.status') p.context.__agyPowertoolsReceive?.(req.id, workersByConv[req.conversationId] || { ok: true, active: [], recent: [] });
+      else p.context.__agyPowertoolsReceive?.(req.id, { ok: true });
+    });
+  };
+
+  vm.runInContext(source, p.context);
+  try {
+    await new Promise(r => setImmediate(r));
+    await new Promise(r => setImmediate(r));
+
+    // 1. Explicit open when built-in browser tab is the ONLY native tab -> falls back immediately to Fullscreen workspace
+    env.openExternalSubagent('sub_sole_browser', { role: 'Solo Worker' });
+    assert.equal(browserTabClicks, 0);
+    assert.equal(closeBtnClicks, 0);
+    assert.deepEqual(navigated, ['/powertools'], 'Falls back to Fullscreen workspace on sole browser tab');
+    assert.equal(env.consumeRequestedExternalSubagent(), 'sub_sole_browser');
+    assert.equal(env.externalReturnPath(), '/c/conv-a');
+    assert.equal(env.isAuxSubagentSelected(), false, 'auxSubagentSelected stays off so no occluded overlay remains');
+    assert.equal(env.activeAuxSubagent(), '');
+    assert.equal(auxBody.children.some(c => c.dataset.agyPowertoolsRoot === 'ext-aux-pane'), false);
+    assert.equal(tabStrip.hasAttribute('data-agy-ext-tab-active'), false);
+    assert.equal(auxBody.hasAttribute('data-agy-ext-aux-body'), false);
+
+    // 2. Passive conversation-switch restore with sole browser tab must NOT hijack screen into fullscreen
+    navigated.length = 0;
+    browserActive = false; // Dock normally on conv-a first
+    env.openExternalSubagent('sub_passive_a', { role: 'Passive Worker', status: 'running' });
+    assert.equal(env.isAuxSubagentSelected(), true);
+    // Switch conv-a -> conv-b (empty)
+    p.context.location.pathname = '/c/conv-b';
+    await env.refreshState();
+    await new Promise(r => setImmediate(r));
+    assert.equal(env.activeAuxSubagent(), '');
+    // Now browser tab is active and sole native tab when switching back conv-b -> conv-a
+    browserActive = true;
+    p.context.location.pathname = '/c/conv-a';
+    await env.refreshState();
+    await new Promise(r => setImmediate(r));
+    assert.equal(navigated.length, 0, 'Passive restore must NOT unexpectedly hijack user into fullscreen');
+    assert.equal(env.activeAuxSubagent(), 'sub_passive_a');
+    assert.equal(env.isAuxSubagentSelected(), false, 'Passive restore deactivates docked overlay instead of showing occluded pane');
+    assert.equal(auxBody.children.some(c => c.dataset.agyPowertoolsRoot === 'ext-aux-pane'), false);
+    assert.equal(tabStrip.hasAttribute('data-agy-ext-tab-active'), false);
+    assert.ok(tabStrip.children.some(c => c.dataset.agyPowertoolsRoot === 'ext-aux-tab'), 'Keeps ext-aux-tab pill clickable in tabStrip');
+
+    // 3. Clicking the kept ext-aux-tab pill explicitly while sole browser tab is active opens Fullscreen (zero dead clicks!)
+    env.activateAuxSubagentTab();
+    assert.deepEqual(navigated, ['/powertools'], 'Explicit click on ext-aux-tab falls back to Fullscreen');
+    assert.equal(env.consumeRequestedExternalSubagent(), 'sub_passive_a');
+    assert.equal(env.isAuxSubagentSelected(), false);
+
+    // 4. Clicking a sibling tab that fails to clear [data-testid="browser-url-bar"] falls back cleanly to Fullscreen
+    navigated.length = 0;
+    const dudTab = makeEl('button', 110, { attrs: { role: 'tab', 'aria-selected': 'false' }, textContent: 'Inert Tab' });
+    dudTab.click = () => {
+      dudTabClicks++;
+      tabBar.dispatchClick(dudTab);
+      // Intentionally does NOT clear browserActive / browser-url-bar
+    };
+    tabStrip.insertBefore(dudTab, null);
+    env.openExternalSubagent('sub_browser_stuck', { role: 'Stuck Worker' });
+    assert.equal(dudTabClicks, 1, 'Tries clicking sibling tab first');
+    await new Promise(r => setImmediate(r));
+    flushShortTimers();
+    assert.deepEqual(navigated, ['/powertools'], 'Falls back to Fullscreen when sibling click did not clear browser-url-bar');
+    assert.equal(env.consumeRequestedExternalSubagent(), 'sub_browser_stuck');
+    assert.equal(env.isAuxSubagentSelected(), false);
+    assert.equal(auxBody.children.some(c => c.dataset.agyPowertoolsRoot === 'ext-aux-pane'), false);
+  } finally {
+    p.context.__agyPowertools?.dispose?.();
+  }
+});
+
+test('Issue #248: non-browser active native aux tab preserves unchanged docked behavior without clicking sibling tabs', async () => {
+  const p = page(true);
+  p.context.location.pathname = '/c/conv-non-browser';
+  p.context.innerWidth = 1440;
+
+  let env = null;
+  const navigated = [];
+  let reviewClicks = 0;
+  let terminalClicks = 0;
+
+  const makeEl = (tag = 'div', width = 0, opts = {}) => {
+    const attrs = new Map(Object.entries(opts.attrs || {}));
+    const styleMap = new Map();
+    const listeners = new Map();
+    const el = {
+      tagName: String(tag).toUpperCase(),
+      nodeType: 1,
+      _width: width,
+      _left: 0,
+      dataset: { ...(opts.dataset || {}) },
+      className: opts.className || '',
+      textContent: opts.textContent || '',
+      children: [],
+      parentElement: null,
+      nextElementSibling: null,
+      nextSibling: null,
+      isConnected: true,
+      style: {
+        setProperty(k, v) { styleMap.set(k, String(v)); },
+        getPropertyValue(k) { return styleMap.get(k) || ''; },
+        removeProperty(k) { styleMap.delete(k); }
+      },
+      setAttribute(k, v) { attrs.set(k, String(v)); },
+      getAttribute(k) { return attrs.has(k) ? attrs.get(k) : null; },
+      hasAttribute(k) { return attrs.has(k); },
+      removeAttribute(k) { attrs.delete(k); },
+      getBoundingClientRect() { return { left: this._left, right: this._left + this._width, width: this._width, height: 32, top: 0, bottom: 32 }; },
+      addEventListener(type, fn) {
+        if (!listeners.has(type)) listeners.set(type, new Set());
+        listeners.get(type).add(fn);
+      },
+      removeEventListener(type, fn) { listeners.get(type)?.delete(fn); },
+      dispatchClick(target) {
+        for (const fn of listeners.get('click') || []) fn({ target });
+      },
+      closest() { return null; },
+      insertBefore(node, before) {
+        const idx = this.children.indexOf(node);
+        if (idx >= 0) this.children.splice(idx, 1);
+        node.parentElement = this;
+        node.isConnected = true;
+        node.remove = () => {
+          const pos = this.children.indexOf(node);
+          if (pos >= 0) this.children.splice(pos, 1);
+          node.isConnected = false;
+          node.parentElement = null;
+        };
+        if (before && this.children.includes(before)) this.children.splice(this.children.indexOf(before), 0, node);
+        else this.children.push(node);
+        for (let i = 0; i < this.children.length; i++) {
+          this.children[i].nextSibling = this.children[i + 1] || null;
+          this.children[i].nextElementSibling = this.children[i + 1] || null;
+        }
+        return node;
+      },
+      querySelector() { return null; },
+      querySelectorAll() { return []; }
+    };
+    return el;
+  };
+
+  const origCreate = p.document.createElement.bind(p.document);
+  p.document.createElement = tag => {
+    const raw = origCreate(tag);
+    if (!raw.setAttribute) return makeEl(tag, 0);
+    return raw;
+  };
+
+  const auxSplit = makeEl('div', 1440);
+  const chatPane = makeEl('div', 700);
+  const nativeSash = makeEl('div', 0);
+  const nativeAux = makeEl('div', 740);
+  nativeAux._left = 700;
+  const tabBar = makeEl('div', 740, { className: 'agy-layout-vars shrink-0 flex items-center border-b' });
+  const tabStrip = makeEl('div', 600, { className: 'flex items-center overflow-x-auto' });
+  const auxBody = makeEl('div', 740, { className: 'flex-grow basis-0 overflow-hidden' });
+  // No [data-testid="browser-url-bar"] inside auxBody!
+  auxBody.querySelector = () => null;
+
+  const reviewTab = makeEl('button', 120, { attrs: { role: 'tab', 'aria-selected': 'true' }, textContent: 'Review' });
+  reviewTab.click = () => { reviewClicks++; tabBar.dispatchClick(reviewTab); };
+  const terminalTab = makeEl('button', 120, { attrs: { role: 'tab', 'aria-selected': 'false' }, textContent: 'Terminal' });
+  terminalTab.click = () => { terminalClicks++; tabBar.dispatchClick(terminalTab); };
+  tabStrip.insertBefore(reviewTab, null);
+  tabStrip.insertBefore(terminalTab, null);
+
+  tabBar.querySelector = sel => sel === '.overflow-x-auto' ? tabStrip : null;
+  tabBar.nextElementSibling = auxBody;
+  nativeAux.querySelector = sel => sel.includes('border-b') ? tabBar : null;
+  auxSplit.children.push(chatPane, nativeSash, nativeAux);
+
+  p.document.querySelector = sel => sel === '[data-testid="aux-pane-split"]' ? auxSplit : null;
+  p.context.getComputedStyle = () => ({ display: 'flex', visibility: 'visible' });
+  p.context.React = { createElement: (type, props, ...children) => ({ type, props: props || {}, children }) };
+  p.context.ReactDOM = { createRoot() { return { render() {}, unmount() {} }; } };
+  p.context.__agyNativeAdapter.wrap = el => el;
+  p.context.__agyNativeAdapter.installPage = () => true;
+  p.context.__agyNativeAdapter.router = () => ({ navigate: async opts => { navigated.push(opts); } });
+  p.context.__agyPanels = value => {
+    env = value;
+    return {
+      Page: () => null,
+      Sidebar: () => null,
+      AuxSubagentTab: props => ({ kind: 'tab', props }),
+      DockedSubagentPane: props => ({ kind: 'docked', props }),
+      SubagentWorkspaceView: props => ({ kind: 'ws', props }),
+      dispose() {}
+    };
+  };
+
+  const currentSettings = { enabled: true, externalSubagents: true };
+  p.context.__agyInitialSettings = currentSettings;
+  p.context.__agyPowertoolsHost = raw => {
+    const req = JSON.parse(raw);
+    queueMicrotask(() => p.context.__agyPowertoolsReceive?.(req.id, req.method === 'settings.get' ? currentSettings : {}));
+  };
+
+  vm.runInContext(source, p.context);
+  try {
+    await new Promise(r => setImmediate(r));
+    await new Promise(r => setImmediate(r));
+
+    env.openExternalSubagent('sub_normal_1', { role: 'Normal Worker' });
+    assert.equal(reviewClicks, 0, 'Does not touch active non-browser native tab');
+    assert.equal(terminalClicks, 0, 'Does not click sibling native tabs when browser is not active');
+    assert.equal(navigated.length, 0);
+    assert.equal(env.isAuxSubagentSelected(), true);
+    assert.ok(tabStrip.children.some(c => c.dataset.agyPowertoolsRoot === 'ext-aux-tab'));
+    const paneMount = auxBody.children.find(c => c.dataset.agyPowertoolsRoot === 'ext-aux-pane');
+    assert.ok(paneMount);
+    assert.equal(paneMount.dataset.auxMode, 'native-tab');
+    assert.equal(tabStrip.getAttribute('data-agy-ext-tab-active'), '1');
+    assert.equal(auxBody.getAttribute('data-agy-ext-aux-body'), '1');
+  } finally {
+    p.context.__agyPowertools?.dispose?.();
+  }
+});
+
+test('Issue #237: native-host quota.observe wires settings.syncSharedQuotaPool for local multi-email sync and SSH quota', async t => {
+  const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { startNativeIntegration } = await import('../lib/native-host.mjs');
+  const { buildPeerSnapshot, preparePeerRequests, writePeerSnapshot } = await import('../lib/usage-sync.mjs');
+
+  const dir = mkdtempSync(join(tmpdir(), 'agy-host-shared-pool-'));
+  const syncDir = join(dir, 'sync');
+  mkdirSync(syncDir, { recursive: true });
+  const portFile = join(dir, 'port');
+  const origin = 'https://127.0.0.1:5000';
+  const fetchBefore = globalThis.fetch;
+  const now = Date.now();
+  let stop;
+  let receiveEvent;
+  let lastReply;
+  t.after(async () => {
+    await stop?.();
+    globalThis.fetch = fetchBefore;
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  writeFileSync(portFile, '12345\n');
+  writeFileSync(join(dir, 'settings.json'), JSON.stringify({
+    enabled: true,
+    syncEnabled: true,
+    syncDir,
+    syncSharedQuotaPool: false
+  }));
+  const peerReqs = preparePeerRequests([
+    {
+      id: 'family-req-1',
+      conversationId: 'conv-f1',
+      timestampMs: now - 30_000,
+      model: 'Gemini 4 Neon',
+      inputTokens: 1_000_000,
+      cacheReadTokens: 0,
+      outputTokens: 50_000,
+      status: 'success',
+      accountEmail: 'family@example.com'
+    },
+    {
+      id: 'family-req-2',
+      conversationId: 'conv-f2',
+      timestampMs: now - 20_000,
+      model: 'Gemini 4 Neon',
+      inputTokens: 1_000_000,
+      cacheReadTokens: 0,
+      outputTokens: 50_000,
+      status: 'success',
+      accountEmail: 'family@example.com'
+    },
+    {
+      id: 'family-req-3',
+      conversationId: 'conv-f3',
+      timestampMs: now - 10_000,
+      model: 'Gemini 4 Neon',
+      inputTokens: 1_000_000,
+      cacheReadTokens: 0,
+      outputTokens: 50_000,
+      status: 'success',
+      accountEmail: 'family@example.com'
+    }
+  ], { deviceId: 'peer-family-pc', deviceName: 'Family-PC', now });
+  writePeerSnapshot(syncDir, 'device-peer-family-pc.json', buildPeerSnapshot({
+    deviceId: 'peer-family-pc',
+    deviceName: 'Family-PC',
+    requests: peerReqs,
+    now
+  }));
+
+  globalThis.fetch = async () => ({
+    json: async () => [{ id: 'win-1', type: 'page', title: 'Antigravity', url: `${origin}/c/a`, webSocketDebuggerUrl: 'ws://127.0.0.1:12345/devtools/page/a' }]
+  });
+  stop = startNativeIntegration({
+    portFile,
+    dataDir: dir,
+    home: dir,
+    env: {},
+    parseSessionData: () => ({}),
+    onStatus: () => {},
+    discover: async () => [],
+    connect: async () => ({
+      socket: { addEventListener() {}, close() {} },
+      onEvent(cb) { receiveEvent = cb; },
+      async send(method, params) {
+        if (method === 'Page.getFrameTree') return { frameTree: { frame: { id: 'frame' } } };
+        if (method === 'Page.addScriptToEvaluateOnNewDocument') return { identifier: 'script' };
+        if (method === 'Runtime.evaluate' && params?.expression?.includes('navigator.userAgent')) {
+          return { result: { value: { ua: 'Antigravity/2.36.0', isHub: true, sshKind: '', sshHost: '', title: 'Antigravity' } } };
+        }
+        if (params?.expression?.startsWith('globalThis.__agyPowertoolsReceive?.(')) {
+          vm.runInNewContext(params.expression, { __agyPowertoolsReceive: (_id, data) => { lastReply = JSON.parse(JSON.stringify(data)); } });
+        }
+        return { result: { value: false } };
+      }
+    })
+  });
+  await stop.ready;
+  await receiveEvent({ method: 'Runtime.executionContextCreated', params: { context: { id: 9, origin, auxData: { isDefault: true, frameId: 'frame' } } } });
+  const rpc = async (method, payload = {}) => {
+    lastReply = null;
+    await receiveEvent({ method: 'Runtime.bindingCalled', params: { name: '__agyPowertoolsHost', executionContextId: 9, payload: JSON.stringify({ id: 1, method, ...payload }) } });
+    return lastReply;
+  };
+
+  const groups = [{ displayName: 'Gemini', buckets: [{ bucketId: 'gemini-weekly', window: 'weekly', remainingFraction: 0.9, resetTimeMs: now + 6 * 86_400_000 }] }];
+
+  // Load synced peer requests into coordinator cache first
+  const synced = await rpc('sync.run');
+  assert.equal(synced.ok, true);
+
+  // Default syncSharedQuotaPool: false -> family@example.com synced requests are isolated out
+  const isolated = await rpc('quota.observe', { groups, accountKey: 'owner@example.com', force: true });
+  assert.equal(isolated.estimates[0].observedRequests, 0);
+
+  // Opt-in syncSharedQuotaPool: true -> family@example.com synced requests are pooled into quota estimate
+  await rpc('settings.set', { settings: { syncSharedQuotaPool: true } });
+  const pooled = await rpc('quota.observe', { groups, accountKey: 'owner@example.com', force: true });
+  assert.equal(pooled.estimates[0].observedRequests, 3);
+  assert.ok(pooled.estimates[0].estimateTokens > 0);
 });
