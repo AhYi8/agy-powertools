@@ -282,6 +282,19 @@ sh ./install.sh
 
 ## 更新日志
 
+### v2.20.0-beta.6
+
+**Beta 专项修复**
+- `office` 修复本地桌面窗口上报 `sshKind === 'local'` 时在 Office 预览、本地 HTML 预览与提示词增强中被误判为远程 SSH 的问题，并在页面重载后重新探测宿主状态；恢复 Office 预览的原生链接打开、延迟同步与兜底挂载，同时防止点击或悬停非 Office 标签页时误触发预加载（PR #251，感谢 @we1jia）
+- `ui` 修复设置页提示词增强自定义说明文本框上方约 220px 垂直空白（`.pt-enhance-meta { flex: none }`），并为三栏选择器适配 Codex 已保存推理强度保留与未配置模型提示（PR #255，感谢 @nyt999sq）
+
+**合并 v2.19.7 全部稳定改进**
+- `accounts` 自动切号新增触发额度分组筛选（`autoSwitchQuotaGroup`：`any` / `active` / `gemini` / `claude`），完整适配全部 13 种界面语言（#250，感谢 @Ceasers）
+- `quota` 修复额度估算 `segDelta` 抖动/回弹重复计费问题，并加固 `cycleStartMs` 边界裁剪逻辑（#253，感谢 @fanchengliu）
+- `sidebar` 侧栏「运行中」分组支持持续跟踪后台 `/btw` 任务并带节流状态检查与过期清理（#252，感谢 @Ceasers）；Beta AI 轮次运行检测收敛至当前会话，避免后台会话锁住空闲或新建对话（PR #257，感谢 @nyt999sq）
+- `ui` 为输入框额度光环新增低干扰全周长背景轨道，并在窗口可见但失焦时将工作流光节流至约 20fps（#254，感谢 @axunhiro-source）；Windows 直连快捷方式启用 `windowsHide: false`（#256，感谢 @sfgawrgarf）
+- `subagent` 新增 Codex `models_cache.json` 与 `[desktop]` 推理强度兜底读取（15 秒降级 TTL），并同步子智能体工作区实时 `phase` 状态（PR #255，感谢 @nyt999sq）
+
 ### v2.20.0-beta.5
 
 **性能优化与 Beta 改进**

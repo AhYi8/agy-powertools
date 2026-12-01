@@ -224,6 +224,19 @@ Alle Einstellungen greifen sofort unter **Powertools -> Einstellungen** und werd
 
 ## Changelog
 
+### v2.20.0-beta.6
+
+**Beta-Fehlerbehebungen**
+- `office` Behebt, dass lokale Desktop-Fenster mit `sshKind === 'local'` in der Office-Vorschau, der lokalen HTML-Vorschau und der Prompt-Optimierung fälschlich als Remote-SSH eingestuft wurden, und prüft den Host nach dem Neuladen der Seite erneut; stellt das native Öffnen von Links, die verzögerte Synchronisierung und das Fallback-Einbinden in der Office-Vorschau wieder her und verhindert vorzeitiges Laden beim Klicken oder Überfahren von Nicht-Office-Tabs (PR #251, danke an @we1jia)
+- `ui` Behebt rund 220px vertikalen Leerraum über dem Textfeld für benutzerdefinierte Anweisungen der Prompt-Optimierung in den Einstellungen (`.pt-enhance-meta { flex: none }`) und passt das Beibehalten der gespeicherten Codex-Denkintensität sowie die Warnung bei nicht konfigurierten Modellen für die dreispaltige Auswahl an (PR #255, danke an @nyt999sq)
+
+**Enthält alle stabilen Verbesserungen aus v2.19.7**
+- `accounts` Ergänzt einen Kontingentgruppen-Filter für den Auto-Wechsel-Auslöser (`autoSwitchQuotaGroup`: `any` / `active` / `gemini` / `claude`) in allen 13 Oberflächensprachen (#250, danke an @Ceasers)
+- `quota` Behebt Doppelzählungen durch Rücksprünge/Jitter in `segDelta` bei der Kontingentschätzung und härtet die `cycleStartMs`-Begrenzung (#253, danke an @fanchengliu)
+- `sidebar` Hält Hintergrund-`/btw`-Aufgaben in der Seitenleisten-Gruppe für laufende Sitzungen mit gedrosselten Statusprüfungen und Ablaufzeit dauerhaft sichtbar (#252, danke an @Ceasers); beschränkt die Beta-AI-Rundenprüfung auf die aktuelle Unterhaltung, damit Hintergrundsitzungen keine inaktiven oder neuen Chats blockieren (PR #257, danke an @nyt999sq)
+- `ui` Ergänzt den Kontingent-Heiligenschein des Eingabefelds um eine dezente umlaufende Hintergrundspur und drosselt den Arbeitslichtstrahl bei sichtbarem, aber nicht fokussiertem Fenster auf ca. 20fps (#254, danke an @axunhiro-source); startet Windows-Direktverknüpfungen mit `windowsHide: false` (#256, danke an @sfgawrgarf)
+- `subagent` Ergänzt Codex-Fallbacks für `models_cache.json` und `[desktop]`-Denkintensität (15s Degraded-TTL) sowie Live-Synchronisierung von `phase` im Subagenten-Arbeitsbereich (PR #255, danke an @nyt999sq)
+
 ### v2.20.0-beta.5
 
 **Leistung & Beta-Verbesserungen**

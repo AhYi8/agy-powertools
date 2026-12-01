@@ -224,6 +224,19 @@ sh ./install.sh
 
 ## 변경 이력
 
+### v2.20.0-beta.6
+
+**Beta 전용 수정**
+- `office` `sshKind === 'local'`을 보고하는 로컬 데스크톱 창이 Office 미리보기, 로컬 HTML 미리보기 및 프롬프트 강화에서 원격 SSH로 오분류되던 문제를 수정하고 페이지 새로고침 후 호스트를 다시 탐색하도록 개선; Office 미리보기의 네이티브 링크 열기, 지연 동기화 및 폴백 마운트를 복원하면서 비-Office 탭 클릭이나 호버 시 조기 로드를 방지 (PR #251, @we1jia 감사)
+- `ui` 설정의 프롬프트 강화 사용자 지정 지침 입력란 위에 생기던 약 220px의 세로 여백을 수정하고(`.pt-enhance-meta { flex: none }`), 3열 선택기에 맞춰 Codex 저장된 추론 강도 유지 및 미구성 모델 경고를 적용 (PR #255, @nyt999sq 감사)
+
+**v2.19.7의 모든 안정 개선 사항 포함**
+- `accounts` 자동 전환 트리거 할당량 그룹 필터(`autoSwitchQuotaGroup`: `any` / `active` / `gemini` / `claude`)를 추가하고 13개 전체 UI 언어 현지화 지원 (#250, @Ceasers 감사)
+- `quota` 할당량 추정 시 `segDelta`의 반등/지터 중복 계산을 수정하고 `cycleStartMs` 경계 클리핑을 강화 (#253, @fanchengliu 감사)
+- `sidebar` 사이드바 실행 중 그룹에서 백그라운드 `/btw` 작업을 제한된 상태 확인 및 만료 처리와 함께 지속적으로 추적 (#252, @Ceasers 감사); 백그라운드 세션이 유휴 또는 새 대화를 잠그지 않도록 Beta AI 턴 확인을 현재 대화로 제한 (PR #257, @nyt999sq 감사)
+- `ui` 입력창 할당량 후광에 은은한 전체 둘레 배경 트랙을 추가하고 창이 보이지만 포커스를 잃었을 때 작업 빔을 약 20fps로 조절 (#254, @axunhiro-source 감사); Windows 직접 바로가기에 `windowsHide: false` 적용 (#256, @sfgawrgarf 감사)
+- `subagent` Codex `models_cache.json` 및 `[desktop]` 추론 강도 폴백(15초 성능 저하 TTL)을 추가하고 서브에이전트 작업 공간의 실시간 `phase` 동기화 지원 (PR #255, @nyt999sq 감사)
+
 ### v2.20.0-beta.5
 
 **성능 및 Beta 개선**

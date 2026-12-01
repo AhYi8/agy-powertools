@@ -282,6 +282,19 @@ The extensions listed below are maintained and distributed independently by comm
 
 ## Changelog
 
+### v2.20.0-beta.6
+
+**Beta Fixes**
+- `office` Fix local desktop windows reporting `sshKind === 'local'` being misclassified as remote SSH in Office Preview, Local HTML Preview, and Prompt Enhance, and re-probe the host after page reload; restore Office Preview native link opening, delayed sync, and fallback mounting while preventing premature loads on non-Office tab clicks or hovers (PR #251, thanks @we1jia)
+- `ui` Fix ~220px vertical whitespace above the Prompt Enhancer custom instructions textarea in Settings (`.pt-enhance-meta { flex: none }`), and adapt Codex saved-effort preservation and unconfigured model warning for the 3-column picker (PR #255, thanks @nyt999sq)
+
+**Includes All v2.19.7 Stable Improvements**
+- `accounts` Add an auto-switch trigger quota group filter (`autoSwitchQuotaGroup`: `any` / `active` / `gemini` / `claude`) localized across all 13 UI languages (#250, thanks @Ceasers)
+- `quota` Fix quota estimation bounce/jitter double-counting in `segDelta` and harden `cycleStartMs` clipping (#253, thanks @fanchengliu)
+- `sidebar` Keep background `/btw` tasks tracked in the Sidebar Running Group with throttled status checks and expiry (#252, thanks @Ceasers); scope Beta AI turn checks to the current conversation so background sessions do not lock idle or new chats (PR #257, thanks @nyt999sq)
+- `ui` Add a subtle full-perimeter background track to the composer quota halo and throttle the working beam to ~20fps when visible but blurred (#254, thanks @axunhiro-source); launch Windows direct shortcuts with `windowsHide: false` (#256, thanks @sfgawrgarf)
+- `subagent` Add Codex `models_cache.json` and `[desktop]` effort fallbacks with a 15s degraded TTL, and sync live `phase` updates in the Subagent workspace (PR #255, thanks @nyt999sq)
+
 ### v2.20.0-beta.5
 
 **Performance & Beta Refinements**

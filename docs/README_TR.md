@@ -215,6 +215,19 @@ Her ayar **Powertools -> Ayarlar** altında canlı olarak uygulanır ve otomatik
 <a id="surum-notlari"></a>
 ## Sürüm Notları
 
+### v2.20.0-beta.6
+
+**Beta Özel Düzeltmeleri**
+- `office` `sshKind === 'local'` bildiren yerel masaüstü pencerelerinin Office Önizleme, Yerel HTML Önizleme ve İstem Geliştirme içinde yanlışlıkla uzak SSH olarak sınıflandırılmasını düzeltir ve sayfa yenilendikten sonra ana bilgisayarı yeniden yoklar; Office dışındaki sekme tıklama ve imleç gezinmelerinde erken yüklemeyi önlerken Office Önizlemede yerel bağlantı açma, gecikmeli eşitleme ve yedek bağlamayı geri yükler (PR #251, teşekkürler @we1jia)
+- `ui` Ayarlarda İstem Geliştirici özel yönergeler metin alanının üzerindeki yaklaşık 220px dikey boşluğu düzeltir (`.pt-enhance-meta { flex: none }`) ve Codex kayıtlı çaba koruması ile yapılandırılmamış model uyarısını 3 sütunlu seçiciye uyarlar (PR #255, teşekkürler @nyt999sq)
+
+**v2.19.7 Kararlı İyileştirmelerinin Tamamını İçerir**
+- `accounts` 13 arayüz dilinin tamamında otomatik geçiş tetikleyici kota grubu filtresi (`autoSwitchQuotaGroup`: `any` / `active` / `gemini` / `claude`) ekler (#250, teşekkürler @Ceasers)
+- `quota` Kota tahmininde `segDelta` içindeki sıçrama/titreme kaynaklı çift sayımı düzeltir ve `cycleStartMs` sınır kırpmasını güçlendirir (#253, teşekkürler @fanchengliu)
+- `sidebar` Kenar Çubuğu Çalışanlar Grubunda kısıtlanmış durum denetimleri ve süre sonuyla arka plan `/btw` görevlerini kalıcı olarak izler (#252, teşekkürler @Ceasers); arka plan oturumlarının boşta veya yeni sohbetleri kilitlememesi için Beta AI tur denetimini geçerli sohbetle sınırlar (PR #257, teşekkürler @nyt999sq)
+- `ui` Giriş kutusu kota halesine tüm çevreyi saran zarif bir arka plan izi ekler ve pencere görünür ancak odaksızken çalışma ışınını yaklaşık 20fps ile sınırlar (#254, teşekkürler @axunhiro-source); Windows doğrudan kısayollarını `windowsHide: false` ile başlatır (#256, teşekkürler @sfgawrgarf)
+- `subagent` 15 sn düşürülmüş TTL ile Codex `models_cache.json` ve `[desktop]` çaba yedeklerini ekler ve Alt Ajan çalışma alanında canlı `phase` eşitlemesini sağlar (PR #255, teşekkürler @nyt999sq)
+
 ### v2.20.0-beta.5
 
 **Performans ve Beta İyileştirmeleri**

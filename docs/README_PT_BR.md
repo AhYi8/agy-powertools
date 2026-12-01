@@ -224,6 +224,19 @@ Cada opção entra em vigor imediatamente em **Powertools -> Configurações** e
 
 ## Registro de alterações
 
+### v2.20.0-beta.6
+
+**Correções específicas do Beta**
+- `office` Corrige janelas locais de desktop que reportam `sshKind === 'local'` sendo classificadas incorretamente como SSH remoto na Visualização do Office, na Visualização de HTML local e no Aprimoramento de prompt, e refaz a sondagem do host após recarregar a página; restaura a abertura nativa de links, a sincronização atrasada e a montagem de fallback da Visualização do Office, evitando carregamentos prematuros ao clicar ou passar o mouse em abas que não são do Office (PR #251, obrigado a @we1jia)
+- `ui` Corrige cerca de 220px de espaço vertical em branco acima da área de instruções personalizadas do Aprimorador de prompt em Configurações (`.pt-enhance-meta { flex: none }`) e adapta a preservação do esforço salvo do Codex e o aviso de modelo não configurado para o seletor de 3 colunas (PR #255, obrigado a @nyt999sq)
+
+**Inclui todas as melhorias estáveis da v2.19.7**
+- `accounts` Adiciona filtro de grupo de cota para acionar a troca automática (`autoSwitchQuotaGroup`: `any` / `active` / `gemini` / `claude`) localizado nos 13 idiomas da interface (#250, obrigado a @Ceasers)
+- `quota` Corrige contagem dupla por oscilação/jitter em `segDelta` na estimativa de cota e reforça o recorte de limites de `cycleStartMs` (#253, obrigado a @fanchengliu)
+- `sidebar` Mantém o acompanhamento persistente de tarefas `/btw` em segundo plano no grupo Em execução da barra lateral com verificações de status limitadas e expiração (#252, obrigado a @Ceasers); restringe a verificação de turno da Beta AI à conversa atual para que sessões em segundo plano não bloqueiem chats ociosos ou novos (PR #257, obrigado a @nyt999sq)
+- `ui` Adiciona uma trilha de fundo sutil em todo o perímetro do halo de cota do compositor e limita o feixe de atividade a cerca de 20fps quando a janela está visível sem foco (#254, obrigado a @axunhiro-source); inicia atalhos diretos do Windows com `windowsHide: false` (#256, obrigado a @sfgawrgarf)
+- `subagent` Adiciona fallbacks do Codex para `models_cache.json` e esforço `[desktop]` com TTL degradado de 15s, e sincroniza atualizações ao vivo de `phase` no workspace de subagentes (PR #255, obrigado a @nyt999sq)
+
 ### v2.20.0-beta.5
 
 **Desempenho e refinamentos Beta**

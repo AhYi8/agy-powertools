@@ -224,6 +224,19 @@ Chaque réglage s'applique en temps réel dans **Powertools -> Paramètres** et 
 
 ## Historique des versions
 
+### v2.20.0-beta.6
+
+**Correctifs spécifiques Bêta**
+- `office` Corrige le classement erroné des fenêtres de bureau locales signalant `sshKind === 'local'` en SSH distant dans l'Aperçu Office, l'Aperçu HTML local et l'Amélioration de prompt, et sonde de nouveau l'hôte après rechargement de la page ; rétablit l'ouverture native des liens, la synchronisation différée et le montage de secours de l'Aperçu Office tout en empêchant les chargements prématurés lors du clic ou du survol d'onglets non Office (PR #251, merci @we1jia)
+- `ui` Corrige un espace vertical d'environ 220px au-dessus de la zone d'instructions personnalisées de l'Améliorateur de prompt dans les Paramètres (`.pt-enhance-meta { flex: none }`), et adapte la conservation de l'effort enregistré de Codex ainsi que l'avertissement de modèle non configuré pour le sélecteur à 3 colonnes (PR #255, merci @nyt999sq)
+
+**Inclut toutes les améliorations stables de v2.19.7**
+- `accounts` Ajoute un filtre de groupe de quota pour le déclenchement du changement automatique (`autoSwitchQuotaGroup` : `any` / `active` / `gemini` / `claude`) traduit dans les 13 langues de l'interface (#250, merci @Ceasers)
+- `quota` Corrige le double comptage lié aux rebonds et fluctuations dans `segDelta` lors de l'estimation du quota et renforce le bornage de `cycleStartMs` (#253, merci @fanchengliu)
+- `sidebar` Conserve le suivi persistant des tâches `/btw` en arrière-plan dans le groupe En cours de la barre latérale avec vérifications d'état cadencées et expiration (#252, merci @Ceasers) ; restreint la vérification de tour de Beta AI à la conversation active afin que les sessions en arrière-plan ne verrouillent pas les discussions inactives ou nouvelles (PR #257, merci @nyt999sq)
+- `ui` Ajoute une piste d'arrière-plan discrète sur tout le périmètre du halo de quota du champ de saisie et cadence le faisceau d'activité à environ 20fps lorsque la fenêtre est visible mais sans focus (#254, merci @axunhiro-source) ; lance les raccourcis directs Windows avec `windowsHide: false` (#256, merci @sfgawrgarf)
+- `subagent` Ajoute des solutions de repli Codex pour `models_cache.json` et l'effort `[desktop]` (TTL dégradé de 15s) ainsi que la synchronisation en direct de `phase` dans l'espace de travail des sous-agents (PR #255, merci @nyt999sq)
+
 ### v2.20.0-beta.5
 
 **Performances et améliorations Bêta**

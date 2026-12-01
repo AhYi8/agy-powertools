@@ -224,6 +224,19 @@ sh ./install.sh
 
 ## 更新日誌
 
+### v2.20.0-beta.6
+
+**Beta 專項修正**
+- `office` 修正本機桌面視窗回報 `sshKind === 'local'` 時在 Office 預覽、本機 HTML 預覽與提示詞增強中被誤判為遠端 SSH 的問題，並在頁面重新載入後重新探測宿主狀態；還原 Office 預覽的原生連結開啟、延遲同步與兜底掛載，同時防止點擊或懸停非 Office 分頁時誤觸發預載入（PR #251，感謝 @we1jia）
+- `ui` 修正設定頁提示詞增強自訂說明文字框上方約 220px 垂直空白（`.pt-enhance-meta { flex: none }`），並為三欄選擇器適配 Codex 已儲存推理強度保留與未設定模型提示（PR #255，感謝 @nyt999sq）
+
+**包含 v2.19.7 全部穩定改進**
+- `accounts` 自動切號新增觸發額度分組篩選（`autoSwitchQuotaGroup`：`any` / `active` / `gemini` / `claude`），完整支援全部 13 種介面語言（#250，感謝 @Ceasers）
+- `quota` 修正額度估算 `segDelta` 抖動/回彈重複計費問題，並強化 `cycleStartMs` 邊界裁剪邏輯（#253，感謝 @fanchengliu）
+- `sidebar` 側邊欄「執行中」分組支援持續追蹤背景 `/btw` 任務並附帶節流狀態檢查與過期清理（#252，感謝 @Ceasers）；Beta AI 輪次執行偵測收斂至目前會話，避免背景會話鎖住空閒或新建對話（PR #257，感謝 @nyt999sq）
+- `ui` 為輸入框額度光環新增低干擾全周長背景軌道，並在視窗可見但失焦時將工作流光節流至約 20fps（#254，感謝 @axunhiro-source）；Windows 直連捷徑啟用 `windowsHide: false`（#256，感謝 @sfgawrgarf）
+- `subagent` 新增 Codex `models_cache.json` 與 `[desktop]` 推理強度兜底讀取（15 秒降級 TTL），並同步子智能體工作區即時 `phase` 狀態（PR #255，感謝 @nyt999sq）
+
 ### v2.20.0-beta.5
 
 **效能最佳化與 Beta 改進**

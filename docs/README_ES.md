@@ -224,6 +224,19 @@ Cada ajuste se aplica al instante en **Powertools -> Configuración** y se guard
 
 ## Registro de cambios
 
+### v2.20.0-beta.6
+
+**Correcciones específicas de Beta**
+- `office` Corrige la clasificación errónea de ventanas de escritorio locales con `sshKind === 'local'` como SSH remoto en Vista previa de Office, Vista previa de HTML local y Mejora de prompts, y vuelve a comprobar el host tras recargar la página; restaura la apertura nativa de enlaces, la sincronización diferida y el montaje de respaldo en Vista previa de Office evitando cargas prematuras al hacer clic o pasar el cursor sobre pestañas que no son de Office (PR #251, gracias a @we1jia)
+- `ui` Corrige unos 220px de espacio vertical en blanco sobre el área de instrucciones personalizadas del Mejorador de prompts en Configuración (`.pt-enhance-meta { flex: none }`) y adapta la conservación del esfuerzo guardado de Codex y el aviso de modelo no configurado para el selector de 3 columnas (PR #255, gracias a @nyt999sq)
+
+**Incluye todas las mejoras estables de v2.19.7**
+- `accounts` Añade un filtro de grupo de cuota para activar el cambio automático (`autoSwitchQuotaGroup`: `any` / `active` / `gemini` / `claude`) localizado en los 13 idiomas de la interfaz (#250, gracias a @Ceasers)
+- `quota` Corrige el doble conteo por rebote/fluctuación en `segDelta` al estimar la cuota y refuerza el recorte de límites de `cycleStartMs` (#253, gracias a @fanchengliu)
+- `sidebar` Mantiene el seguimiento persistente de tareas `/btw` en segundo plano dentro del grupo En ejecución de la barra lateral con comprobaciones de estado reguladas y caducidad (#252, gracias a @Ceasers); limita la comprobación de turnos de Beta AI a la conversación actual para que las sesiones en segundo plano no bloqueen chats inactivos o nuevos (PR #257, gracias a @nyt999sq)
+- `ui` Añade una pista de fondo sutil de perímetro completo al halo de cuota del compositor y limita el haz de actividad a unos 20fps cuando la ventana está visible pero sin foco (#254, gracias a @axunhiro-source); inicia los accesos directos de Windows con `windowsHide: false` (#256, gracias a @sfgawrgarf)
+- `subagent` Añade respaldos de Codex para `models_cache.json` y esfuerzo `[desktop]` con TTL degradado de 15s, y sincroniza en vivo el campo `phase` en el espacio de trabajo de subagentes (PR #255, gracias a @nyt999sq)
+
 ### v2.20.0-beta.5
 
 **Rendimiento y mejoras de Beta**

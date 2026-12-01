@@ -229,6 +229,19 @@ Mọi thiết lập áp dụng trực tiếp trong **Powertools -> Cài đặt**
 <a id="lich-su-phien-ban"></a>
 ## Lịch sử phiên bản
 
+### v2.20.0-beta.6
+
+**Bản sửa lỗi riêng cho Beta**
+- `office` Sửa lỗi cửa sổ máy tính cục bộ báo `sshKind === 'local'` bị phân loại nhầm thành SSH từ xa trong Xem trước Office, Xem trước HTML cục bộ và Cải thiện lời nhắc, đồng thời thăm dò lại máy chủ sau khi tải lại trang; khôi phục mở liên kết gốc, đồng bộ trễ và gắn kết dự phòng của Xem trước Office trong khi ngăn tải sớm khi nhấp hoặc di chuột vào thẻ không phải Office (PR #251, cảm ơn @we1jia)
+- `ui` Sửa khoảng trắng dọc khoảng 220px phía trên ô hướng dẫn tùy chỉnh của Trình cải thiện lời nhắc trong Cài đặt (`.pt-enhance-meta { flex: none }`), đồng thời điều chỉnh cơ chế giữ mức suy luận đã lưu của Codex và cảnh báo mô hình chưa cấu hình cho bộ chọn 3 cột (PR #255, cảm ơn @nyt999sq)
+
+**Bao gồm toàn bộ cải tiến ổn định của v2.19.7**
+- `accounts` Bổ sung bộ lọc nhóm hạn mức kích hoạt tự động chuyển tài khoản (`autoSwitchQuotaGroup`: `any` / `active` / `gemini` / `claude`) trên toàn bộ 13 ngôn ngữ giao diện (#250, cảm ơn @Ceasers)
+- `quota` Sửa lỗi đếm trùng do bật nảy/nhiễu trong `segDelta` khi ước tính hạn mức và gia cố cắt biên `cycleStartMs` (#253, cảm ơn @fanchengliu)
+- `sidebar` Duy trì theo dõi tác vụ `/btw` chạy nền trong Nhóm đang chạy ở thanh bên với cơ chế kiểm tra trạng thái tiết lưu và hết hạn (#252, cảm ơn @Ceasers); giới hạn kiểm tra lượt chạy của Beta AI trong cuộc trò chuyện hiện tại để phiên chạy nền không khóa hội thoại nhàn rỗi hoặc mới tạo (PR #257, cảm ơn @nyt999sq)
+- `ui` Bổ sung đường nền mảnh quanh toàn chu vi vòng sáng hạn mức của khung nhập liệu và tiết lưu tia sáng đang chạy xuống khoảng 20fps khi cửa sổ vẫn hiển thị nhưng mất tiêu điểm (#254, cảm ơn @axunhiro-source); khởi chạy lối tắt trực tiếp trên Windows với `windowsHide: false` (#256, cảm ơn @sfgawrgarf)
+- `subagent` Bổ sung dự phòng Codex `models_cache.json` và mức suy luận `[desktop]` với TTL suy giảm 15 giây, cùng đồng bộ `phase` trực tiếp trong không gian làm việc Tác nhân phụ (PR #255, cảm ơn @nyt999sq)
+
 ### v2.20.0-beta.5
 
 **Hiệu năng & Cải tiến Beta**
