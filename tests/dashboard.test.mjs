@@ -630,7 +630,7 @@ test('summarizeRequests computes buffered-tail-aware per-model avgTtftMs while i
     { model: 'Gemini 4 Neon (High)', timestampMs: base + 6000, inputTokens: 100, outputTokens: 100, ttftMs: null, streamingMs: 1000, durationMs: 1000, status: 'success' },
     { model: 'Gemini 4 Neon (High)', timestampMs: base + 6200, inputTokens: 100, outputTokens: 100, ttftMs: 0, streamingMs: 1000, durationMs: 1000, status: 'success' }
   ];
-  const summary = summarizeRequests(requests, { start: base, end: base + 10000 }, [{ modelId: 'gemini-4-argon', label: 'Gemini 4 Argon' }]);
+  const summary = summarizeRequests(requests.reverse(), { start: base, end: base + 10000 }, [{ modelId: 'gemini-4-argon', label: 'Gemini 4 Argon' }]);
   const hydrogen = summary.models.find(m => m.id === 'gemini-4-hydrogen');
   const carbon = summary.models.find(m => m.id === 'gemini-4-carbon');
   const neon = summary.models.find(m => m.id === 'gemini-4-neon');
@@ -639,4 +639,26 @@ test('summarizeRequests computes buffered-tail-aware per-model avgTtftMs while i
   assert.equal(carbon.avgTtftMs, 15000);
   assert.equal(neon.avgTtftMs, null);
   assert.equal(argon.avgTtftMs, null);
+  const stats = ({ avgTtftMs, p50TtftMs, p90TtftMs, lastTtftMs, bufferedTtftCount }) =>
+    [avgTtftMs, p50TtftMs, p90TtftMs, lastTtftMs, bufferedTtftCount];
+  assert.deepEqual(stats(summary), [2000, 2000, 2640, 2800, 4]);
+  assert.deepEqual(stats(hydrogen), [2000, 2000, 2640, 2800, 2]);
+  assert.deepEqual(stats(carbon), [15000, 15000, 15800, 16000, 2]);
+  assert.deepEqual(stats(neon), [null, null, null, null, 0]);
+  assert.deepEqual(stats(argon), [null, null, null, null, 0]);
+});
+
+test('cache anomalies compare requests within the same reasoning tier', () => {
+  const base = { conversationId: 'tier', status: 'success' };
+  const row = (id, tier, timestampMs, cacheReadTokens) => ({
+    ...base, id, model: `Gemini 4 Carbon (${tier})`, timestampMs, inputTokens: 22000 - cacheReadTokens, cacheReadTokens
+  });
+  const anomalies = annotateCacheAnomalies([
+    row('medium-warm', 'Medium', 1000, 20000),
+    row('high-cold', 'High', 2000, 0),
+    row('high-warm', 'High', 3000, 21000),
+    row('high-cleared', 'High', 4000, 0)
+  ]);
+  assert.equal(anomalies.has('high-cold'), false);
+  assert.equal(anomalies.get('high-cleared')?.kind, 'cleared');
 });

@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { copyFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync, utimesSync } from 'node:fs';
+import fs, { appendFileSync, copyFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync, utimesSync } from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { parseSessionData } from '../lib/session-parser.mjs';
+import { listRecentConversations, parseSessionData } from '../lib/session-parser.mjs';
 import { readDatabase } from '../lib/database.mjs';
 import { pricedSession } from '../lib/native-host.mjs';
 
@@ -33,6 +34,145 @@ const rates = [
   { model: 'gemini-4-neon', input: 3, cache: 0.3, output: 6 }
 ];
 const closeTo = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-10, `${actual} != ${expected}`);
+
+test('incremental transcript reads recover split UTF-8, short reads and truncation', t => {
+  const root = mkdtempSync(join(tmpdir(), 'agy-jsonl-delta-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const logs = join(root, 'brain', 'delta', '.system_generated', 'logs');
+  mkdirSync(logs, { recursive: true });
+  const transcript = join(logs, 'transcript.jsonl');
+  const parse = () => parseSessionData('delta', { appDataDir: root, includeSessions: false });
+  const line = (step_index, content) => Buffer.from(JSON.stringify({ step_index, type: 'USER_INPUT', content }));
+  const first = Buffer.concat([line(0, '首轮提问'), Buffer.from('\n')]);
+  const second = line(1, '第二轮提问');
+  const boundary = second.indexOf('第') + 1;
+  writeFileSync(transcript, Buffer.concat([first, second.subarray(0, boundary)]));
+  assert.deepEqual(parse().turns.map(t => t.promptTitle), ['首轮提问']);
+
+  appendFileSync(transcript, second.subarray(boundary));
+  assert.deepEqual(parse().turns.map(t => t.promptTitle), ['首轮提问', '第二轮提问']);
+
+  appendFileSync(transcript, Buffer.concat([Buffer.from('\n'), line(2, '第三轮提问')]));
+  const actualRead = fs.readSync;
+  let shortReads = 0;
+  const mock = t.mock.method(fs, 'readSync', (fd, buffer, offset, length, position) => {
+    if (position === first.length && shortReads++ === 0) return 0;
+    return actualRead(fd, buffer, offset, length, position);
+  });
+  syncBuiltinESMExports();
+  try {
+    assert.deepEqual(parse().turns.map(t => t.promptTitle), ['首轮提问', '第二轮提问', '第三轮提问']);
+    assert.equal(shortReads, 1);
+  } finally {
+    mock.mock.restore();
+    syncBuiltinESMExports();
+  }
+
+  writeFileSync(transcript, line(0, '改写后的会话'));
+  assert.deepEqual(parse().turns.map(t => t.promptTitle), ['改写后的会话']);
+});
+
+test('conversation titles scan the 64 KiB head and fall back when the first user line crosses it', t => {
+  const root = mkdtempSync(join(tmpdir(), 'agy-jsonl-title-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const write = (id, records) => {
+    const logs = join(root, 'brain', id, '.system_generated', 'logs');
+    mkdirSync(logs, { recursive: true });
+    writeFileSync(join(logs, 'transcript.jsonl'), records.map(record => JSON.stringify(record)).join('\n'));
+  };
+  const filler = { type: 'GENERIC', content: 'x'.repeat(64 * 1024) };
+  write('head', [{ type: 'USER_INPUT', content: '<USER_REQUEST>首行标题\n正文</USER_REQUEST>' }, filler]);
+  write('crossing', [filler, { type: 'USER_INPUT', content: '后面的标题' }]);
+  const actualRead = fs.readFileSync;
+  let fullReads = 0;
+  const mock = t.mock.method(fs, 'readFileSync', (path, ...args) => {
+    if (typeof path === 'number') fullReads++;
+    return actualRead(path, ...args);
+  });
+  syncBuiltinESMExports();
+  try {
+    const titles = Object.fromEntries(listRecentConversations({ appDataDir: root }).map(s => [s.conversationId, s.title]));
+    assert.deepEqual(titles, { head: '首行标题', crossing: '后面的标题' });
+    assert.equal(fullReads, 1);
+  } finally {
+    mock.mock.restore();
+    syncBuiltinESMExports();
+  }
+});
+
+test('incremental transcript cache evicts by both entry count and total file bytes', t => {
+  const root = mkdtempSync(join(tmpdir(), 'agy-jsonl-budget-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const seed = (id, padding = 0) => {
+    const logs = join(root, 'brain', id, '.system_generated', 'logs');
+    mkdirSync(logs, { recursive: true });
+    writeFileSync(join(logs, 'transcript.jsonl'), `${' '.repeat(padding)}{"step_index":0,"type":"USER_INPUT","content":"Check cache"}\n`);
+  };
+  const actualRead = fs.readFileSync;
+  let fullReads = 0;
+  const mock = t.mock.method(fs, 'readFileSync', (path, ...args) => {
+    if (typeof path === 'number') fullReads++;
+    return actualRead(path, ...args);
+  });
+  const parse = id => assert.equal(parseSessionData(id, { appDataDir: root, includeSessions: false }).telemetry.stepCount, 1);
+  syncBuiltinESMExports();
+  try {
+    for (let i = 0; i <= 16; i++) {
+      seed(String(i));
+      parse(String(i));
+    }
+    assert.equal(fullReads, 17);
+    parse('16');
+    assert.equal(fullReads, 17);
+    parse('0');
+    assert.equal(fullReads, 18);
+
+    seed('large-first', 9 * 1024 * 1024);
+    seed('large-second', 9 * 1024 * 1024);
+    parse('large-first');
+    parse('large-first');
+    parse('large-second');
+    assert.equal(fullReads, 20);
+    parse('large-first');
+    assert.equal(fullReads, 21);
+
+    seed('oversized', 16 * 1024 * 1024);
+    parse('oversized');
+    parse('oversized');
+    assert.equal(fullReads, 23);
+  } finally {
+    mock.mock.restore();
+    syncBuiltinESMExports();
+  }
+});
+
+test('session TTFT counts buffered samples and excludes them from genuine percentiles', t => {
+  const root = mkdtempSync(join(tmpdir(), 'agy-session-ttft-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const logs = join(root, 'brain', 'ttft', '.system_generated', 'logs');
+  mkdirSync(logs, { recursive: true });
+  mkdirSync(join(root, 'conversations'));
+  writeFileSync(join(logs, 'transcript.jsonl'), '{"step_index":0,"type":"USER_INPUT","content":"Measure latency"}\n');
+  const db = new DatabaseSync(join(root, 'conversations', 'ttft.db'));
+  try {
+    db.exec('CREATE TABLE gen_metadata(idx INTEGER PRIMARY KEY, data BLOB); CREATE TABLE steps(idx INTEGER PRIMARY KEY, metadata BLOB);');
+    const insert = db.prepare('INSERT INTO gen_metadata VALUES (?, ?)');
+    const duration = (secs, nanos = 0) => pack(uint(1, secs), uint(2, nanos));
+    const add = (idx, output, ttft, stream) => insert.run(idx, pack(field(1, pack(
+      field(4, uint(3, output)), field(11, ttft), field(12, stream), field(21, neon)
+    )), uint(2, idx)));
+    add(1, 200, duration(1), duration(2));
+    add(2, 300, duration(3), duration(4));
+    add(3, 1707, duration(18), duration(0, 800_000_000));
+    add(4, 200, duration(0), duration(3));
+  } finally {
+    db.close();
+  }
+  const { telemetry } = parseSessionData('ttft', { appDataDir: root, includeSessions: false });
+  assert.deepEqual([
+    telemetry.avgTtftMs, telemetry.p50TtftMs, telemetry.p90TtftMs, telemetry.lastTtftMs, telemetry.bufferedTtftCount
+  ], [2000, 2000, 2800, 3000, 1]);
+});
 
 test('database parse cache keeps 128 entries and evicts the least recently used DB', t => {
   const appDataDir = mkdtempSync(join(tmpdir(), 'agy-db-lru-'));

@@ -822,6 +822,11 @@ test('Thinking-only translation respects strict scope, display:contents Intersec
   assert.ok(translateRoot);
   assert.equal(translateRoot.getAttribute('data-agy-powertools-root'), 'beta-translate');
   assert.ok(translateRoot.querySelector('.agy-beta-translate-body').textContent.includes('正在检查解析器'));
+  harness.context.__agyBetaTranslateDelta(translateReqs[0].params.reqId, '并验证', 'append');
+  harness.context.__agyBetaTranslateDelta(translateReqs[0].params.reqId, '边界情况', 'append');
+  assert.equal(translateRoot.querySelector('.agy-beta-translate-body').textContent, '正在检查解析器并验证边界情况');
+  harness.context.__agyBetaTranslateDelta(translateReqs[0].params.reqId, '检查完毕');
+  assert.equal(translateRoot.querySelector('.agy-beta-translate-body').textContent, '检查完毕');
 
   // Resolve final translation
   resolveTranslate.resolve({

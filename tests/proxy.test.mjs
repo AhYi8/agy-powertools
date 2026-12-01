@@ -1,8 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
+import { mkdirSync, mkdtempSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import https from 'node:https';
 import net from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import {
   DEFAULT_PROXY_BYPASS,
   checkProxyPortOpen,
@@ -21,6 +24,38 @@ import {
   resolveEffectiveProxyConfig,
   shouldBypassProxy
 } from '../lib/proxy.mjs';
+
+test('proxy settings cache detects same-size rewrites with restored mtime and honors environment fallback', async t => {
+  const home = mkdtempSync(join(tmpdir(), 'agy-proxy-settings-'));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  const dir = join(home, '.gemini', 'antigravity', 'plugin_data', 'agy-powertools');
+  mkdirSync(dir, { recursive: true });
+  const path = join(dir, 'settings.json');
+  const stamp = 1_700_000_000;
+  const settings = port => JSON.stringify({ proxyEnabled: true, proxyUrl: `http://127.0.0.1:${port}` });
+  const env = { HTTPS_PROXY: 'http://127.0.0.1:5555' };
+  writeFileSync(path, settings(1111));
+  utimesSync(path, stamp, stamp);
+  const before = statSync(path, { bigint: true });
+  const first = resolveEffectiveProxyConfig({ home, env });
+  assert.equal(first.proxyUrl, 'http://127.0.0.1:1111');
+  first.proxyUrl = 'caller mutation';
+  assert.equal(resolveEffectiveProxyConfig({ home, env }).proxyUrl, 'http://127.0.0.1:1111');
+
+  await new Promise(resolve => setTimeout(resolve, 25));
+  writeFileSync(path, settings(2222));
+  utimesSync(path, stamp, stamp);
+  const after = statSync(path, { bigint: true });
+  assert.equal(after.size, before.size);
+  assert.equal(after.mtimeNs, before.mtimeNs);
+  assert.notEqual(after.ctimeNs, before.ctimeNs);
+  assert.equal(resolveEffectiveProxyConfig({ home, env }).proxyUrl, 'http://127.0.0.1:2222');
+
+  rmSync(path);
+  assert.equal(resolveEffectiveProxyConfig({ home, env }).proxyUrl, env.HTTPS_PROXY);
+  writeFileSync(path, settings(3333));
+  assert.equal(resolveEffectiveProxyConfig({ home, env }).proxyUrl, 'http://127.0.0.1:3333');
+});
 
 function listenTcp(onConnection) {
   return new Promise((resolve, reject) => {

@@ -12,6 +12,7 @@ import {
   buildAgentTurnRequest,
   buildCompletionRequest,
   clearProviderWebSearchCache,
+  clearTemperatureUnsupportedCache,
   completeAgentTurn,
   completeText,
   isLoopbackHost,
@@ -63,6 +64,102 @@ function makeJsonResponse(data, { status = 200, headers = { 'content-type': 'app
     async text() { return raw; }
   };
 }
+
+test('temperature negative cache is scoped, expires, clears and requires a successful retry', async t => {
+  const base = { provider: 'openai', baseUrl: 'https://relay.example.com/v1', model: 'o3-mini', apiKey: 'test-key', prompt: 'Run', temperature: 0.3 };
+  const success = () => makeJsonResponse({ choices: [{ message: { content: 'Done' } }] });
+  let now = Date.now();
+  t.mock.method(Date, 'now', () => now);
+  const temperatures = [];
+  let failRetry = true;
+  const fetcher = async (_url, init) => {
+    const { temperature } = JSON.parse(init.body);
+    temperatures.push(temperature);
+    if (temperature !== undefined) return makeJsonResponse({ error: { message: 'Unsupported parameter: temperature' } }, { status: 400 });
+    return failRetry ? makeJsonResponse({}, { status: 503 }) : success();
+  };
+  const request = { ...base, fetcher };
+  await assert.rejects(completeText(request), /HTTP 503/);
+  failRetry = false;
+  await completeText(request);
+  await streamText(request);
+  await completeText({ ...request, model: 'o4-mini' });
+  assert.deepEqual(temperatures, [0.3, undefined, 0.3, undefined, undefined, 0.3, undefined]);
+  await completeText({ ...base, fetcher: async (_url, init) => {
+    assert.equal(JSON.parse(init.body).temperature, 0.3);
+    return success();
+  } });
+  now += 30 * 60 * 1000;
+  await completeText(request);
+  clearTemperatureUnsupportedCache(fetcher);
+  await completeText(request);
+  assert.deepEqual(temperatures.slice(-4), [0.3, undefined, 0.3, undefined]);
+});
+
+test('OpenAI prompt caching is restricted to official endpoints and falls back on key rejection', async () => {
+  const systemPrompt = 'stable context '.repeat(100);
+  const base = { protocol: 'openai', model: 'gpt-4.1-mini', systemPrompt, messages: [{ role: 'user', content: 'Run' }] };
+  const build = (baseUrl, protocol = 'openai', promptCacheKey) =>
+    JSON.parse(buildAgentTurnRequest({ ...base, endpoint: { protocol, baseUrl }, promptCacheKey }).init.body);
+  const official = 'https://api.openai.com/v1';
+  const derived = build(official).prompt_cache_key;
+  assert.match(derived, /^agy-[a-f0-9]{16}$/);
+  assert.equal(build(official, 'openai-responses').prompt_cache_key, derived);
+  assert.equal(build(official, 'openai', 'explicit-key').prompt_cache_key, 'explicit-key');
+  assert.equal(build(official, 'anthropic', 'explicit-key').system, systemPrompt.trim());
+  for (const url of ['https://api.openai.com.example.com/v1', 'https://api.openai.com:444/v1', 'http://api.openai.com/v1']) {
+    assert.equal(build(url, 'openai', 'explicit-key').prompt_cache_key, undefined);
+  }
+
+  const success = () => makeJsonResponse({ choices: [{ message: { content: 'Done' }, finish_reason: 'stop' }] });
+  const request = { ...base, baseUrl: official, apiKey: 'test-key', stream: false };
+  const keys = [];
+  const fetcher = async (_url, init) => {
+    const key = JSON.parse(init.body).prompt_cache_key;
+    keys.push(key);
+    if (key) return makeJsonResponse({ error: { param: 'prompt_cache_key', message: 'Unsupported parameter' } }, { status: 400 });
+    return success();
+  };
+  assert.equal((await completeAgentTurn({ ...request, fetcher })).ok, true);
+  assert.equal((await completeAgentTurn({ ...request, fetcher })).ok, true);
+  assert.deepEqual(keys, [derived, undefined, undefined]);
+
+  const redirectedKeys = [];
+  const result = await completeText({ ...request, prompt: 'Run', promptCacheKey: 'explicit-key',
+    fetcher: async (url, init) => {
+      redirectedKeys.push(JSON.parse(init.body).prompt_cache_key);
+      if (url.startsWith(official)) {
+        return makeJsonResponse(null, { status: 307, headers: { location: 'https://relay.example.com/v1/chat/completions' } });
+      }
+      return success();
+    }
+  });
+  assert.equal(result, 'Done');
+  assert.deepEqual(redirectedKeys, ['explicit-key', undefined]);
+});
+
+test('intent prediction raises reasoning-model token limits and switches off Gemini Flash thinking', async () => {
+  const predictor = createIntentPredictor();
+  const payloads = [];
+  for (const [provider, model] of [['openai', 'o3-mini'], ['openai', 'gpt-4.1-mini'], ['gemini', 'models/gemini-2.5-flash']]) {
+    const result = await predictor.predict({
+      conversationId: 'reasoning-limits', turnId: model, language: 'en',
+      turns: [{ user: 'Build the backend.', assistant: 'The backend is ready.' }],
+      aiConfig: { provider, model, apiKey: 'test-key' },
+      fetcher: async (_url, init) => {
+        payloads.push(JSON.parse(init.body));
+        const text = 'Run the tests';
+        return provider === 'gemini'
+          ? makeJsonResponse({ candidates: [{ content: { parts: [{ text }] } }] })
+          : makeJsonResponse({ choices: [{ message: { content: text } }] });
+      }
+    });
+    assert.equal(result.suggestion, 'Run the tests');
+  }
+  assert.equal(payloads[0].max_tokens, 1024);
+  assert.equal(payloads[1].max_tokens, 256);
+  assert.deepEqual(payloads[2].generationConfig.thinkingConfig, { thinkingBudget: 0 });
+});
 
 function makeWebStreamResponse(chunks, { status = 200, contentType = 'text/event-stream' } = {}) {
   const encoder = new TextEncoder();
@@ -3045,7 +3142,9 @@ test('native-host Beta AI RPCs manage providers, model discovery, tests, transla
       translator: {
         async translate(args) {
           translateCalls.push(args);
-          args.onDelta?.('翻译结果', '翻译结果');
+          args.onDelta?.('翻译', '翻译');
+          await new Promise(resolve => setTimeout(resolve, 40));
+          args.onDelta?.('结果', '翻译结果');
           return { ok: true, text: '翻译结果', engine: args.engine, cached: false };
         },
         purgeCache() {}
@@ -3060,9 +3159,11 @@ test('native-host Beta AI RPCs manage providers, model discovery, tests, transla
       connect: async () => {
         const listeners = new Set();
         const replies = [];
+        const deltas = [];
         const client = {
           listeners,
           replies,
+          deltas,
           onEvent(fn) { listeners.add(fn); },
           emit(event) { return Promise.all([...listeners].map(fn => fn(event))); },
           socket: { addEventListener() {}, close() {} },
@@ -3079,6 +3180,8 @@ test('native-host Beta AI RPCs manage providers, model discovery, tests, transla
                 if (match) replies.push({ id: Number(match[1]), payload: JSON.parse(match[2]) });
                 return { result: { value: true } };
               }
+              const delta = expr.match(/^globalThis\.__agyBetaTranslateDelta\?\.\((.*)\)$/);
+              if (delta) deltas.push(JSON.parse(`[${delta[1]}]`));
               return { result: { value: false } };
             }
             return {};
@@ -3228,6 +3331,7 @@ test('native-host Beta AI RPCs manage providers, model discovery, tests, transla
     settingsStore.set({
       betaThinkingTranslate: true,
       betaThinkingEngine: 'ai',
+      betaTranslateTargetLang: 'ja',
       betaComposerPredict: true,
       betaAiModel: `${antId}::claude-3-5-haiku-latest`,
       betaAiTranslateModel: `${antId}::claude-3-5-haiku-latest`,
@@ -3237,12 +3341,13 @@ test('native-host Beta AI RPCs manage providers, model discovery, tests, transla
     const trRes = await rpc({
       method: 'beta.translateThinking',
       reqId: 'tr-1',
-      text: 'Check provider store wiring.',
-      targetLang: 'zh-CN'
+      text: 'Check provider store wiring.'
     });
     assert.equal(trRes.ok, true);
     assert.equal(trRes.text, '翻译结果');
     assert.equal(translateCalls.length, 1);
+    assert.equal(translateCalls[0].targetLang, 'ja');
+    assert.deepEqual(capturedClient.deltas, [['tr-1', '翻译'], ['tr-1', '结果', 'append']]);
     assert.deepEqual(translateCalls[0].aiConfig, {
       provider: 'anthropic',
       baseUrl: 'https://api.anthropic.com/v1',
