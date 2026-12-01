@@ -224,6 +224,13 @@ Cada opção entra em vigor imediatamente em **Powertools -> Configurações** e
 
 ## Registro de alterações
 
+### v2.20.0-beta.5
+
+**Desempenho e refinamentos Beta**
+- `office` Elimina gargalos da visualização offline do Office: limita a visualização e busca de XLSX às primeiras 256 colunas (evitando explosão de JSON de 82 MB em planilhas esparsas `XFD1000`), adiciona um cache limitado de 30 s para DOCX validados eliminando leituras de disco O(N^2) e recalcular hashes SHA-256 entre blocos, descompacta entradas ZIP de XLSX em uma única passagem, interrompe a reescrita da folha de estilos de 380 linhas a cada pulso de 500 ms e adiciona debounce de busca de 175 ms nas visualizações nativa e Sidecar (#245, obrigado a @GavinYeow123)
+- `perf` Seleciona e reforça otimizações seguras da PR #239 (obrigado a @Hi-Jiajun): análise incremental de `transcript.jsonl` por deslocamento de bytes (proteção `fstatSync` contra leitura parcial + limite de cache de 16 MiB) e varredura de títulos no bloco inicial de 64 KB; percentis de TTFT `p50`/`p90`/`last`, separação de anomalias de cache por nível de raciocínio e atualização de `stateValueSig` do TTFT; deltas CDP incrementais `'append'` na tradução do pensamento e tradução gratuita ordenada em 2 vias; cache de configurações de proxy marcado com `ino`/`bigint`; cache negativo de `temperature` com escopo de 30 minutos, `prompt_cache_key` oficial de `api.openai.com`, `maxTokens: 1024` de raciocínio na previsão de intenção e desativação do pensamento do Gemini 2.5 Flash via esforço de raciocínio unificado `#228`
+- Inclui todos os recursos estáveis e correções da `v2.19.6` (coluna `TTFT médio` / `Avg TTFT` PR #234, sincronização multidispositivo e pool de cota compartilhada opcional para grupo familiar #237, correções de `agy-node.cmd` e `conhost.exe` no Windows PR #240 / #238, correções de backend/UI/i18n/aprovação automática/proxy PR #241/#242/#243, confiabilidade de MCP de subagentes e watchdog do Codex #244/#247, oclusão do navegador sobre painel de subagentes acoplado #248, limites de busca em transcrições/cache LRU do BD/workspace #245 e endurecimento de segurança de CDP/SSH/redirecionamentos/inicializador #246)
+
 ### v2.20.0-beta.4
 
 **Novidades (Pré-lançamento Beta)**

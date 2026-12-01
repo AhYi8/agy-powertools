@@ -224,6 +224,13 @@ Cada ajuste se aplica al instante en **Powertools -> Configuración** y se guard
 
 ## Registro de cambios
 
+### v2.20.0-beta.5
+
+**Rendimiento y mejoras de Beta**
+- `office` Elimina los cuellos de botella de la vista previa sin conexión de Office: limita la vista previa y búsqueda de XLSX a las primeras 256 columnas (evitando explosiones de JSON de 82 MB en hojas dispersas `XFD1000`), añade una caché acotada de 30 s para DOCX validados que elimina lecturas de disco O(N^2) y el recálculo repetido de hashes SHA-256 entre fragmentos, descomprime entradas ZIP de XLSX en una sola pasada, deja de reescribir la hoja de estilos de 380 líneas en cada latido de 500 ms y añade un antirrebote de búsqueda de 175 ms en las vistas previas nativa y Sidecar (#245, gracias a @GavinYeow123)
+- `perf` Selecciona y refuerza optimizaciones seguras de PR #239 (gracias a @Hi-Jiajun): análisis incremental de `transcript.jsonl` por desplazamiento de bytes (protección `fstatSync` contra lecturas cortas + límite de caché de 16 MiB) y escaneo de títulos en bloque inicial de 64 KB; percentiles de TTFT `p50`/`p90`/`last`, separación de anomalías de caché por nivel de razonamiento y actualización de `stateValueSig` de TTFT; deltas CDP incrementales `'append'` para la traducción del razonamiento y traducción gratuita ordenada de 2 vías; caché de ajustes de proxy sellada con `ino`/`bigint`; caché negativa de `temperature` acotada de 30 minutos, `prompt_cache_key` oficial de `api.openai.com`, `maxTokens: 1024` de razonamiento para predicción de intención y desactivación del razonamiento en Gemini 2.5 Flash mediante el esfuerzo de razonamiento unificado `#228`
+- Incluye todas las funciones estables y correcciones de `v2.19.6` (columna `TTFT prom.` / `Avg TTFT` PR #234, sincronización multidispositivo y grupo familiar opcional de cuota compartida #237, correcciones de `agy-node.cmd` y `conhost.exe` en Windows PR #240 / #238, correcciones de backend/UI/i18n/aprobación automática/proxy PR #241/#242/#243, fiabilidad de MCP de subagentes y watchdog de Codex #244/#247, oclusión del navegador sobre el panel de subagentes acoplado #248, límites de búsqueda en transcripciones/caché LRU de BD/espacio de trabajo #245 y endurecimiento de seguridad de CDP/SSH/redirecciones/lanzador #246)
+
 ### v2.20.0-beta.4
 
 **Novedades (Versión preliminar Beta)**

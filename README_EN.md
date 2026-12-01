@@ -282,6 +282,13 @@ The extensions listed below are maintained and distributed independently by comm
 
 ## Changelog
 
+### v2.20.0-beta.5
+
+**Performance & Beta Refinements**
+- `office` Eliminate Office offline preview bottlenecks: cap XLSX preview and search to the first 256 columns (preventing 82 MB JSON blowup on sparse `XFD1000` sheets), add a 30s bounded validated-DOCX cache eliminating O(N^2) disk reads and SHA-256 rehashing across chunks, inflate XLSX ZIP entries in a single pass, stop rewriting the 380-line stylesheet on every 500ms heartbeat, and add 175ms search debounce in both native and Sidecar previews (#245, thanks @GavinYeow123)
+- `perf` Cherry-pick and harden safe optimizations from PR #239 (thanks @Hi-Jiajun): incremental byte-offset `transcript.jsonl` parsing (`fstatSync` short-read guard + 16 MiB cache cap) and 64 KB head-chunk title scanning; `p50`/`p90`/`last` TTFT percentiles, reasoning-tier cache-anomaly separation, and TTFT `stateValueSig` refresh; incremental `'append'` thinking-translation CDP deltas and 2-way ordered free translation; `ino`/`bigint`-stamped proxy settings caching; scoped 30-minute `temperature` negative cache, official `api.openai.com` `prompt_cache_key`, reasoning `maxTokens: 1024` for intent prediction, and Gemini 2.5 Flash thinking-off via unified `#228` reasoning effort
+- Includes all stable features and fixes from `v2.19.6` (`Avg TTFT` column PR #234, multi-device sync & opt-in family-group shared quota pool #237, Windows `agy-node.cmd` & `conhost.exe` fix PR #240 / #238, backend/UI/i18n/auto-allow/proxy fixes PRs #241/#242/#243, subagent MCP & Codex watchdog reliability #244/#247, docked subagent browser occlusion #248, transcript search/DB LRU/workspace caps #245, and CDP/SSH/redirect/launcher security hardening #246)
+
 ### v2.20.0-beta.4
 
 **Features (Beta Pre-release)**

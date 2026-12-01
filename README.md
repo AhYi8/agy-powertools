@@ -282,6 +282,13 @@ sh ./install.sh
 
 ## 更新日志
 
+### v2.20.0-beta.5
+
+**性能优化与 Beta 改进**
+- `office` 消除 Office 离线预览性能瓶颈：将 XLSX 预览与搜索上限约束至前 256 列（避免稀疏 `XFD1000` 工作表导致 82 MB JSON 膨胀），新增 30 秒有界已校验 DOCX 缓存以消除分片时的 O(N^2) 磁盘读取与 SHA-256 重复哈希，单次解压 XLSX ZIP 条目，停止在每 500ms 心跳中重写 380 行样式表，并为原生与 Sidecar 预览新增 175ms 搜索防抖（#245，感谢 @GavinYeow123）
+- `perf` 精选并加固 PR #239 的安全性能优化（感谢 @Hi-Jiajun）：基于字节偏移的增量 `transcript.jsonl` 解析（`fstatSync` 短读保护与 16 MiB 缓存上限）及 64 KB 头部块标题扫描；`p50` / `p90` / `last` 首字延迟（TTFT）分位数、按思考档位隔离缓存异常检测及 TTFT `stateValueSig` 刷新；增量 `'append'` 思考翻译 CDP 差量推送与双路有序免费翻译；带 `ino` / `bigint` 戳记的代理设置缓存；作用域隔离的 30 分钟 `temperature` 负缓存、官方 `api.openai.com` 的 `prompt_cache_key`、意图预测推理 `maxTokens: 1024`，以及通过统一 `#228` 推理强度开关关闭 Gemini 2.5 Flash 思考
+- 合并 `v2.19.6` 全部稳定功能与修复（`平均首字` / `Avg TTFT` 列 PR #234、多设备同步与可选家庭组共享额度池 #237、Windows `agy-node.cmd` 与 `conhost.exe` 修复 PR #240 / #238、后端 / UI / i18n / 自动放行 / 代理修复 PR #241 / #242 / #243、子智能体 MCP 与 Codex 看门狗稳定性 #244 / #247、停靠子智能体浏览器遮挡修复 #248、转录搜索 / 数据库 LRU / 工作区上限 #245，以及 CDP / SSH / 重定向 / 启动器安全加固 #246）
+
 ### v2.20.0-beta.4
 
 **新功能（Beta 预发布）**

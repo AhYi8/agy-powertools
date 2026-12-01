@@ -215,6 +215,13 @@ Her ayar **Powertools -> Ayarlar** altında canlı olarak uygulanır ve otomatik
 <a id="surum-notlari"></a>
 ## Sürüm Notları
 
+### v2.20.0-beta.5
+
+**Performans ve Beta İyileştirmeleri**
+- `office` Çevrimdışı Office önizlemesindeki darboğazlar giderildi: XLSX önizleme ve araması ilk 256 sütunla sınırlandırıldı (seyrek `XFD1000` sayfalarında 82 MB JSON şişmesini önler), parçalar arasında O(N^2) disk okumasını ve yinelenen SHA-256 özet hesaplamasını ortadan kaldıran 30 sn sınırlı doğrulanmış DOCX önbelleği eklendi, XLSX ZIP girişleri tek geçişte açıldı, 380 satırlık stil sayfasının her 500 ms nabızda yeniden yazılması durduruldu ve hem yerel hem Sidecar önizlemelerine 175 ms arama gecikmesi (debounce) eklendi (#245, teşekkürler @GavinYeow123)
+- `perf` PR #239 içindeki güvenli optimizasyonlar seçilerek güçlendirildi (teşekkürler @Hi-Jiajun): bayt konumu tabanlı artımlı `transcript.jsonl` ayrıştırma (`fstatSync` eksik okuma koruması + 16 MiB önbellek sınırı) ve 64 KB başlangıç bloğu başlık taraması; `p50`/`p90`/`last` TTFT yüzdelikleri, akıl yürütme kademesine göre önbellek anomali ayrımı ve TTFT `stateValueSig` yenilemesi; düşünme çevirisinde artımlı `'append'` CDP deltaları ve 2 yollu sıralı ücretsiz çeviri; `ino`/`bigint` damgalı proxy ayarları önbelleklemesi; kapsamlı 30 dakikalık `temperature` negatif önbelleği, resmi `api.openai.com` `prompt_cache_key`, niyet tahmini için akıl yürütme `maxTokens: 1024` ve birleşik `#228` akıl yürütme çabasıyla Gemini 2.5 Flash düşünme kapatma desteği
+- `v2.19.6` sürümündeki tüm kararlı özellikleri ve düzeltmeleri içerir (`Ort. TTFT` / `Avg TTFT` sütunu PR #234, çoklu cihaz eşitlemesi ve isteğe bağlı aile grubu paylaşımlı kota havuzu #237, Windows `agy-node.cmd` ve `conhost.exe` düzeltmesi PR #240 / #238, arka uç/UI/i18n/otomatik izin/proxy düzeltmeleri PR #241/#242/#243, alt ajan MCP ve Codex watchdog güvenilirliği #244/#247, sabitlenmiş alt ajan panelinde tarayıcı örtüşmesi #248, döküm araması/VT LRU/çalışma alanı sınırları #245 ve CDP/SSH/yönlendirme/başlatıcı güvenlik sertleştirmesi #246)
+
 ### v2.20.0-beta.4
 
 **Yeni Özellikler (Beta Ön Sürümü)**

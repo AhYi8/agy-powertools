@@ -224,6 +224,13 @@ Alle Einstellungen greifen sofort unter **Powertools -> Einstellungen** und werd
 
 ## Changelog
 
+### v2.20.0-beta.5
+
+**Leistung & Beta-Verbesserungen**
+- `office` Beseitigt Engpässe in der Offline-Office-Vorschau: begrenzt XLSX-Vorschau und Suche auf die ersten 256 Spalten (verhindert 82 MB JSON-Aufblähung bei spärlichen `XFD1000`-Blättern), ergänzt einen begrenzten 30-Sekunden-Cache für validierte DOCX-Dateien zur Vermeidung von O(N^2)-Festplattenlesevorgängen und wiederholtem SHA-256-Hashing über Chunks hinweg, entpackt XLSX-ZIP-Einträge in einem einzigen Durchgang, beendet das Neuschreiben des 380-Zeilen-Stylesheets bei jedem 500ms-Heartbeat und fügt ein 175ms-Such-Debounce in der nativen sowie der Sidecar-Vorschau hinzu (#245, danke an @GavinYeow123)
+- `perf` Übernimmt und härtet sichere Optimierungen aus PR #239 (danke an @Hi-Jiajun): inkrementelles `transcript.jsonl`-Parsing per Byte-Offset (`fstatSync`-Kurzleseschutz + 16 MiB Cache-Limit) und 64 KB Kopfblock-Titelscan; `p50`/`p90`/`last`-TTFT-Perzentile, nach Denkstufen getrennte Cache-Anomalieerkennung und TTFT-`stateValueSig`-Aktualisierung; inkrementelle `'append'`-CDP-Deltas für die Denkprozess-Übersetzung sowie zweispurige geordnete Gratis-Übersetzung; mit `ino`/`bigint` gestempeltes Proxy-Einstellungs-Caching; bereichsbezogener 30-Minuten-Negativ-Cache für `temperature`, offizielles `api.openai.com` `prompt_cache_key`, Reasoning-`maxTokens: 1024` für die Absichtsvorhersage sowie Deaktivieren des Denkens für Gemini 2.5 Flash über die vereinheitlichte `#228`-Denkintensität
+- Enthält alle stabilen Funktionen und Korrekturen aus `v2.19.6` (Spalte `Ø TTFT` / `Avg TTFT` PR #234, geräteübergreifende Synchronisierung & optionaler geteilter Familiengruppen-Kontingentpool #237, Windows-Korrekturen für `agy-node.cmd` & `conhost.exe` PR #240 / #238, Backend-/UI-/i18n-/Auto-Freigabe-/Proxy-Korrekturen PR #241/#242/#243, Zuverlässigkeit von Subagenten-MCP & Codex-Watchdog #244/#247, Verdeckung angedockter Subagenten durch den Browser #248, Transkriptsuche-/DB-LRU-/Arbeitsbereichs-Limits #245 sowie Sicherheits-Härtung für CDP/SSH/Weiterleitungen/Launcher #246)
+
 ### v2.20.0-beta.4
 
 **Neue Funktionen (Beta-Vorabversion)**

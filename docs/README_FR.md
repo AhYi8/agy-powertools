@@ -224,6 +224,13 @@ Chaque réglage s'applique en temps réel dans **Powertools -> Paramètres** et 
 
 ## Historique des versions
 
+### v2.20.0-beta.5
+
+**Performances et améliorations Bêta**
+- `office` Élimine les goulots d'étranglement de l'aperçu Office hors ligne : limite l'aperçu et la recherche XLSX aux 256 premières colonnes (évitant l'explosion JSON de 82 Mo sur les feuilles clairsemées `XFD1000`), ajoute un cache borné de 30 s pour les DOCX validés supprimant les lectures disque en O(N^2) et le rehachage SHA-256 entre les segments, décompresse les entrées ZIP XLSX en une seule passe, cesse de réécrire la feuille de styles de 380 lignes à chaque battement de 500 ms et ajoute un anti-rebond de recherche de 175 ms dans les aperçus natif et Sidecar (#245, merci @GavinYeow123)
+- `perf` Reprend sélectivement et durcit les optimisations sûres de la PR #239 (merci @Hi-Jiajun) : analyse incrémentale de `transcript.jsonl` par décalage d'octets (garde `fstatSync` contre les lectures courtes + plafond de cache de 16 Mio) et balayage des titres sur le bloc initial de 64 Ko ; percentiles TTFT `p50`/`p90`/`last`, séparation des anomalies de cache par niveau de raisonnement et rafraîchissement de `stateValueSig` pour le TTFT ; deltas CDP incrémentaux `'append'` pour la traduction de la réflexion et traduction gratuite ordonnée à 2 voies ; mise en cache des réglages proxy estampillée `ino`/`bigint` ; cache négatif de `temperature` cloisonné de 30 minutes, `prompt_cache_key` officiel `api.openai.com`, `maxTokens: 1024` de raisonnement pour la prédiction d'intention et désactivation de la réflexion Gemini 2.5 Flash via l'effort de raisonnement unifié `#228`
+- Inclut toutes les fonctionnalités stables et corrections de `v2.19.6` (colonne `TTFT moy.` / `Avg TTFT` PR #234, synchronisation multi-appareils et pool de quota partagé facultatif pour groupe familial #237, correctifs Windows `agy-node.cmd` et `conhost.exe` PR #240 / #238, correctifs backend/UI/i18n/autorisation automatique/proxy PR #241/#242/#243, fiabilité MCP des sous-agents et watchdog Codex #244/#247, masquage par le navigateur du panneau de sous-agents ancré #248, plafonds de recherche de transcription/cache LRU BD/espace de travail #245 et durcissement sécurité CDP/SSH/redirections/lanceur #246)
+
 ### v2.20.0-beta.4
 
 **Nouveautés (Préversion Bêta)**

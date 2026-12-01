@@ -229,6 +229,13 @@ Mọi thiết lập áp dụng trực tiếp trong **Powertools -> Cài đặt**
 <a id="lich-su-phien-ban"></a>
 ## Lịch sử phiên bản
 
+### v2.20.0-beta.5
+
+**Hiệu năng & Cải tiến Beta**
+- `office` Loại bỏ các điểm nghẽn của xem trước Office ngoại tuyến: giới hạn xem trước và tìm kiếm XLSX trong 256 cột đầu tiên (tránh phình JSON 82 MB trên các trang tính thưa `XFD1000`), bổ sung bộ nhớ đệm DOCX đã xác thực giới hạn 30 giây nhằm loại bỏ việc đọc đĩa O(N^2) và băm lại SHA-256 qua từng phân đoạn, giải nén mục ZIP XLSX trong một lượt duy nhất, ngừng ghi lại bảng định kiểu 380 dòng ở mỗi nhịp 500 ms và thêm độ trễ tìm kiếm (debounce) 175 ms cho cả bản xem trước gốc lẫn Sidecar (#245, cảm ơn @GavinYeow123)
+- `perf` Chọn lọc và gia cố các tối ưu an toàn từ PR #239 (cảm ơn @Hi-Jiajun): phân tích tăng dần `transcript.jsonl` theo độ lệch byte (bảo vệ đọc thiếu `fstatSync` + giới hạn bộ nhớ đệm 16 MiB) và quét tiêu đề theo khối đầu 64 KB; các phân vị TTFT `p50`/`p90`/`last`, tách biệt phát hiện bất thường cache theo bậc suy luận và làm mới `stateValueSig` của TTFT; sai phân CDP `'append'` tăng dần cho dịch quá trình suy nghĩ và dịch miễn phí có thứ tự 2 luồng; lưu đệm cài đặt proxy gắn dấu `ino`/`bigint`; bộ nhớ đệm âm `temperature` có phạm vi trong 30 phút, `prompt_cache_key` chính thức của `api.openai.com`, `maxTokens: 1024` suy luận cho dự đoán ý định và tắt suy nghĩ Gemini 2.5 Flash qua mức nỗ lực suy luận thống nhất `#228`
+- Bao gồm toàn bộ tính năng ổn định và bản sửa lỗi từ `v2.19.6` (cột `TTFT TB` / `Avg TTFT` PR #234, đồng bộ đa thiết bị và nhóm hạn mức dùng chung gia đình dạng chọn tham gia #237, sửa lỗi `agy-node.cmd` và `conhost.exe` trên Windows PR #240 / #238, sửa lỗi backend/UI/i18n/tự động cho phép/proxy PR #241/#242/#243, độ tin cậy MCP tác nhân phụ và watchdog Codex #244/#247, khắc phục trình duyệt che khuất khung tác nhân phụ gắn cố định #248, giới hạn tìm kiếm bản ghi/LRU CSDL/không gian làm việc #245 và gia cố bảo mật CDP/SSH/chuyển hướng/trình khởi chạy #246)
+
 ### v2.20.0-beta.4
 
 **Tính năng mới (Bản phát hành trước Beta)**

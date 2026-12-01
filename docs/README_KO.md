@@ -224,6 +224,13 @@ sh ./install.sh
 
 ## 변경 이력
 
+### v2.20.0-beta.5
+
+**성능 및 Beta 개선**
+- `office` Office 오프라인 미리보기 병목 현상을 해소: XLSX 미리보기 및 검색을 처음 256열로 제한(희소한 `XFD1000` 시트에서 발생하는 82 MB JSON 폭증 방지), 30초 상한 검증 완료 DOCX 캐시를 추가해 청크 간 O(N^2) 디스크 읽기 및 SHA-256 재해싱을 제거, XLSX ZIP 항목을 단일 패스로 압축 해제, 500ms 하트비트마다 380줄 스타일시트를 다시 쓰지 않도록 중단하고 네이티브 및 Sidecar 미리보기 모두에 175ms 검색 디바운스를 추가 (#245, @GavinYeow123 감사)
+- `perf` PR #239의 안전한 최적화를 선별 반영하고 강화 (@Hi-Jiajun 감사): 바이트 오프셋 기반 증분 `transcript.jsonl` 파싱(`fstatSync` 짧은 읽기 보호 + 16 MiB 캐시 상한) 및 64 KB 선두 청크 제목 스캔, `p50`/`p90`/`last` TTFT 백분위수와 추론 등급별 캐시 이상 분리 및 TTFT `stateValueSig` 갱신, 증분 `'append'` 사고 과정 번역 CDP 델타 및 2방향 순서 보장 무료 번역, `ino`/`bigint` 스탬프 프록시 설정 캐싱, 범위 지정 30분 `temperature` 음수 캐시, 공식 `api.openai.com` `prompt_cache_key`, 의도 예측용 추론 `maxTokens: 1024`, 통합 `#228` 추론 강도를 통한 Gemini 2.5 Flash 사고 끄기 지원
+- `v2.19.6`의 모든 안정 기능 및 수정 사항 포함 (`평균 TTFT` / `Avg TTFT` 열 PR #234, 멀티 디바이스 동기화 및 선택형 패밀리 그룹 공유 할당량 풀 #237, Windows `agy-node.cmd` 및 `conhost.exe` 수정 PR #240 / #238, 백엔드/UI/i18n/자동 허용/프록시 수정 PR #241/#242/#243, 서브에이전트 MCP 및 Codex 워치독 안정성 #244/#247, 도킹된 서브에이전트 브라우저 가림 수정 #248, 트랜스크립트 검색/DB LRU/작업 공간 상한 #245, CDP/SSH/리디렉션/런처 보안 강화 #246)
+
 ### v2.20.0-beta.4
 
 **새 기능 (Beta 사전 릴리스)**
