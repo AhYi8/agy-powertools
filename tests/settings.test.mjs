@@ -15,12 +15,14 @@ import {
   exportSettingsPayload,
   EXTERNAL_PERMISSIONS,
   NON_PORTABLE_SETTING_KEYS,
+  resolveTranslateTargetLang,
   sanitizeImportedSettings,
   SETTINGS_EXPORT_FORMAT,
   SETTINGS_EXPORT_SCHEMA_VERSION,
   SETTINGS_IMPORT_MAX_BYTES,
   SIDEBAR_BEAM_STYLES,
   stripProxyUrlCredentials,
+  SUPPORTED_LANGUAGES,
   THINKING_DISPLAY_MODES,
   THINKING_TRANSLATE_ENGINES,
   THINKING_TRIGGER_MODES,
@@ -659,8 +661,15 @@ test('Beta AI settings default off, validate provider::model refs, and keep outb
   assert.equal(DEFAULT_SETTINGS.betaThinkingTranslate, false);
   assert.equal(DEFAULT_SETTINGS.betaActivityTranslate, false);
   assert.equal(DEFAULT_SETTINGS.betaThinkingEngine, 'free');
+  assert.equal(DEFAULT_SETTINGS.betaTranslateTargetLang, '');
   assert.equal(DEFAULT_SETTINGS.betaThinkingDisplay, 'replace');
   assert.equal(DEFAULT_SETTINGS.betaThinkingTrigger, 'auto');
+  assert.equal(NON_PORTABLE_SETTING_KEYS.has('betaTranslateTargetLang'), false);
+
+  assert.equal(resolveTranslateTargetLang({ language: 'zh-CN', betaTranslateTargetLang: '' }), 'zh-CN');
+  assert.equal(resolveTranslateTargetLang({ language: 'zh-CN', betaTranslateTargetLang: 'ja' }), 'ja');
+  assert.equal(resolveTranslateTargetLang({ language: 'en', betaTranslateTargetLang: 'invalid' }), 'en');
+  assert.equal(resolveTranslateTargetLang({}), DEFAULT_SETTINGS.language);
   assert.equal(DEFAULT_SETTINGS.betaComposerPredict, false);
   assert.equal(DEFAULT_SETTINGS.betaAiModel, '');
   assert.equal(DEFAULT_SETTINGS.betaAiTranslateModel, '');
@@ -689,6 +698,7 @@ test('Beta AI settings default off, validate provider::model refs, and keep outb
       betaThinkingTranslate: true,
       betaActivityTranslate: true,
       betaThinkingEngine: 'ai',
+      betaTranslateTargetLang: 'ja',
       betaThinkingDisplay: 'bilingual',
       betaThinkingTrigger: 'manual',
       betaComposerPredict: true,
@@ -700,7 +710,12 @@ test('Beta AI settings default off, validate provider::model refs, and keep outb
     assert.equal(saved.betaThinkingTranslate, true);
     assert.equal(saved.betaActivityTranslate, true);
     assert.equal(saved.betaThinkingEngine, 'ai');
+    assert.equal(saved.betaTranslateTargetLang, 'ja');
     assert.equal(saved.betaThinkingDisplay, 'bilingual');
+    for (const lang of ['', ...SUPPORTED_LANGUAGES]) {
+      assert.equal(store.set({ betaTranslateTargetLang: lang }).betaTranslateTargetLang, lang);
+    }
+    store.set({ betaTranslateTargetLang: 'ja' });
     assert.equal(saved.betaThinkingTrigger, 'manual');
     assert.equal(saved.betaComposerPredict, true);
     assert.equal(saved.betaAiModel, longRef);
@@ -723,6 +738,10 @@ test('Beta AI settings default off, validate provider::model refs, and keep outb
       { betaThinkingTranslate: 'yes' },
       { betaActivityTranslate: 'yes' },
       { betaThinkingEngine: 'deepl' },
+      { betaTranslateTargetLang: 'xx' },
+      { betaTranslateTargetLang: 'ja ' },
+      { betaTranslateTargetLang: null },
+      { betaTranslateTargetLang: 123 },
       { betaThinkingDisplay: 'side-by-side' },
       { betaThinkingTrigger: 'hover' },
       { betaComposerPredict: 1 },
@@ -757,6 +776,7 @@ test('Beta AI settings default off, validate provider::model refs, and keep outb
       assert.equal(Object.hasOwn(exported.settings, key), false, `exported settings must exclude ${key}`);
     }
     assert.equal(exported.settings.betaThinkingEngine, 'ai');
+    assert.equal(exported.settings.betaTranslateTargetLang, 'ja');
     assert.equal(exported.settings.betaThinkingDisplay, 'bilingual');
     assert.equal(exported.settings.betaThinkingTrigger, 'manual');
 
@@ -774,12 +794,14 @@ test('Beta AI settings default off, validate provider::model refs, and keep outb
         betaAiTranslateModel: 'prov_123::gpt-4o-mini',
         betaAiPredictModel: 'prov_123::gpt-4.1-mini',
         betaThinkingDisplay: 'bilingual',
-        betaThinkingEngine: 'ai'
+        betaThinkingEngine: 'ai',
+        betaTranslateTargetLang: 'en'
       }
     });
     assert.deepEqual(imported.patch, {
       betaThinkingDisplay: 'bilingual',
-      betaThinkingEngine: 'ai'
+      betaThinkingEngine: 'ai',
+      betaTranslateTargetLang: 'en'
     });
     assert.deepEqual(imported.skippedKeys.sort(), [
       'betaActivityTranslate',

@@ -96,7 +96,7 @@
   <tr>
     <td colspan="2">
       <img src="docs/images/card-ai-assist.png" alt="Bilingual thinking translation and Tab intent prediction" width="100%" />
-      <p>Translates thinking blocks into your UI language (built-in free translation or custom AI models while keeping code blocks intact), and displays inline Tab follow-up suggestions in idle empty composers.</p>
+      <p>Translates thinking blocks into your chosen target language (follows UI language by default, using built-in free translation or custom AI models while keeping code blocks intact), and displays inline Tab follow-up suggestions in idle empty composers.</p>
     </td>
   </tr>
 </table>
@@ -249,8 +249,8 @@ Every option applies live across the 6 categorized tabs in **Powertools -> Setti
 
 | Setting | Default | Description |
 | --- | --- | --- |
-| Thinking translation | Off | Translates thinking blocks via built-in free engine or custom AI model (translated-only or bilingual, optional step summary translation) |
-| Auto-translate new conversation titles | Off | Translates auto-generated non-target-language titles of new conversations without touching history or user edits |
+| Thinking translation | Off | Translates thinking blocks into a selectable target language (follows UI language by default) via built-in free engine or custom AI model (translated-only or bilingual, optional step summary translation) |
+| Auto-translate new conversation titles | Off | Translates auto-generated non-target-language titles of new conversations into the target language (follows UI language by default) without touching history or user edits |
 | Composer intent prediction | Off | Shows inline `Tab` follow-up suggestions in idle empty composers (requires a custom AI model) |
 | Composer prompt enhancer (Beta) | Off | `Alt+Shift+E` draft rewrite using existing custom providers with workspace rule context and one-click restore |
 | Subagents (Powertools) | Off | Delegates local repository tasks via official MCP to local OpenAI Codex or custom providers with per-session isolation, selection quote chips, collapsible tool groups, 4-protocol SSE streaming, and auto-compaction |
