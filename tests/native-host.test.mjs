@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -10,7 +10,7 @@ import { startNativeIntegration } from '../lib/native-host.mjs';
 const origin = 'https://127.0.0.1:54999';
 const fileMethods = ['open', 'openWithList', 'openWith', 'reveal', 'copy', 'path', 'attach'];
 
-async function startHost(t, { evaluateProbe, platform = process.platform, env = {}, settings = {}, translator }) {
+async function startHost(t, { evaluateProbe, platform = process.platform, env = {}, settings = {}, translator, options = {} }) {
   const dataDir = mkdtempSync(join(tmpdir(), 'agy-host-security-'));
   const portFile = join(dataDir, 'DevToolsActivePort');
   const localFile = join(dataDir, 'Downloads sample.png');
@@ -39,6 +39,7 @@ async function startHost(t, { evaluateProbe, platform = process.platform, env = 
     settings: { get: () => ({ enabled: true, fileContextMenu: true, ...settings }) },
     translator,
     parseSessionData: () => ({}),
+    ...options,
     onStatus() {},
     discover: async () => [],
     connect: async () => ({
@@ -67,7 +68,7 @@ async function startHost(t, { evaluateProbe, platform = process.platform, env = 
   });
   await host.ready;
   return {
-    host, calls, localFile, rpc, isClosed: () => closed,
+    host, calls, dataDir, localFile, rpc, isClosed: () => closed,
     async navigate() {
       await receive({ method: 'Runtime.executionContextsCleared' });
       contextId += 1;
@@ -96,6 +97,64 @@ test('Thinking RPC forwards the cache opt-out and native shutdown flushes the tr
   assert.equal(flushes, 0);
   await host();
   assert.equal(flushes, 1);
+});
+
+test('local state revises cached pricing at UTC midnight and sends settings changes without reparsing', async t => {
+  const appDataDir = mkdtempSync(join(tmpdir(), 'agy-host-state-'));
+  const previous = process.env.ANTIGRAVITY_APP_DATA_DIR;
+  process.env.ANTIGRAVITY_APP_DATA_DIR = appDataDir;
+  t.after(() => {
+    if (previous === undefined) delete process.env.ANTIGRAVITY_APP_DATA_DIR;
+    else process.env.ANTIGRAVITY_APP_DATA_DIR = previous;
+    rmSync(appDataDir, { recursive: true, force: true });
+  });
+  const conversationId = 'conv-state';
+  const logs = join(appDataDir, 'brain', conversationId, '.system_generated', 'logs');
+  mkdirSync(logs, { recursive: true });
+  writeFileSync(join(logs, 'transcript.jsonl'), '{}\n');
+
+  const promoTime = Date.parse('2026-11-30T23:59:59Z');
+  t.mock.timers.enable({ apis: ['Date'], now: promoTime });
+  let settings = { enabled: true, pricingMode: 'promo', language: 'en' };
+  const request = { model: 'Gemini 4 Argon (High)', inputTokens: 1_000_000 };
+  let parses = 0;
+  const { rpc, dataDir } = await startHost(t, {
+    evaluateProbe: () => ({ result: { value: { isHub: true } } }),
+    options: {
+      settings: { get: () => ({ ...settings }) },
+      parseSessionData(id) {
+        parses++;
+        return { conversationId: id, requests: [request, { ...request, timestampMs: promoTime }] };
+      }
+    }
+  });
+  const state = knownRev => rpc('state', undefined, { conversationId, knownRev });
+  const first = await state();
+  assert.equal(first.costUsd, 4);
+  assert.equal(parses, 1);
+  assert.equal((await state(first.stateRev)).unchanged, true);
+
+  settings = { ...settings, language: 'zh-CN' };
+  const updated = await state(first.stateRev);
+  assert.equal(updated.settings.language, 'zh-CN');
+  assert.equal(updated.costUsd, 4);
+  assert.notEqual(updated.stateRev, first.stateRev);
+  assert.equal(parses, 1);
+  assert.equal((await state(updated.stateRev)).unchanged, true);
+
+  t.mock.timers.tick(1000);
+  const nextDay = await state(updated.stateRev);
+  assert.equal(nextDay.costUsd, 6);
+  assert.notEqual(nextDay.stateRev, updated.stateRev);
+  assert.equal(parses, 2);
+
+  writeFileSync(join(dataDir, 'pricing.json'), JSON.stringify({
+    rates: [{ model: 'gemini-4-argon', input: 7, cache: 0, output: 0 }]
+  }));
+  const newPricing = await state(nextDay.stateRev);
+  assert.equal(newPricing.costUsd, 14);
+  assert.notEqual(newPricing.stateRev, nextDay.stateRev);
+  assert.equal((await state(newPricing.stateRev)).unchanged, true);
 });
 
 test('CDP retries the hub probe before installing its binding and preserves local attachment after navigation', async t => {
