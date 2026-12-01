@@ -4625,6 +4625,95 @@ test('Powertools Subagents Context Ring, Context/Speed popovers, Codex terminal 
   assert.equal(/[\u00b7\u2022\u2027\u30fb]/.test(ui.collectText(settingsTree)), false);
 });
 
+test('Issue #228 follow-up: custom provider thinking levels match model capabilities and hide unsupported options', async () => {
+  const changes = [];
+  const providers = [
+    {
+      id: 'prov-cpa',
+      name: 'CPA',
+      protocol: 'openai',
+      baseUrl: 'https://relay.example.com/v1',
+      hasApiKey: true,
+      models: [
+        'ais/gemini-3.8-flash',
+        'gemini-4-neon',
+        'gemini-3.8-flash-high',
+        'gpt-4o',
+        'deepseek-v4-flash-vision',
+        'custom-meta-model',
+        'custom-no-think'
+      ],
+      modelMeta: {
+        'custom-meta-model': { contextWindow: 128000, reasoningEfforts: ['low', 'high'], fetchedAt: 1 },
+        'custom-no-think': { contextWindow: 128000, reasoningEfforts: [], fetchedAt: 1 }
+      }
+    }
+  ];
+  const ui = createPanelHarness(
+    null,
+    { enabled: true, externalSubagents: true, externalWorkerTarget: 'prov-cpa::ais/gemini-3.8-flash', externalWorkerEffort: 'xhigh', language: 'zh-CN' },
+    {
+      onChange: patch => changes.push(patch),
+      betaProviders: () => providers,
+      externalWorkers: () => ({ available: false, models: [] }),
+      listExternalWorkers: async () => ({ ok: true, codex: { available: false, models: [] }, providers })
+    }
+  );
+  ui.find(ui.renderSettings(), 'agy-settings-cat-beta').props.onClick();
+  let tree = ui.renderSettings();
+  ui.find(tree, 'agy-setting-externalWorkerTarget').props.onClick();
+  tree = ui.renderSettings();
+
+  // ais/gemini-3.8-flash: supports default/none/low/medium/high, MUST NOT show xhigh (and stale xhigh badge must be hidden!)
+  let pane = ui.find(tree, 'agy-external-effort-pane');
+  for (const lvl of ['default', 'none', 'low', 'medium', 'high']) {
+    assert.ok(ui.find(pane, `agy-setting-externalWorkerEffort-${lvl}`), `gemini-3.8-flash should expose ${lvl}`);
+  }
+  assert.equal(ui.find(pane, 'agy-setting-externalWorkerEffort-xhigh'), null, 'gemini-3.8-flash must NOT expose xhigh');
+  assert.equal(ui.find(tree, 'agy-setting-externalWorkerTarget-effort-badge'), null, 'stale unsupported xhigh badge must NOT show');
+
+  // Select high on gemini-3.8-flash
+  ui.find(pane, 'agy-setting-externalWorkerEffort-high').props.onClick();
+  tree = ui.renderSettings();
+  assert.equal(ui.collectText(ui.find(tree, 'agy-setting-externalWorkerTarget-effort-badge')).trim(), 'High');
+
+  // Switch to gemini-4-neon -> preserves high, exposes default/low/medium/high, hides none and xhigh
+  ui.find(tree, 'agy-setting-externalWorkerTarget-option-prov-cpa::gemini-4-neon').props.onClick();
+  assert.deepEqual({ ...changes.at(-1) }, { externalWorkerTarget: 'prov-cpa::gemini-4-neon' });
+  tree = ui.renderSettings();
+  pane = ui.find(tree, 'agy-external-effort-pane');
+  for (const lvl of ['default', 'low', 'medium', 'high']) {
+    assert.ok(ui.find(pane, `agy-setting-externalWorkerEffort-${lvl}`), `gemini-4-neon should expose ${lvl}`);
+  }
+  assert.equal(ui.find(pane, 'agy-setting-externalWorkerEffort-none'), null);
+  assert.equal(ui.find(pane, 'agy-setting-externalWorkerEffort-xhigh'), null);
+
+  // Switch to fixed-effort alias gemini-3.8-flash-high -> clears effort and shows unsupported notice
+  ui.find(tree, 'agy-setting-externalWorkerTarget-option-prov-cpa::gemini-3.8-flash-high').props.onClick();
+  assert.deepEqual({ ...changes.at(-1) }, { externalWorkerTarget: 'prov-cpa::gemini-3.8-flash-high', externalWorkerEffort: '', externalCodexEffort: '' });
+  tree = ui.renderSettings();
+  assert.ok(ui.find(tree, 'agy-external-effort-unsupported'));
+  assert.equal(ui.find(tree, 'agy-external-effort-list'), null);
+
+  // Non-reasoning gpt-4o and vision-only model -> unsupported
+  for (const model of ['gpt-4o', 'deepseek-v4-flash-vision', 'custom-no-think']) {
+    ui.find(tree, `agy-setting-externalWorkerTarget-option-prov-cpa::${model}`).props.onClick();
+    tree = ui.renderSettings();
+    assert.ok(ui.find(tree, 'agy-external-effort-unsupported'), `${model} must show unsupported state`);
+    assert.equal(ui.find(tree, 'agy-external-effort-list'), null, `${model} must NOT render effort listbox`);
+  }
+
+  // Explicit modelMeta.reasoningEfforts overrides heuristics
+  ui.find(tree, 'agy-setting-externalWorkerTarget-option-prov-cpa::custom-meta-model').props.onClick();
+  tree = ui.renderSettings();
+  pane = ui.find(tree, 'agy-external-effort-pane');
+  assert.ok(ui.find(pane, 'agy-setting-externalWorkerEffort-default'));
+  assert.ok(ui.find(pane, 'agy-setting-externalWorkerEffort-low'));
+  assert.ok(ui.find(pane, 'agy-setting-externalWorkerEffort-high'));
+  assert.equal(ui.find(pane, 'agy-setting-externalWorkerEffort-medium'), null);
+  assert.equal(ui.find(pane, 'agy-setting-externalWorkerEffort-xhigh'), null);
+});
+
 test('Docked Subagent Pane, Native Markdown/ErrorBoundary fallback, Native k0 Collapsible, Native User Bubble, and Escape handling work cleanly', () => {
   const nativeMdCalls = [];
   const k0Calls = [];
