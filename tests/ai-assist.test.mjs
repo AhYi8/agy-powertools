@@ -1335,6 +1335,48 @@ test('maskTechnicalMarkdown and unmaskTechnicalMarkdown are collision-free, pres
   assert.equal(restoredMixed.text, 'Check `foo()` and `bar()` now.');
 });
 
+test('maskTechnicalMarkdown preserves bare filenames and structural code tokens verbatim', () => {
+  const values = [
+    'package.json', 'README.md', 'lib.mjs:42', 'app.ts#L10-L20', 'App.tsx:5:8',
+    'settings.toml', 'go.mod', 'routes.test.ts#L10', 'parse_config', 'MAX_RETRY_COUNT',
+    'retryErrors', 'isBufferedTailFlush', '--force', '--no-ff', '--max-old-space-size',
+    '$ENV_VAR', '$HOME', '%APPDATA%', '@scope/pkg', '@my-scope/pkg.js',
+    'obj.method()', 'fs.statSync(filePath)', 'obj.go()', 'obj.set({ enabled: true })'
+  ];
+  const sample = `Check these: (${values.join(', ')}).`;
+  const { masked, tokens } = maskTechnicalMarkdown(sample);
+  assert.deepEqual(tokens.map(token => token.value), values);
+  assert.equal(masked, `Check these: (${tokens.map(token => token.placeholder).join(', ')}).`);
+  assert.equal(unmaskTechnicalMarkdown(masked, tokens).text, sample);
+
+  const punctuation = maskTechnicalMarkdown('Review README.md. Then install @scope/pkg...');
+  assert.equal(punctuation.masked, 'Review {{0}}. Then install {{1}}...');
+
+  const inlineArgument = 'Call obj.method(`README.md`) with lib/file.ts.';
+  const nested = maskTechnicalMarkdown(inlineArgument);
+  assert.deepEqual(nested.tokens.map(token => token.value), ['`README.md`', 'lib/file.ts']);
+  assert.equal(unmaskTechnicalMarkdown(nested.masked, nested.tokens).text, inlineArgument);
+});
+
+test('maskTechnicalMarkdown leaves ordinary prose and ambiguous dotted words translatable', () => {
+  const prose = 'Checking Summary in Antigravity, e.g. i.e. v2.19.7 done.Next, real-time and end-to-end.';
+  for (const sample of [prose, 'profile.jsonish', 'retryErrors.Next', 'word--force', 'créateCache', 'Dockerfile']) {
+    assert.deepEqual(maskTechnicalMarkdown(sample), { masked: sample, tokens: [] });
+  }
+});
+
+test('shouldSkipTranslation retains short foreign prose around protected code', () => {
+  for (const sample of [
+    'Update package.json and fix retryErrors', 'Check README.md and retryErrors.',
+    'Fix parse_config', 'Fix 文件 retryErrors', 'שלום package.json'
+  ]) {
+    assert.equal(shouldSkipTranslation(sample, 'zh-CN'), false, sample);
+  }
+  assert.equal(shouldSkipTranslation('Die check.json', 'en'), false);
+  assert.equal(shouldSkipTranslation('package.json --force', 'zh-CN'), true);
+  assert.equal(shouldSkipTranslation('package.json --force retryErrors', 'zh-CN'), true);
+});
+
 test('shouldSkipTranslation skips empty, code-only, symbol-only, and same-language text while translating foreign text', () => {
   assert.equal(shouldSkipTranslation('', 'zh-CN'), true);
   assert.equal(shouldSkipTranslation('   \n\t  ', 'zh-CN'), true);
@@ -1374,6 +1416,24 @@ test('shouldSkipTranslation skips empty, code-only, symbol-only, and same-langua
   assert.equal(shouldSkipTranslation('กำลังตรวจสอบการตั้งค่า API และ JSON สำหรับพร็อกซี', 'th'), true);
   assert.equal(shouldSkipTranslation('Let us inspect the proxy settings carefully.', 'th'), false);
   assert.equal(shouldSkipTranslation('กำลังตรวจสอบการตั้งค่าพร็อกซี', 'en'), false);
+});
+
+test('free translation sends placeholders and restores bare technical tokens', async () => {
+  const requests = [];
+  const translator = createThinkingTranslator({
+    dataDir: null,
+    fetcher: async (_url, { body }) => {
+      const [[[source]]] = JSON.parse(body);
+      requests.push(source);
+      return makeJsonResponse([['更新 {{0}} 并修复 {{1}}。']]);
+    }
+  });
+  const result = await translator.translate({
+    text: 'Update package.json and fix retryErrors.', targetLang: 'zh-CN', engine: 'free'
+  });
+  assert.deepEqual(requests, ['Update {{0}} and fix {{1}}.']);
+  assert.equal(result.skipped, false);
+  assert.equal(result.text, '更新 package.json 并修复 retryErrors。');
 });
 
 test('translateGoogleHtml, translateGoogleGtx, and translateMicrosoftEdge format requests properly and unescape HTML once', async () => {
