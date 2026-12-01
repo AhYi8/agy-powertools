@@ -7203,6 +7203,70 @@ test('native-ui lazy-loads Beta AI only when a Beta toggle is enabled and dispos
   assert.equal(disposeCalls, 2);
 });
 
+test('mountBetaAi scopes isTurnRunning to the current conversation so background turns do not lock the composer', async () => {
+  const p = page(true);
+  let mountedArgs = null;
+  let env = null;
+  const execByConv = {
+    'conv-idle': { conversationId: 'conv-idle', status: 1, terminationReason: 1 },
+    'conv-bg': { conversationId: 'conv-bg', status: 2 }
+  };
+  let runningIds = ['conv-bg'];
+  const stored = { enabled: true, betaComposerPredict: true, language: 'zh-CN' };
+
+  p.context.location.pathname = '/c/conv-idle';
+  p.context.__agyPanels = value => { env = value; return { Page: () => null, Sidebar: () => null, dispose() {} }; };
+  p.context.__agyNativeAdapter.installPage = () => true;
+  p.context.__agyNativeAdapter.executionState = cid => execByConv[cid] ?? null;
+  p.context.__agyNativeAdapter.runningConversationIds = () => runningIds;
+  p.context.__agyInitialSettings = { ...stored };
+  p.context.__agyBetaAi = {
+    mountBetaAi(args) {
+      mountedArgs = args;
+      return { sync() {}, dispose() {} };
+    }
+  };
+  p.context.__agyPowertoolsHost = raw => {
+    const req = JSON.parse(raw);
+    queueMicrotask(() => {
+      if (req.method === 'settings.get') {
+        p.context.__agyPowertoolsReceive(req.id, { ...stored });
+      } else {
+        p.context.__agyPowertoolsReceive(req.id, { ok: true });
+      }
+    });
+  };
+
+  vm.runInContext(source, p.context);
+  try {
+    await new Promise(r => setImmediate(r));
+    await new Promise(r => setImmediate(r));
+
+    assert.ok(mountedArgs, 'Beta AI should mount when intent prediction is enabled');
+    assert.equal(env.isTurnRunning(), true, 'global checks should see the background turn');
+    assert.equal(mountedArgs.isTurnRunning(), false, 'the current idle conversation should stay available');
+
+    p.context.location.pathname = '/';
+    assert.equal(env.isTurnRunning(), true);
+    assert.equal(mountedArgs.isTurnRunning(), false, 'a new conversation should stay available');
+
+    p.context.location.pathname = '/c/conv-bg';
+    assert.equal(mountedArgs.isTurnRunning(), true, 'the current conversation has an active execution');
+
+    p.context.location.pathname = '/c/conv-unhydrated';
+    runningIds = ['conv-bg', 'conv-unhydrated'];
+    assert.equal(mountedArgs.isTurnRunning(), true, 'running IDs should cover missing execution state');
+    runningIds = ['conv-bg'];
+    assert.equal(mountedArgs.isTurnRunning(), false);
+
+    execByConv['conv-idle'] = { conversationId: 'conv-bg', status: 2 };
+    p.context.location.pathname = '/c/conv-idle';
+    assert.equal(mountedArgs.isTurnRunning(), false, 'execution state from another conversation should be ignored');
+  } finally {
+    p.context.__agyPowertools.dispose();
+  }
+});
+
 test('Settings Advanced 6th category tab renders inline Beta tags, dropdowns, custom provider modal, unified model assignment, and bilingual search with zero middle dots', async () => {
   const panelsCode = readFileSync(new URL('../lib/native-panels.js', import.meta.url), 'utf8');
   const i18nCode = readFileSync(new URL('../lib/native-i18n.js', import.meta.url), 'utf8');
@@ -13406,4 +13470,299 @@ test('Office Preview lazy-loads for active Office tabs and follows native clicks
   assert.ok(pendingFollowup);
   p.context.__agyPowertools.dispose();
   assert.ok(clearedTimerIds.includes(pendingFollowup[0]));
+});
+
+test('Issue #254: ComposerHalo renders subtle closed full-perimeter track behind partial and empty rings and omits it when full', async () => {
+  const renderQuotaHalo = async remainingFraction => {
+    const p = page(true);
+    const renderedTrees = [];
+    const card = {
+      children: [], isConnected: true, firstChild: null,
+      getBoundingClientRect() { return { width: 640, height: 104 }; },
+      insertBefore(node, before) {
+        const idx = this.children.indexOf(node);
+        if (idx >= 0) this.children.splice(idx, 1);
+        node.isConnected = true;
+        if (before && this.children.includes(before)) this.children.splice(this.children.indexOf(before), 0, node);
+        else this.children.push(node);
+        this.firstChild = this.children[0] || null;
+        for (let i = 0; i < this.children.length; i++) this.children[i].nextSibling = this.children[i + 1] || null;
+      }
+    };
+    const model = {
+      isConnected: true,
+      textContent: 'Gemini 4 Neon',
+      parentElement: { children: [], insertBefore() {} },
+      nextSibling: null,
+      closest: sel => (sel === '.surface-composer-card' ? card : null)
+    };
+    p.context.getComputedStyle = el => (el === card ? { borderRadius: '20px', display: 'flex' } : { display: 'flex', color: 'rgb(66, 133, 244)' });
+    p.context.React.createElement = (type, props, ...children) => ({ type, props: props || {}, children });
+    p.context.React.Fragment = 'fragment';
+    p.context.React.useRef = init => ({ current: init });
+    p.context.React.useId = () => ':r-halo-track:';
+    p.context.React.useState = init => [typeof init === 'function' ? init() : init, () => {}];
+    p.context.React.useEffect = fn => { fn(); };
+    p.context.__agyNativeAdapter.wrap = el => el;
+    p.context.ReactDOM = {
+      createRoot(mount) {
+        return {
+          render(tree) { if (mount.dataset?.agyPowertoolsRoot === 'quota-halo') renderedTrees.push(tree); },
+          unmount() {}
+        };
+      }
+    };
+    p.document.querySelectorAll = sel => (sel === '[data-testid="model-selector-trigger"]' ? [model] : []);
+    p.context.__agyNativeAdapter.composerCascadeId = () => 'conv-halo-254';
+    p.context.__agyNativeAdapter.executionState = () => null;
+    p.context.__agyNativeAdapter.service = () => ({
+      retrieveUserQuotaSummary: async () => ({
+        response: { groups: [{ displayName: 'Gemini Models', buckets: [{ bucketId: 'g-5h', window: '5h', remainingFraction }] }] }
+      })
+    });
+    const settings = { enabled: true, composerQuotaHalo: true, composerWorkingBeam: false };
+    p.context.__agyInitialSettings = { ...settings };
+    p.context.__agyPowertoolsHost = raw => {
+      const req = JSON.parse(raw);
+      queueMicrotask(() => p.context.__agyPowertoolsReceive(req.id, req.method === 'settings.get' ? settings : {}));
+    };
+    vm.runInContext(source, p.context);
+    await new Promise(r => setTimeout(r, 30));
+
+    const renderNode = node => {
+      if (!node || typeof node !== 'object') return node;
+      if (Array.isArray(node)) return node.map(renderNode);
+      if (typeof node.type === 'function') {
+        const states = [];
+        let idx = 0;
+        const prevState = p.context.React.useState;
+        const prevEffect = p.context.React.useEffect;
+        p.context.React.useState = init => {
+          const i = idx++;
+          if (!(i in states)) states[i] = typeof init === 'function' ? init() : init;
+          return [states[i], v => { states[i] = typeof v === 'function' ? v(states[i]) : v; }];
+        };
+        p.context.React.useEffect = fn => { fn(); };
+        try {
+          let out = node.type({ ...node.props, children: node.children });
+          idx = 0;
+          p.context.React.useEffect = () => {};
+          out = node.type({ ...node.props, children: node.children });
+          return renderNode(out);
+        } finally {
+          p.context.React.useState = prevState;
+          p.context.React.useEffect = prevEffect;
+        }
+      }
+      return { ...node, children: (Array.isArray(node.children) ? node.children : [node.children]).map(renderNode) };
+    };
+    const findById = (node, id) => {
+      if (!node || typeof node !== 'object') return null;
+      if (Array.isArray(node)) { for (const x of node) { const r = findById(x, id); if (r) return r; } return null; }
+      if (node.props?.['data-testid'] === id) return node;
+      return findById(node.children, id);
+    };
+
+    try {
+      const styleText = p.nodes[0]?.textContent || '';
+      const tree = renderNode(renderedTrees.at(-1));
+      const svg = findById(tree, 'agy-composer-quota-halo');
+      return { svg, styleText };
+    } finally {
+      p.context.__agyPowertools.dispose();
+    }
+  };
+
+  // 1. Partially depleted quota (85%): closed full-perimeter track sits behind glow + active stroke with matching geometry
+  const partial = await renderQuotaHalo(0.85);
+  assert.ok(partial.svg, 'Expected quota halo SVG at 85%');
+  assert.equal(partial.svg.props['data-percent'], '85');
+  assert.match(partial.styleText, /\.agy-quota-halo-track\{stroke:color-mix\(in srgb,var\(--foreground,#888\) 12%,transparent\);transition:opacity 260ms ease\}/);
+  assert.match(partial.styleText, /\.dark \.agy-quota-halo-track\{stroke:color-mix\(in srgb,var\(--foreground,#888\) 14%,transparent\)\}/);
+  assert.match(partial.styleText, /@media\(prefers-reduced-motion:reduce\)\{[^\n]*\.agy-quota-halo-track[^\n]*transition:none\}/);
+
+  const partialPaths = (partial.svg.children || []).filter(c => c && c.type === 'path');
+  const partialTrackIdx = partialPaths.findIndex(n => n.props?.className === 'agy-quota-halo-track');
+  const partialGlowIdx = partialPaths.findIndex(n => n.props?.className === 'agy-quota-halo-glow');
+  const partialStrokeIdx = partialPaths.findIndex(n => n.props?.className === 'agy-quota-halo-stroke');
+  assert.equal(partialTrackIdx, 0, 'Track path must render first behind glow and stroke');
+  assert.ok(partialGlowIdx > partialTrackIdx && partialStrokeIdx > partialGlowIdx, 'Order must be track -> glow -> stroke');
+
+  const partialTrack = partialPaths[partialTrackIdx];
+  const partialStroke = partialPaths[partialStrokeIdx];
+  assert.equal(partialTrack.props.fill, 'none');
+  assert.equal(partialTrack.props.strokeWidth, partialStroke.props.strokeWidth);
+  assert.equal(partialTrack.props.strokeDasharray, undefined);
+  assert.equal(partialTrack.props.d, `${partialStroke.props.d} Z`, 'Track must be the closed full-perimeter version of the active stroke path');
+  assert.equal(partialStroke.props.strokeDasharray, '85.00 100');
+  assert.equal(partialStroke.props.strokeDashoffset, -15);
+
+  // 2. Full quota (100% / >= 99.8%): omits redundant track and renders clean full closed stroke
+  const full = await renderQuotaHalo(1);
+  assert.ok(full.svg, 'Expected quota halo SVG at 100%');
+  assert.equal(full.svg.props['data-percent'], '100');
+  const fullPaths = (full.svg.children || []).filter(c => c && c.type === 'path');
+  assert.equal(fullPaths.filter(n => n.props?.className === 'agy-quota-halo-track').length, 0, 'Full halo must omit redundant track');
+  const fullStroke = fullPaths.find(n => n.props?.className === 'agy-quota-halo-stroke');
+  assert.ok(fullStroke && fullStroke.props.d.endsWith(' Z'));
+  assert.equal(fullStroke.props.strokeDasharray, undefined);
+
+  // 3. Empty quota (0% / <= 0.4%): renders subtle closed full-perimeter track behind dashed empty stroke without glow
+  const empty = await renderQuotaHalo(0);
+  assert.ok(empty.svg, 'Expected quota halo SVG at 0%');
+  assert.equal(empty.svg.props['data-percent'], '0');
+  const emptyPaths = (empty.svg.children || []).filter(c => c && c.type === 'path');
+  assert.deepEqual(emptyPaths.map(n => n.props?.className), ['agy-quota-halo-track', 'agy-quota-halo-stroke']);
+  assert.equal(emptyPaths[0].props.d, emptyPaths[1].props.d);
+  assert.equal(emptyPaths[0].props.d.endsWith(' Z'), true);
+  assert.equal(emptyPaths[1].props.strokeDasharray, '4 4');
+});
+
+test('Issue #250: autoSwitchQuotaGroup filters both 5% forced verification and depletion auto-switch across any, gemini, claude, and active modes', async t => {
+  async function createHarness({ autoSwitchQuotaGroup = 'any', model = 'Gemini 4 Neon', geminiFrac = 0.8, claudeFrac = 0.8 } = {}) {
+    const p = page(true);
+    p.context.location.pathname = '/c/conv-qgroup';
+    const intervalCbs = [];
+    p.context.setInterval = (cb, ms) => { intervalCbs.push({ cb, ms }); return intervalCbs.length; };
+    let execState = { conversationId: 'conv-qgroup', status: 1 };
+    let fakeNow = 1_795_700_000_000;
+    let curModel = model;
+    let curGemini = geminiFrac;
+    let curClaude = claudeFrac;
+    const quotaCalls = [];
+    const candidateCalls = [];
+    const options = { enabled: true, multiAccount: true, autoSwitchAccount: true, autoSwitchQuotaGroup };
+    const cand = { id: 'acct-b', email: 'bob@example.com', name: 'Bob', hasCredential: true, disabled: false, groups: [] };
+    const accounts = { activeId: 'acct-a', accounts: [{ id: 'acct-a', email: 'alice@example.com', hasCredential: true }, cand] };
+    p.context.Date = class extends Date {
+      static now() { return fakeNow; }
+    };
+    p.context.__agyNativeAdapter.installPage = () => true;
+    p.context.__agyPanels = () => ({ Page: () => null, dispose() {} });
+    p.context.__agyNativeAdapter.executionState = () => execState;
+    p.context.__agyNativeAdapter.capabilities = () => ({ email: 'alice@example.com', name: 'Alice', model: curModel });
+    p.context.__agyNativeAdapter.service = () => ({
+      retrieveUserQuotaSummary: opts => {
+        quotaCalls.push({ ...opts });
+        return Promise.resolve({
+          response: {
+            groups: [
+              { displayName: 'Gemini Models', buckets: [{ bucketId: 'gemini-5h', window: '5h', remainingFraction: curGemini, resetTimeMs: fakeNow + 3600_000 }] },
+              { displayName: 'Claude and GPT models', buckets: [{ bucketId: '3p-5h', window: '5h', remainingFraction: curClaude, resetTimeMs: fakeNow + 3600_000 }] }
+            ]
+          }
+        });
+      }
+    });
+    p.context.__agyPowertoolsHost = raw => {
+      const req = JSON.parse(raw);
+      queueMicrotask(() => {
+        if (req.method === 'settings.get') p.context.__agyPowertoolsReceive(req.id, options);
+        else if (req.method === 'state') p.context.__agyPowertoolsReceive(req.id, { conversationId: 'conv-qgroup', turns: [], requests: [] });
+        else if (req.method === 'accounts.list' || req.method === 'accounts.syncActive') p.context.__agyPowertoolsReceive(req.id, accounts);
+        else if (req.method === 'accounts.autoSwitchCandidate') {
+          candidateCalls.push({ depletedGroupKey: req.depletedGroupKey, activeModel: req.activeModel, autoSwitchQuotaGroup: req.autoSwitchQuotaGroup });
+          p.context.__agyPowertoolsReceive(req.id, { candidate: cand, candidates: [cand], cooldownRemainingMs: 0 });
+        } else {
+          p.context.__agyPowertoolsReceive(req.id, { ok: true });
+        }
+      });
+    };
+    p.context.__agyInitialSettings = options;
+    vm.runInContext(source, p.context);
+    t.after(() => p.context.__agyPowertools.dispose());
+    const flush = async () => {
+      await new Promise(resolve => setImmediate(resolve));
+      await new Promise(resolve => setImmediate(resolve));
+    };
+    await flush();
+    const tick = async (ms = 0, running = false) => {
+      fakeNow += ms;
+      execState = { conversationId: 'conv-qgroup', status: running ? 2 : 1, notFullyIdle: false };
+      intervalCbs.find(i => i.ms === 2000).cb();
+      await flush();
+    };
+    return {
+      quotaCalls,
+      candidateCalls,
+      tick,
+      setModel: m => { curModel = m; },
+      setQuotas: ({ gemini, claude }) => {
+        if (gemini !== undefined) curGemini = gemini;
+        if (claude !== undefined) curClaude = claude;
+      }
+    };
+  }
+
+  // 1. Default 'any': depleted Claude triggers auto-switch even when active model is Gemini
+  const anyH = await createHarness({ autoSwitchQuotaGroup: 'any', model: 'Gemini 4 Neon', geminiFrac: 0.9, claudeFrac: 0 });
+  assert.equal(anyH.candidateCalls.length, 1);
+  assert.deepEqual(anyH.candidateCalls[0], {
+    depletedGroupKey: 'claude',
+    activeModel: 'Gemini 4 Neon',
+    autoSwitchQuotaGroup: 'any'
+  });
+
+  // 2. 'gemini': low/depleted Claude (3p) NEVER triggers 5% forced verification OR auto-switch;
+  //    depleted Gemini DOES trigger verification & switches with activeModel: '' even when UI model is Claude!
+  const gemH = await createHarness({ autoSwitchQuotaGroup: 'gemini', model: 'Claude Opus 5.5', geminiFrac: 0.85, claudeFrac: 0.03 });
+  assert.equal(gemH.candidateCalls.length, 0);
+  await gemH.tick(1000, true);
+  await gemH.tick(1000, false);
+  assert.equal(gemH.quotaCalls.some(c => c.forceRefresh === true), false, 'gemini mode must not force-verify when only Claude is <= 5%');
+  gemH.setQuotas({ gemini: 0.85, claude: 0 });
+  await gemH.tick(65_000, false);
+  assert.equal(gemH.candidateCalls.length, 0, 'gemini mode must ignore depleted Claude group');
+  gemH.setQuotas({ gemini: 0.04, claude: 0 });
+  await gemH.tick(65_000, false);
+  await gemH.tick(1000, true);
+  gemH.setQuotas({ gemini: 0, claude: 0.9 });
+  await gemH.tick(1000, false);
+  assert.equal(gemH.quotaCalls.some(c => c.forceRefresh === true), true, 'gemini mode must force-verify when Gemini is <= 5%');
+  assert.equal(gemH.candidateCalls.length, 1);
+  assert.deepEqual(gemH.candidateCalls[0], {
+    depletedGroupKey: 'gemini',
+    activeModel: '',
+    autoSwitchQuotaGroup: 'gemini'
+  });
+
+  // 3. 'claude': low/depleted Gemini NEVER triggers 5% forced verification OR auto-switch;
+  //    depleted Claude DOES trigger verification & switches with activeModel: '' even when UI model is Gemini!
+  const claudeH = await createHarness({ autoSwitchQuotaGroup: 'claude', model: 'Gemini 4 Neon', geminiFrac: 0.02, claudeFrac: 0.85 });
+  assert.equal(claudeH.candidateCalls.length, 0);
+  await claudeH.tick(1000, true);
+  await claudeH.tick(1000, false);
+  assert.equal(claudeH.quotaCalls.some(c => c.forceRefresh === true), false, 'claude mode must not force-verify when only Gemini is <= 5%');
+  claudeH.setQuotas({ gemini: 0, claude: 0.85 });
+  await claudeH.tick(65_000, false);
+  assert.equal(claudeH.candidateCalls.length, 0, 'claude mode must ignore depleted Gemini group');
+  claudeH.setQuotas({ gemini: 0.9, claude: 0.03 });
+  await claudeH.tick(65_000, false);
+  await claudeH.tick(1000, true);
+  claudeH.setQuotas({ gemini: 0.9, claude: 0 });
+  await claudeH.tick(1000, false);
+  assert.equal(claudeH.quotaCalls.some(c => c.forceRefresh === true), true, 'claude mode must force-verify when Claude is <= 5%');
+  assert.equal(claudeH.candidateCalls.length, 1);
+  assert.deepEqual(claudeH.candidateCalls[0], {
+    depletedGroupKey: 'claude',
+    activeModel: '',
+    autoSwitchQuotaGroup: 'claude'
+  });
+
+  // 4. 'active': triggers verification & switch ONLY when the currently selected model's group depletes
+  const actH = await createHarness({ autoSwitchQuotaGroup: 'active', model: 'Gemini 4 Neon', geminiFrac: 0.85, claudeFrac: 0 });
+  assert.equal(actH.candidateCalls.length, 0, 'active mode on Gemini must ignore depleted Claude');
+  await actH.tick(1000, true);
+  await actH.tick(1000, false);
+  assert.equal(actH.quotaCalls.some(c => c.forceRefresh === true), false, 'active mode on Gemini must not force-verify when only Claude is depleted');
+  actH.setModel('Claude Opus 5.5');
+  await actH.tick(1000, true);
+  await actH.tick(1000, false);
+  assert.equal(actH.quotaCalls.some(c => c.forceRefresh === true), true, 'active mode on Claude must force-verify when Claude is depleted');
+  assert.equal(actH.candidateCalls.length, 1);
+  assert.deepEqual(actH.candidateCalls[0], {
+    depletedGroupKey: 'claude',
+    activeModel: 'Claude Opus 5.5',
+    autoSwitchQuotaGroup: 'active'
+  });
 });
