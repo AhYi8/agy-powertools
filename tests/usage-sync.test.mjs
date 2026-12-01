@@ -584,6 +584,9 @@ for (const change of ['disabling sync', 'enabling privacy', 'excluding CLI usage
     const originalWrite = fsPromises.writeFile;
     const writes = [];
     const rename = t.mock.method(fsPromises, 'rename');
+    const deviceFilePrefix = join(syncDir, 'device-');
+    const publishedSnapshots = () => rename.mock.calls.filter(({ arguments: [, target] }) =>
+      target.startsWith(deviceFilePrefix) && target.endsWith('.json'));
     const write = t.mock.method(fsPromises, 'writeFile', async (path, contents, options) => {
       await originalWrite(path, contents, options);
       if (!path.startsWith(syncDir) || !path.endsWith('.tmp')) return;
@@ -640,12 +643,12 @@ for (const change of ['disabling sync', 'enabling privacy', 'excluding CLI usage
         assert.equal(result.status.enabled, false);
         assert.equal(result.status.lastSyncedAtMs, 0);
         assert.equal(writes.length, 1);
-        assert.equal(rename.mock.callCount(), 0);
+        assert.equal(publishedSnapshots().length, 0);
         assert.deepEqual(files, []);
       } else {
         assert.equal(result.ok, true);
         assert.equal(writes.length, 2);
-        assert.equal(rename.mock.callCount(), 1, 'only the snapshot using current settings may be published');
+        assert.equal(publishedSnapshots().length, 1, 'only the snapshot using current settings may be published');
         assert.deepEqual(files, [`device-${result.status.deviceId}.json`]);
         const snapshot = JSON.parse(readFileSync(join(syncDir, files[0]), 'utf8'));
         if (change === 'enabling privacy') {

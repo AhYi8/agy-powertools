@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -10,7 +10,7 @@ import vm from 'node:vm';
 import { parseChecklist } from '../lib/progress.mjs';
 import { createPricingStore, estimateCost, parseOfficialPricing, parsePartnerPricing, resolveRate } from '../lib/pricing.mjs';
 import { createQuotaTracker } from '../lib/quota.mjs';
-import { requestEvents, resolveUsageDataDirs, usageDashboard } from '../lib/analytics.mjs';
+import { flushPendingAnalyticsWrites, requestEvents, resolveUsageDataDirs, usageDashboard } from '../lib/analytics.mjs';
 import { classifyCheckpoint, readDatabase } from '../lib/database.mjs';
 import { annotateCacheAnomalies, robustPeakTps, summarizeRequests } from '../lib/dashboard.mjs';
 import { startNativeIntegration } from '../lib/native-host.mjs';
@@ -1281,6 +1281,98 @@ test('workspace metadata extraction handles file/vscode-remote URIs, Windows pat
     assert.equal(persisted.files['conv-proj.db'].events[0].projectPath, '/work/projects/demo-repo');
     assert.equal(readDatabase(profile, 'conv-legacy', { force: true }).workspace, null);
   } finally {
+    rmSync(profile, { recursive: true, force: true });
+    rmSync(otherProfile, { recursive: true, force: true });
+  }
+});
+
+test('usageDashboard drains chunked DB and archive writes and preserves newer snapshots', async t => {
+  const profile = mkdtempSync(join(tmpdir(), 'agy-async-harden-'));
+  const otherProfile = mkdtempSync(join(tmpdir(), 'agy-async-harden-other-'));
+  const pluginDataDir = join(profile, 'plugin_data', 'agy-powertools');
+  const readDbCache = () => JSON.parse(readFileSync(join(pluginDataDir, 'db-events-cache.json'), 'utf8'));
+  const readArchive = () => JSON.parse(readFileSync(join(pluginDataDir, 'usage-history-cache.json'), 'utf8'));
+  const options = { includeCli: false, maxAgeMs: 0 };
+  const scan = opts => usageDashboard(profile, { ...options, ...opts });
+  let now = Date.now();
+  const baseSec = Math.floor(now / 1000) - 3600;
+  t.mock.method(Date, 'now', () => now);
+  function addBatch(start, count = 10) {
+    for (let i = start; i < start + count; i++) {
+      const sec = baseSec + 10 + i;
+      const path = writeSyntheticConversationDb(profile, `conv-batch-${i}`, { requestId: `req-batch-${i}`, inTok: 200 + i, sec });
+      utimesSync(path, sec, sec);
+    }
+  }
+  try {
+    const seedDb = writeSyntheticConversationDb(profile, 'conv-seed', { requestId: 'req-seed', inTok: 100, sec: baseSec });
+    utimesSync(seedDb, baseSec, baseSec);
+    assert.equal(scan().totalRequests, 1);
+
+    // Switching profiles invalidates a write scheduled in the current turn.
+    addBatch(0);
+    assert.equal(scan().totalRequests, 11);
+    usageDashboard(otherProfile, options);
+    await flushPendingAnalyticsWrites({ timeoutMs: 0 });
+    assert.equal(readDbCache().version, 4);
+    assert.deepEqual(Object.keys(readDbCache().files), ['conv-seed.db']);
+
+    addBatch(10, 40);
+    assert.equal(scan().totalRequests, 51);
+    assert.equal(Object.keys(readDbCache().files).length, 1);
+    await flushPendingAnalyticsWrites({ timeoutMs: 0 });
+    assert.equal(Object.keys(readDbCache().files).length, 51);
+    assert.equal(readDbCache().files['conv-batch-49.db'].events[0].id, 'req-batch-49');
+
+    // Schedule A, publish B synchronously, and queue C before A has finished.
+    now += 301_000;
+    addBatch(50);
+    scan();
+    assert.equal(Object.keys(readDbCache().files).length, 51);
+    assert.equal(readArchive().some(event => event.id === 'req-batch-59'), false);
+    writeSyntheticConversationDb(profile, 'conv-seed', { requestId: 'req-seed-forced', inTok: 999, sec: baseSec });
+    utimesSync(seedDb, baseSec, baseSec);
+    scan({ force: true });
+    assert.equal(readDbCache().files['conv-seed.db'].events[0].id, 'req-seed-forced');
+    assert.equal(readArchive().some(event => event.id === 'req-seed-forced'), true);
+    now += 301_000;
+    addBatch(60);
+    assert.equal(scan().totalRequests, 71);
+    assert.equal(Object.keys(readDbCache().files).length, 61);
+    assert.equal(readArchive().some(event => event.id === 'req-batch-69'), false);
+    await flushPendingAnalyticsWrites({ timeoutMs: 0 });
+    const afterForceRace = readDbCache();
+    assert.equal(Object.keys(afterForceRace.files).length, 71);
+    assert.equal(afterForceRace.files['conv-seed.db'].events[0].inputTokens, 999);
+    assert.equal(afterForceRace.files['conv-batch-69.db'].events[0].id, 'req-batch-69');
+    assert.equal(readArchive().some(event => event.id === 'req-batch-69'), true);
+
+    // A later change below the batch threshold remains dirty when an older snapshot commits.
+    addBatch(70);
+    scan();
+    addBatch(80, 1);
+    scan();
+    await flushPendingAnalyticsWrites({ timeoutMs: 0 });
+    assert.equal(readDbCache().files['conv-batch-80.db'], undefined);
+    now += 301_000;
+    scan();
+    await flushPendingAnalyticsWrites({ timeoutMs: 0 });
+    assert.equal(readDbCache().files['conv-batch-80.db'].events[0].id, 'req-batch-80');
+    assert.deepEqual(readdirSync(pluginDataDir).filter(name => name.endsWith('.tmp')), []);
+
+    // Preserve a DB deleted before its events reached the history cache.
+    addBatch(81, 1);
+    scan();
+    rmSync(join(profile, 'conversations', 'conv-batch-81.db'));
+    assert.equal(scan().requests.some(r => r.id === 'req-batch-81'), true);
+    usageDashboard(otherProfile, options);
+    assert.equal(scan().requests.some(r => r.id === 'req-batch-81'), true);
+
+    const mainSrc = readFileSync(new URL('../sidecars/inspector/main.mjs', import.meta.url), 'utf8');
+    assert.match(mainSrc, /destroyProxyPools\(\);\s*await flushPendingAnalyticsWrites\(\{ timeoutMs: 2000 \}\)/);
+    assert.match(mainSrc, /serveRuntime\([\s\S]*stop:\s*stopWithFlush/);
+  } finally {
+    await flushPendingAnalyticsWrites({ timeoutMs: 0 });
     rmSync(profile, { recursive: true, force: true });
     rmSync(otherProfile, { recursive: true, force: true });
   }
