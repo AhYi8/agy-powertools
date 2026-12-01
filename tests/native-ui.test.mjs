@@ -7459,17 +7459,19 @@ test('Settings Advanced 6th category tab renders inline Beta tags, dropdowns, cu
   const assistSec = betaVpSections.find(n => n.props.title === '辅助与代理');
   assert.ok(translateSec && assistSec, 'Translation and Assistance & agents groups must render');
   assert.ok(findById(translateSec, 'agy-setting-row-betaThinkingTranslate'));
+  assert.ok(findById(translateSec, 'agy-setting-row-betaActivityTranslate'));
   assert.ok(findById(translateSec, 'agy-setting-row-betaSidebarTitleTranslate'));
   assert.ok(findById(assistSec, 'agy-setting-row-betaComposerPredict'));
   assert.ok(findById(assistSec, 'agy-setting-row-externalSubagents'));
   assert.equal(findAll(assistSec, n => n !== assistSec && n.type === 'section').length, 0, 'ExternalSubagentsSection must not render a redundant inner section heading');
-  for (const rowId of ['agy-setting-row-betaThinkingTranslate', 'agy-setting-row-betaSidebarTitleTranslate', 'agy-setting-row-betaComposerPredict', 'agy-setting-row-externalSubagents']) {
+  for (const rowId of ['agy-setting-row-betaThinkingTranslate', 'agy-setting-row-betaActivityTranslate', 'agy-setting-row-betaSidebarTitleTranslate', 'agy-setting-row-betaComposerPredict', 'agy-setting-row-externalSubagents']) {
     const row = findById(tree, rowId);
     assert.ok(row, `${rowId} must render`);
     const labelText = collectText(row.props.label).replace(/\(Beta\)/g, '').trim();
     assert.equal(zhHeadings.includes(labelText), false, `Section heading must not duplicate toggle title "${labelText}"`);
   }
   assert.match(collectText(findById(tree, 'agy-setting-row-betaThinkingTranslate')), /思维过程翻译.*\(Beta\)/);
+  assert.match(collectText(findById(tree, 'agy-setting-row-betaActivityTranslate')), /同步翻译步骤与命令摘要.*\(Beta\)/);
   assert.match(collectText(findById(tree, 'agy-setting-row-betaSidebarTitleTranslate')), /新会话标题自动翻译.*\(Beta\)/);
   assert.match(collectText(findById(tree, 'agy-setting-row-betaComposerPredict')), /输入框意图预测.*\(Beta\)/);
   assert.match(collectText(findById(tree, 'agy-setting-row-externalSubagents')), /子智能体 \(Powertools\).*\(Beta\)/);
@@ -14322,6 +14324,77 @@ test('Composer telemetry polish: <0.1% label, logarithmic SpeedIcon dial, thinki
   const subSpdTrigger = findAll(subTree, n => n.props?.['data-testid'] === 'agy-subagent-speed-stats-trigger')[0];
   assert.ok(collectText(subCtxTrigger).includes('≈6%'));
   assert.ok(collectText(subSpdTrigger).includes('140 tok/s'));
+
+  p.context.__agyPowertools.dispose();
+});
+
+test('Issue #271 native-ui: enabling only betaActivityTranslate lazy-loads native-beta-ai.js and disposes cleanly on disable', async () => {
+  const p = page(true);
+  const hostCalls = [];
+  let mountedArgs = null;
+  let syncCalls = 0;
+  let disposeCalls = 0;
+  let stored = {
+    enabled: true,
+    betaThinkingTranslate: false,
+    betaActivityTranslate: false,
+    betaThinkingTrigger: 'manual',
+    betaComposerPredict: false,
+    betaPromptEnhance: false,
+    language: 'zh-CN'
+  };
+  let env = null;
+
+  p.context.__agyPanels = value => { env = value; return { Page: () => null, Sidebar: () => null, dispose() {} }; };
+  p.context.__agyNativeAdapter.installPage = () => true;
+  p.context.__agyInitialSettings = { ...stored };
+  p.context.__agyPowertoolsHost = raw => {
+    const req = JSON.parse(raw);
+    hostCalls.push(req);
+    queueMicrotask(() => {
+      if (req.method === 'settings.get') {
+        p.context.__agyPowertoolsReceive(req.id, { ...stored });
+      } else if (req.method === 'settings.set') {
+        stored = { ...stored, ...req.settings };
+        p.context.__agyPowertoolsReceive(req.id, { ...stored });
+      } else if (req.method === 'beta.ensureLoaded') {
+        p.context.__agyBetaAi = {
+          mountBetaAi(args) {
+            mountedArgs = args;
+            return {
+              sync() { syncCalls++; },
+              dispose() { disposeCalls++; }
+            };
+          }
+        };
+        p.context.__agyPowertoolsReceive(req.id, { ok: true });
+      } else {
+        p.context.__agyPowertoolsReceive(req.id, { ok: true, requests: [], errors: [] });
+      }
+    });
+  };
+
+  vm.runInContext(source, p.context);
+  await new Promise(r => setImmediate(r));
+  await new Promise(r => setImmediate(r));
+
+  assert.equal(hostCalls.some(c => c.method === 'beta.ensureLoaded'), false);
+  assert.equal(mountedArgs, null);
+
+  // Enabling ONLY betaActivityTranslate (with betaThinkingTranslate === false & manual trigger) lazy-loads Beta AI
+  await env.change({ betaActivityTranslate: true });
+  await new Promise(r => setImmediate(r));
+  await new Promise(r => setImmediate(r));
+  assert.equal(hostCalls.filter(c => c.method === 'beta.ensureLoaded').length, 1);
+  assert.ok(mountedArgs);
+  assert.equal(mountedArgs.options().betaThinkingTranslate, false);
+  assert.equal(mountedArgs.options().betaActivityTranslate, true);
+  assert.equal(mountedArgs.options().betaThinkingTrigger, 'manual');
+  assert.ok(syncCalls >= 1);
+
+  // Disabling betaActivityTranslate disposes Beta AI when all other Beta AI toggles are off
+  await env.change({ betaActivityTranslate: false });
+  assert.equal(disposeCalls, 1);
 
   p.context.__agyPowertools.dispose();
 });

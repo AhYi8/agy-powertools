@@ -3130,7 +3130,7 @@ test('Advanced tab, inline (Beta) tags, uniform Select dropdowns, Custom Provide
   assert.equal(freshUi.find(freshUi.renderPage(), 'agy-tab-pricing').props['aria-current'], 'page');
 });
 
-test('v2.17.2 UI: Progress supports failed/skipped & stops spinning when idle, NetworkProxySection surfaces autoRelaunchState warnings, and betaActivityTranslate hides in manual mode', () => {
+test('v2.17.2 UI: Progress supports failed/skipped & stops spinning when idle, NetworkProxySection surfaces autoRelaunchState warnings, and betaActivityTranslate is an independent translation toggle', () => {
   // 1. Progress(): renders complete, running (spinning only when live), failed, skipped, pending
   const allTasks = [
     { status: 'complete', title: 'Done step' },
@@ -3237,51 +3237,72 @@ test('v2.17.2 UI: Progress supports failed/skipped & stops spinning when idle, N
     assert.equal(cleanProxyUi.find(st, 'agy-proxy-circuit-warning'), null);
   }
 
-  // 3. betaActivityTranslate toggle: visible in auto mode, hidden in manual mode, exact bilingual strings & search keywords
+  // 3. betaActivityTranslate toggle: independent sibling toggle visible in auto/manual modes and when betaThinkingTranslate is off
   const changes = [];
+  let clearCacheCalls = 0;
   const autoUi = createPanelHarness(null, {
     enabled: true,
     language: 'zh-CN',
     betaThinkingTranslate: true,
     betaThinkingTrigger: 'auto',
     betaActivityTranslate: false
-  }, { onChange: p => changes.push(p) });
+  }, {
+    onChange: p => changes.push(p),
+    betaClearTranslateCache: async () => { clearCacheCalls++; return { ok: true }; }
+  });
   let betaTree = autoUi.renderSettings();
   autoUi.find(betaTree, 'agy-settings-cat-beta').props.onClick();
   betaTree = autoUi.renderSettings();
   const actRow = autoUi.find(betaTree, 'agy-setting-row-betaActivityTranslate');
   const actSwitch = autoUi.find(betaTree, 'agy-setting-betaActivityTranslate');
-  assert.ok(actRow && actSwitch, 'betaActivityTranslate must be visible when betaThinkingTrigger is auto');
-  const actTextZh = autoUi.collectText(actRow);
+  assert.ok(actRow && actSwitch, 'betaActivityTranslate must be visible in Translation group');
+  const actTextZh = `${autoUi.collectText(actRow.props.label)} ${actRow.props.description || ''}`;
   assert.ok(actTextZh.includes('同步翻译步骤与命令摘要'));
-  assert.ok(actTextZh.includes('默认关闭。在自动翻译模式下同步翻译任务步骤、阶段状态与命令摘要，悬停可对照原文。'));
+  assert.ok(actTextZh.includes('默认关闭。自动翻译任务步骤、阶段状态与命令摘要，悬停可对照原文；独立于思维过程翻译开关，共享翻译引擎与目标语言。'));
   assert.equal(/[\u00b7\u2022\u2027\u30fb]/.test(actTextZh), false);
   actSwitch.props.onCheckedChange(true);
   assert.deepEqual({ ...changes.at(-1) }, { betaActivityTranslate: true });
 
-  // Switching trigger mode to manual hides betaActivityTranslate cleanly
+  // Switching trigger mode to manual keeps betaActivityTranslate visible and active
   autoUi.find(betaTree, 'agy-beta-trigger-select-manual').props.onClick();
   betaTree = autoUi.renderSettings();
-  assert.equal(autoUi.find(betaTree, 'agy-setting-row-betaActivityTranslate'), null);
-  assert.equal(autoUi.find(betaTree, 'agy-setting-betaActivityTranslate'), null);
+  assert.ok(autoUi.find(betaTree, 'agy-setting-row-betaActivityTranslate'));
+  assert.ok(autoUi.find(betaTree, 'agy-setting-betaActivityTranslate'));
 
-  // Verify English strings in auto mode and hidden in manual mode
+  // Turning off betaThinkingTranslate still keeps betaActivityTranslate visible with shared engine, target language & clear cache controls
+  autoUi.find(betaTree, 'agy-setting-betaThinkingTranslate').props.onCheckedChange(false);
+  betaTree = autoUi.renderSettings();
+  assert.equal(autoUi.find(betaTree, 'agy-setting-row-betaThinkingOptions'), null);
+  assert.ok(autoUi.find(betaTree, 'agy-setting-row-betaActivityTranslate'));
+  assert.ok(autoUi.find(betaTree, 'agy-setting-row-betaActivityOptions'));
+  assert.ok(autoUi.find(betaTree, 'agy-beta-activity-engine-select'));
+  assert.ok(autoUi.find(betaTree, 'agy-beta-activity-target-lang-select'));
+  assert.ok(autoUi.find(betaTree, 'agy-beta-activity-clear-cache'));
+  autoUi.find(betaTree, 'agy-beta-activity-engine-select-ai').props.onClick();
+  assert.deepEqual({ ...changes.at(-1) }, { betaThinkingEngine: 'ai' });
+  autoUi.find(betaTree, 'agy-beta-activity-target-lang-select-en').props.onClick();
+  assert.deepEqual({ ...changes.at(-1) }, { betaTranslateTargetLang: 'en' });
+  autoUi.find(betaTree, 'agy-beta-activity-clear-cache').props.onClick();
+  assert.equal(clearCacheCalls, 1);
+
+  // Verify English strings when betaThinkingTranslate is off and trigger is manual
   const enAutoUi = createPanelHarness(null, {
     enabled: true,
     language: 'en',
-    betaThinkingTranslate: true,
-    betaThinkingTrigger: 'auto',
+    betaThinkingTranslate: false,
+    betaThinkingTrigger: 'manual',
     betaActivityTranslate: false
   });
   let enTree = enAutoUi.renderSettings();
   enAutoUi.find(enTree, 'agy-settings-cat-beta').props.onClick();
   enTree = enAutoUi.renderSettings();
-  const actTextEn = enAutoUi.collectText(enAutoUi.find(enTree, 'agy-setting-row-betaActivityTranslate'));
+  const enActRow = enAutoUi.find(enTree, 'agy-setting-row-betaActivityTranslate');
+  const actTextEn = `${enAutoUi.collectText(enActRow.props.label)} ${enActRow.props.description || ''}`;
   assert.ok(actTextEn.includes('Translate steps & command summaries'));
-  assert.ok(actTextEn.includes('Disabled by default. In auto mode, also translates step lists, live focus labels, and command summaries with original text on hover.'));
+  assert.ok(actTextEn.includes('Disabled by default. Automatically translates task steps, phase status, and command summaries with original text on hover; independent of thinking translation and shares the same engine and target language.'));
   assert.equal(/[\u00b7\u2022\u2027\u30fb]/.test(actTextEn), false);
 
-  // Search keywords find betaThinkingTranslate section from General tab
+  // Search keywords find betaActivityTranslate section from General tab even when betaThinkingTranslate is false
   enAutoUi.find(enTree, 'agy-settings-cat-general').props.onClick();
   enTree = enAutoUi.renderSettings();
   for (const kw of ['活动', '步骤', '命令摘要', 'activity', 'steps', 'command']) {

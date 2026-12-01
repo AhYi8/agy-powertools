@@ -2076,8 +2076,8 @@ test('Inline activity translation is OFF by default (0 RPCs, 0 DOM mutations, ti
   moInstances[0].trigger([{ type: 'attributes', attributeName: 'title', target: stepSpan }]);
   assert.equal(timers.pendingCount(), 0);
 
-  // Also ignored when betaActivityTranslate is ON but trigger is manual
-  harness.setOptions({ betaActivityTranslate: true, betaThinkingTrigger: 'manual' });
+  // Also ignored when betaThinkingTranslate is OFF and betaActivityTranslate is OFF
+  harness.setOptions({ betaThinkingTranslate: false, betaActivityTranslate: false, betaThinkingTrigger: 'manual' });
   controller.sync();
   moInstances[0].trigger([{ type: 'attributes', attributeName: 'title', target: stepSpan }]);
   assert.equal(timers.pendingCount(), 0);
@@ -2288,8 +2288,12 @@ test('Inline activity translation translates steps/focus/loading/summaries, pres
   assert.equal(skippedLoading.hasAttribute('data-pt-tip'), false);
   assert.equal(skippedLoading.hasAttribute('data-agy-inline-translate'), false);
 
-  // Manual trigger mode tears down inline translations immediately and restores original DOM
+  // Manual thinking trigger keeps inline translations active; turning off betaActivityTranslate tears them down cleanly
   harness.setOptions({ betaThinkingTrigger: 'manual' });
+  controller.sync();
+  assert.equal(stepSpan.textContent, '[tr] Inspecting authentication middleware');
+
+  harness.setOptions({ betaActivityTranslate: false });
   controller.sync();
   assert.equal(stepSpan.textContent, 'Inspecting authentication middleware');
   assert.equal(stepSpan.getAttribute('title'), 'Inspecting authentication middleware');
@@ -2319,6 +2323,7 @@ test('Inline activity translation translates steps/focus/loading/summaries, pres
 
   harness.setOptions({
     language: 'zh-CN',
+    betaActivityTranslate: true,
     betaThinkingTrigger: 'auto',
     betaThinkingEngine: 'ai',
     betaAiTranslateModel: 'prov_1::gpt-4o-mini'
@@ -3180,3 +3185,100 @@ for (const endsStreaming of [true, false]) {
     if (!endsStreaming) assert.ok(translated().includes('Translated next paragraph'));
   });
 }
+
+test('Issue #271: betaActivityTranslate runs independently when betaThinkingTrigger is manual or betaThinkingTranslate is false', async () => {
+  const harness = createHarness({
+    enabled: true,
+    language: 'zh-CN',
+    betaTranslateTargetLang: 'ja',
+    betaThinkingTranslate: true,
+    betaThinkingTrigger: 'manual',
+    betaThinkingDisplay: 'bilingual',
+    betaThinkingEngine: 'free',
+    betaActivityTranslate: true
+  }, { useFakeIO: true, useFakeTimers: true });
+  const { h, document, api, env, ioInstances, moInstances, timers, requests, flushMicrotasks } = harness;
+
+  const trigger = h('button', { 'data-testid': 'thinking-collapsible-trigger', 'aria-expanded': 'true' }, 'Thought for 2s');
+  const nativeMd = h('div', { 'data-markdown-root': 'true' }, h('p', null, 'Checking authentication flow carefully.'));
+  const stepSpan = h('span', { title: 'Inspecting workspace routes' }, 'Inspecting workspace routes');
+  const summarySpan = h('span', { className: 'truncate', title: 'Run unit tests \u00b7 Exited with code 1' }, 'Run unit tests \u00b7 Exited with code 1');
+
+  const convView = h('div', { 'data-testid': 'conversation-view' },
+    h('div', null, trigger, h('div', null, nativeMd)),
+    h('div', { 'data-testid': 'step-plan' },
+      h('div', { 'data-testid': 'step-plan-item' }, stepSpan)
+    ),
+    h('button', { 'aria-expanded': 'false' }, summarySpan)
+  );
+  document.body.appendChild(convView);
+
+  harness.setRequestHandler((method, params) => {
+    if (method === 'beta.translateBatch') {
+      return {
+        ok: true,
+        engineUsed: 'free',
+        results: (params.texts || []).map(t => ({ text: `[${params.targetLang}] ${t}`, cached: false, skipped: false }))
+      };
+    }
+    return { ok: true, text: 'unused' };
+  });
+
+  // 1. betaThinkingTrigger === 'manual' with betaThinkingTranslate === true:
+  //    thinking block waits for manual click, while inline steps & summaries auto-translate
+  const controller = api.mountBetaAi(env);
+  controller.sync();
+  assert.equal(ioInstances.length, 1);
+  const io = ioInstances[0];
+  io.trigger(nativeMd, true);
+  io.trigger(stepSpan, true);
+  io.trigger(summarySpan, true);
+  timers.advance(60);
+  await flushMicrotasks();
+
+  assert.equal(requests.filter(r => r.method === 'beta.translateThinking').length, 0);
+  assert.equal(requests.filter(r => r.method === 'beta.translateBatch').length, 1);
+  assert.equal(requests.filter(r => r.method === 'beta.translateBatch')[0].params.targetLang, 'ja');
+  assert.equal(stepSpan.textContent, '[ja] Inspecting workspace routes');
+  assert.equal(stepSpan.getAttribute('data-pt-tip'), '[ja] Inspecting workspace routes\nInspecting workspace routes');
+  assert.equal(summarySpan.textContent, '[ja] Run unit tests - 終了コード 1');
+
+  // 2. Turning off betaThinkingTranslate while betaActivityTranslate stays ON:
+  //    thinking overlay is removed, shared IntersectionObserver stays connected, and newly added steps still translate
+  harness.setOptions({ betaThinkingTranslate: false });
+  controller.sync();
+  assert.equal(convView.querySelector('[data-agy-translate-root="thinking"]'), null);
+  assert.equal(io.disconnected, false, 'shared IntersectionObserver must remain active while betaActivityTranslate is enabled');
+  assert.equal(stepSpan.textContent, '[ja] Inspecting workspace routes');
+
+  const secondStepSpan = h('span', { title: 'Verifying build output' }, 'Verifying build output');
+  convView.querySelector('[data-testid="step-plan"]').appendChild(
+    h('div', { 'data-testid': 'step-plan-item' }, secondStepSpan)
+  );
+  // Repeated sync() calls while betaThinkingTranslate === false must NOT disconnect or reset observedInlineMap
+  controller.sync();
+  controller.sync();
+  assert.equal(io.disconnected, false);
+  assert.equal(io.observed.has(secondStepSpan), true);
+
+  // Title attribute mutations still trigger sync when betaThinkingTranslate is false and betaActivityTranslate is true
+  moInstances[0].trigger([{ type: 'attributes', attributeName: 'title', target: secondStepSpan }]);
+  assert.ok(timers.pendingCount() > 0);
+  timers.advance(100);
+  io.trigger(secondStepSpan, true);
+  timers.advance(60);
+  await flushMicrotasks();
+
+  assert.equal(requests.filter(r => r.method === 'beta.translateThinking').length, 0);
+  assert.equal(requests.filter(r => r.method === 'beta.translateBatch').length, 2);
+  assert.equal(secondStepSpan.textContent, '[ja] Verifying build output');
+
+  // 3. Disabling betaActivityTranslate restores original text and disconnects idle IntersectionObserver
+  harness.setOptions({ betaActivityTranslate: false });
+  controller.sync();
+  assert.equal(stepSpan.textContent, 'Inspecting workspace routes');
+  assert.equal(secondStepSpan.textContent, 'Verifying build output');
+  assert.equal(io.disconnected, true);
+
+  controller.dispose();
+});
