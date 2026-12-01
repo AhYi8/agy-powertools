@@ -2311,3 +2311,52 @@ test('Translation target language selector strings localize cleanly across all 1
     }
   }
 });
+
+test('Issue #228 subagent 3-column model & thinking level picker strings localize across all 12 languages with zero forbidden dots', () => {
+  const source = readFileSync('lib/native-i18n.js', 'utf8');
+  const doc = { nodeType: 9, createTreeWalker: () => ({ nextNode: () => null }), querySelectorAll: () => [] };
+  const ctx = vm.createContext({
+    document: doc,
+    NodeFilter: { SHOW_TEXT: 4 },
+    MutationObserver: class { observe() {} disconnect() {} },
+    __agyToZhTw: toZhTw
+  });
+  vm.runInContext(source, ctx);
+  const { uiText, t } = ctx.__agyI18n;
+  const forbiddenDot = /[\u00b7\u2022\u2027\u30fb]/u;
+
+  const pairs = [
+    ['思考级别', '思考級別', 'Thinking level'],
+    ['搜索模型…', '搜尋模型…', 'Search models…'],
+    ['跟随模型默认', '跟隨模型預設', 'Follow model default'],
+    ['选择具体模型后可设置思考级别', '選擇具體模型後可設定思考級別', 'Select a model to set thinking level'],
+    ['当前模型不支持调节思考级别', '目前模型不支援調節思考級別', 'This model has no configurable thinking levels'],
+    ['暂无可用模型', '暫無可用模型', 'No models configured'],
+    ['极高', '極高', 'Extra']
+  ];
+
+  for (const [zh, tw, en] of pairs) {
+    assert.equal(uiText(zh, en, 'zh-CN'), zh);
+    assert.equal(uiText(zh, en, 'zh-TW'), tw);
+    assert.equal(uiText(zh, en, 'en'), en);
+    assert.doesNotMatch(zh, forbiddenDot);
+    assert.doesNotMatch(tw, forbiddenDot);
+    assert.doesNotMatch(en, forbiddenDot);
+  }
+
+  for (const lang of packLanguages) {
+    const pack = getLocalePack(lang);
+    ctx.__agyLocalePack = pack;
+    for (const [zh, , en] of pairs) {
+      assert.ok(Object.hasOwn(pack.uiEntries, en) && pack.uiEntries[en]?.trim(), `${lang}: missing uiEntries[${en}]`);
+      const rendered = uiText(zh, en, lang);
+      assert.equal(rendered, pack.uiEntries[en], `${lang}: uiText mismatch for ${en}`);
+      assert.doesNotMatch(rendered, forbiddenDot, `${lang}: forbidden dot in ${en}`);
+    }
+    assert.ok((pack.entries.Off || pack.uiEntries.Off)?.trim(), `${lang}: missing Off`);
+    assert.doesNotMatch(pack.entries.Off || pack.uiEntries.Off, forbiddenDot);
+    for (const kept of ['Low', 'Medium', 'High']) {
+      assert.equal(t(kept, lang), kept, `${lang}: preserve ${kept}`);
+    }
+  }
+});

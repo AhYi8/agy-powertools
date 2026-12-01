@@ -8867,6 +8867,7 @@ test('v2.18.0 native-ui env exposes External Subagents RPC & navigation helpers 
 
   assert.equal(env.options().externalSubagents, false);
   assert.equal(env.options().externalWorkerTarget, '');
+  assert.equal(env.options().externalWorkerEffort, '');
   assert.equal(env.options().externalCodexEffort, '');
   assert.equal(env.options().externalPermission, 'read-only');
   assert.equal(env.startSiwcLogin, undefined);

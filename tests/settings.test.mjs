@@ -14,6 +14,7 @@ import {
   detectSystemLanguage,
   exportSettingsPayload,
   EXTERNAL_PERMISSIONS,
+  EXTERNAL_WORKER_EFFORTS,
   NON_PORTABLE_SETTING_KEYS,
   resolveTranslateTargetLang,
   sanitizeImportedSettings,
@@ -1731,6 +1732,81 @@ test('Animation frame rate persists and rejects values outside the menu', () => 
     store.set({ animationFps: 0 });
     assert.equal(exportSettingsPayload(store.get()).settings.animationFps, 0);
     assert.equal(store.reset().animationFps, 0);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('Issue #228: externalWorkerEffort defaults safely, stays portable, syncs externalCodexEffort, migrates legacy settings, and rejects invalid values', () => {
+  assert.deepEqual([...EXTERNAL_WORKER_EFFORTS], ['', 'none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra']);
+  assert.equal(DEFAULT_SETTINGS.externalWorkerEffort, '');
+  assert.equal(NON_PORTABLE_SETTING_KEYS.has('externalWorkerEffort'), false, 'externalWorkerEffort must be portable');
+  assert.equal(NON_PORTABLE_SETTING_KEYS.has('externalCodexEffort'), true, 'externalCodexEffort remains non-portable');
+
+  const dir = mkdtempSync(join(tmpdir(), 'agy-worker-effort-'));
+  try {
+    const store = createSettingsStore(dir);
+    assert.equal(store.get().externalWorkerEffort, '');
+
+    // Legacy settings.json containing only externalCodexEffort migrates externalWorkerEffort cleanly
+    writeFileSync(join(dir, 'settings.json'), JSON.stringify({
+      externalSubagents: true,
+      externalWorkerTarget: 'codex::cpa/GPT-6.2-Astra',
+      externalCodexEffort: 'xhigh'
+    }));
+    const migrated = store.get();
+    assert.equal(migrated.externalWorkerEffort, 'xhigh');
+    assert.equal(migrated.externalCodexEffort, 'xhigh');
+
+    // Setting externalWorkerEffort accepts all superset values, trims whitespace, and syncs externalCodexEffort
+    for (const level of ['', 'none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra']) {
+      const updated = store.set({ externalWorkerEffort: `  ${level}  ` });
+      assert.equal(updated.externalWorkerEffort, level);
+      assert.equal(updated.externalCodexEffort, level);
+    }
+
+    // Setting externalWorkerEffort to '' clears stale externalCodexEffort too
+    store.set({ externalCodexEffort: 'ultra' });
+    assert.equal(store.get().externalWorkerEffort, 'ultra');
+    const cleared = store.set({ externalWorkerEffort: '' });
+    assert.equal(cleared.externalWorkerEffort, '');
+    assert.equal(cleared.externalCodexEffort, '');
+
+    // Rejects invalid externalWorkerEffort values without modifying disk
+    store.set({ externalWorkerEffort: 'high' });
+    const before = readFileSync(join(dir, 'settings.json'), 'utf8');
+    for (const bad of ['super', 'HIGH', 'invalid', 'high;rm', 'low medium', 'high\n', 'a'.repeat(33), 42, null, true]) {
+      assert.throws(() => store.set({ externalWorkerEffort: bad }), /设置/, `expected rejection for ${JSON.stringify(bad)}`);
+    }
+    assert.equal(readFileSync(join(dir, 'settings.json'), 'utf8'), before);
+
+    // Export includes portable externalWorkerEffort and excludes non-portable externalCodexEffort
+    const exported = exportSettingsPayload(store.get());
+    assert.equal(exported.settings.externalWorkerEffort, 'high');
+    assert.equal(Object.hasOwn(exported.settings, 'externalCodexEffort'), false);
+
+    // Import applies valid externalWorkerEffort and skips invalid values
+    const imported = sanitizeImportedSettings({
+      format: SETTINGS_EXPORT_FORMAT,
+      schemaVersion: SETTINGS_EXPORT_SCHEMA_VERSION,
+      settings: {
+        externalWorkerEffort: 'xhigh',
+        externalCodexEffort: 'ultra'
+      }
+    });
+    assert.deepEqual(imported.patch, { externalWorkerEffort: 'xhigh' });
+    assert.deepEqual(imported.skippedKeys, ['externalCodexEffort']);
+
+    const badImport = sanitizeImportedSettings({
+      format: SETTINGS_EXPORT_FORMAT,
+      schemaVersion: SETTINGS_EXPORT_SCHEMA_VERSION,
+      settings: {
+        compact: false,
+        externalWorkerEffort: 'not-a-level'
+      }
+    });
+    assert.deepEqual(badImport.patch, { compact: false });
+    assert.deepEqual(badImport.skippedKeys, ['externalWorkerEffort']);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

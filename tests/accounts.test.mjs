@@ -4448,14 +4448,29 @@ test('Powertools Subagents Context Ring, Context/Speed popovers, Codex terminal 
 
   drawer = ui.find(settingsTree, 'agy-setting-row-externalSubagentsOptions');
   assert.ok(drawer);
-  assert.equal(ui.find(drawer, 'agy-setting-row-externalCodexEffort'), null, 'Effort row hidden when target is Auto');
+  assert.equal(ui.find(drawer, 'agy-setting-row-externalCodexEffort'), null, 'Standalone effort row removed and folded into 3-column picker');
+  assert.ok(ui.find(drawer, 'agy-setting-row-externalPermission'), 'Workspace permission stays as its own separate Settings row');
 
-  // Open searchable Execution model picker -> shows TWO sections (本机 Codex + 自定义供应商) & Refresh button
+  // Open T3-style 3-column Execution model & Thinking level picker
   ui.find(drawer, 'agy-setting-externalWorkerTarget').props.onClick();
   settingsTree = ui.renderSettings();
   drawer = ui.find(settingsTree, 'agy-setting-row-externalSubagentsOptions');
-  const picker = ui.find(drawer, 'agy-external-target-picker');
+  let picker = ui.find(drawer, 'agy-external-target-picker');
   assert.ok(picker);
+  assert.equal(ui.find(picker, 'agy-setting-externalPermission'), null, 'Permission selector must NOT appear inside model picker');
+
+  // Left provider rail: Auto + Codex + Custom Provider
+  const rail = ui.find(picker, 'agy-ext-picker-rail');
+  assert.ok(rail, 'Provider icon rail rendered');
+  assert.ok(ui.find(rail, 'agy-ext-picker-rail-auto'));
+  assert.ok(ui.find(rail, 'agy-ext-picker-rail-codex'));
+  assert.ok(ui.find(rail, 'agy-ext-picker-rail-prov-relay'));
+
+  // Right thinking pane shows calm empty hint when Auto ('') is selected
+  assert.ok(ui.find(picker, 'agy-external-effort-pane'));
+  assert.ok(ui.find(picker, 'agy-external-effort-empty'));
+
+  // Auto rail shows both Local Codex and Custom providers sections
   const codexSec = ui.find(picker, 'agy-ext-picker-section-codex');
   assert.ok(codexSec, 'Codex section rendered when codex.available is true');
   assert.ok(ui.collectText(codexSec).includes('本机 Codex'));
@@ -4470,6 +4485,18 @@ test('Powertools Subagents Context Ring, Context/Speed popovers, Codex terminal 
   assert.ok(ui.find(picker, 'agy-setting-externalWorkerTarget-option-codex::fast-No-Effort'));
   assert.ok(ui.find(picker, 'agy-setting-externalWorkerTarget-option-prov-relay::gpt-6.2-astra'));
 
+  // Clicking provider rail filters middle column to that provider only
+  ui.find(rail, 'agy-ext-picker-rail-prov-relay').props.onClick();
+  settingsTree = ui.renderSettings();
+  picker = ui.find(settingsTree, 'agy-external-target-picker');
+  assert.equal(ui.find(picker, 'agy-setting-externalWorkerTarget-option-codex::default'), null, 'Provider rail hides Codex entries');
+  assert.ok(ui.find(picker, 'agy-setting-externalWorkerTarget-option-prov-relay::gpt-6.2-astra'));
+  ui.find(picker, 'agy-ext-picker-rail-codex').props.onClick();
+  settingsTree = ui.renderSettings();
+  picker = ui.find(settingsTree, 'agy-external-target-picker');
+  assert.ok(ui.find(picker, 'agy-setting-externalWorkerTarget-option-codex::cpa/GPT-6.2-Astra'));
+  assert.equal(ui.find(picker, 'agy-setting-externalWorkerTarget-option-prov-relay::gpt-6.2-astra'), null, 'Codex rail hides provider entries');
+
   // Clicking Refresh icon triggers listExternalWorkers({ forceCodexCatalog: true })
   const refreshBtn = ui.find(picker, 'agy-ext-catalog-refresh');
   assert.ok(refreshBtn);
@@ -4477,59 +4504,79 @@ test('Powertools Subagents Context Ring, Context/Speed popovers, Codex terminal 
   await new Promise(r => setImmediate(r));
   assert.deepEqual({ ...listCalls.at(-1) }, { forceCodexCatalog: true });
 
-  // Pick codex::cpa/GPT-6.2-Astra -> reveals dynamic 推理强度 with ONLY its 4 declared levels!
-  exactCaseOpt.props.onClick();
+  // Pick codex::cpa/GPT-6.2-Astra -> keeps 3-column popover open & reveals ONLY its 4 declared levels in right Thinking Level pane!
+  ui.find(picker, 'agy-setting-externalWorkerTarget-option-codex::cpa/GPT-6.2-Astra').props.onClick();
   assert.deepEqual({ ...changes.at(-1) }, { externalWorkerTarget: 'codex::cpa/GPT-6.2-Astra' });
   settingsTree = ui.renderSettings();
   drawer = ui.find(settingsTree, 'agy-setting-row-externalSubagentsOptions');
-  const effortRow = ui.find(drawer, 'agy-setting-row-externalCodexEffort');
-  assert.ok(effortRow, 'Dynamic Reasoning effort row appears for Codex model with supportedReasoningEfforts');
-  assert.ok(ui.collectText(effortRow).includes('推理强度'));
-  assert.ok(ui.collectText(effortRow).includes('模型默认 (high)'));
+  assert.equal(ui.find(drawer, 'agy-setting-row-externalCodexEffort'), null, 'No separate Codex effort row');
+  picker = ui.find(drawer, 'agy-external-target-picker');
+  assert.ok(picker, 'Picker stays open after selecting model so user can adjust Thinking Level');
+  let effortPane = ui.find(picker, 'agy-external-effort-pane');
+  assert.ok(ui.collectText(effortPane).includes('思考级别'));
+  assert.ok(ui.collectText(ui.find(effortPane, 'agy-external-effort-model')).includes('cpa/GPT-6.2-Astra'));
+  assert.ok(ui.find(effortPane, 'agy-setting-externalWorkerEffort-default'));
+  assert.ok(ui.collectText(ui.find(effortPane, 'agy-setting-externalWorkerEffort-default')).includes('high'));
   for (const lvl of ['low', 'high', 'xhigh', 'ultra']) {
-    assert.ok(ui.find(effortRow, `agy-setting-externalCodexEffort-${lvl}`), `Declared effort ${lvl} must appear`);
+    assert.ok(ui.find(effortPane, `agy-setting-externalWorkerEffort-${lvl}`), `Declared Codex effort ${lvl} must appear`);
   }
   for (const absent of ['none', 'minimal', 'medium', 'max']) {
-    assert.equal(ui.find(effortRow, `agy-setting-externalCodexEffort-${absent}`), null, `Undeclared effort ${absent} must NOT appear`);
+    assert.equal(ui.find(effortPane, `agy-setting-externalWorkerEffort-${absent}`), null, `Undeclared Codex effort ${absent} must NOT appear`);
   }
 
-  // Pick xhigh effort
-  ui.find(effortRow, 'agy-setting-externalCodexEffort-xhigh').props.onClick();
-  assert.deepEqual({ ...changes.at(-1) }, { externalCodexEffort: 'xhigh' });
+  // Pick xhigh effort -> updates both externalWorkerEffort & externalCodexEffort and shows subtle trigger badge
+  ui.find(effortPane, 'agy-setting-externalWorkerEffort-xhigh').props.onClick();
+  assert.deepEqual({ ...changes.at(-1) }, { externalWorkerEffort: 'xhigh', externalCodexEffort: 'xhigh' });
+  settingsTree = ui.renderSettings();
+  const codexBadge = ui.find(settingsTree, 'agy-setting-externalWorkerTarget-effort-badge');
+  assert.ok(codexBadge);
+  assert.equal(ui.collectText(codexBadge).trim(), 'xhigh');
 
-  // Switch to Codex model with empty supportedReasoningEfforts -> clears stale effort AND hides effort row!
-  settingsTree = ui.renderSettings();
-  drawer = ui.find(settingsTree, 'agy-setting-row-externalSubagentsOptions');
-  ui.find(drawer, 'agy-setting-externalWorkerTarget').props.onClick();
-  settingsTree = ui.renderSettings();
+  // Switch to Codex model with empty supportedReasoningEfforts -> clears stale effort & shows unsupported hint in right pane
   ui.find(settingsTree, 'agy-setting-externalWorkerTarget-option-codex::fast-No-Effort').props.onClick();
-  assert.deepEqual({ ...changes.at(-1) }, { externalWorkerTarget: 'codex::fast-No-Effort', externalCodexEffort: '' });
+  assert.deepEqual({ ...changes.at(-1) }, { externalWorkerTarget: 'codex::fast-No-Effort', externalWorkerEffort: '', externalCodexEffort: '' });
   settingsTree = ui.renderSettings();
-  drawer = ui.find(settingsTree, 'agy-setting-row-externalSubagentsOptions');
-  assert.equal(ui.find(drawer, 'agy-setting-row-externalCodexEffort'), null, 'Effort row hidden when model declares empty supportedReasoningEfforts');
+  assert.ok(ui.find(settingsTree, 'agy-external-effort-unsupported'));
+  assert.equal(ui.find(settingsTree, 'agy-setting-externalWorkerTarget-effort-badge'), null);
 
-  // Switch back to cpa/GPT-6.2-Astra -> set xhigh -> switch to Direct-API model -> clears stale effort & hides effort row!
-  ui.find(drawer, 'agy-setting-externalWorkerTarget').props.onClick();
-  settingsTree = ui.renderSettings();
+  // Switch back to cpa/GPT-6.2-Astra -> set ultra -> switch to Direct-API model -> clears incompatible ultra AND displays all 6 custom provider thinking levels!
   ui.find(settingsTree, 'agy-setting-externalWorkerTarget-option-codex::cpa/GPT-6.2-Astra').props.onClick();
   settingsTree = ui.renderSettings();
-  ui.find(settingsTree, 'agy-setting-externalCodexEffort-xhigh').props.onClick();
+  ui.find(settingsTree, 'agy-setting-externalWorkerEffort-ultra').props.onClick();
+  assert.deepEqual({ ...changes.at(-1) }, { externalWorkerEffort: 'ultra', externalCodexEffort: 'ultra' });
   settingsTree = ui.renderSettings();
-  ui.find(settingsTree, 'agy-setting-externalWorkerTarget').props.onClick();
+  ui.find(settingsTree, 'agy-ext-picker-rail-prov-relay').props.onClick();
   settingsTree = ui.renderSettings();
   ui.find(settingsTree, 'agy-setting-externalWorkerTarget-option-prov-relay::gpt-6.2-astra').props.onClick();
-  assert.deepEqual({ ...changes.at(-1) }, { externalWorkerTarget: 'prov-relay::gpt-6.2-astra', externalCodexEffort: '' });
+  assert.deepEqual({ ...changes.at(-1) }, { externalWorkerTarget: 'prov-relay::gpt-6.2-astra', externalWorkerEffort: '', externalCodexEffort: '' });
   settingsTree = ui.renderSettings();
-  assert.equal(ui.find(settingsTree, 'agy-setting-row-externalCodexEffort'), null, 'Effort row completely hidden for Direct-API models');
+  effortPane = ui.find(settingsTree, 'agy-external-effort-pane');
+  for (const lvl of ['default', 'none', 'low', 'medium', 'high', 'xhigh']) {
+    assert.ok(ui.find(effortPane, `agy-setting-externalWorkerEffort-${lvl}`), `Custom provider effort ${lvl} must appear`);
+  }
+  ui.find(effortPane, 'agy-setting-externalWorkerEffort-high').props.onClick();
+  assert.deepEqual({ ...changes.at(-1) }, { externalWorkerEffort: 'high' });
+  settingsTree = ui.renderSettings();
+  const customBadge = ui.find(settingsTree, 'agy-setting-externalWorkerTarget-effort-badge');
+  assert.ok(customBadge, 'Outer trigger displays subtle thinking level badge for custom provider');
+  assert.equal(ui.collectText(customBadge).trim(), 'High');
 
-  // When codex.available is false, Codex section is hidden in picker
+  // Switching from custom provider (high) to Codex model that supports high preserves high!
+  ui.find(settingsTree, 'agy-ext-picker-rail-codex').props.onClick();
+  settingsTree = ui.renderSettings();
+  ui.find(settingsTree, 'agy-setting-externalWorkerTarget-option-codex::cpa/GPT-6.2-Astra').props.onClick();
+  assert.deepEqual({ ...changes.at(-1) }, { externalWorkerTarget: 'codex::cpa/GPT-6.2-Astra', externalWorkerEffort: 'high', externalCodexEffort: 'high' });
+
+  // When codex.available is false, Codex section & rail hide cleanly after refresh
   codexCatalog = { available: false, version: '', source: '', path: '', defaultModel: '', defaultEffort: '', models: [] };
-  ui.find(settingsTree, 'agy-setting-externalWorkerTarget').props.onClick();
+  settingsTree = ui.renderSettings();
+  ui.find(settingsTree, 'agy-setting-externalWorkerTarget-clear').props.onClick();
   settingsTree = ui.renderSettings();
   ui.find(settingsTree, 'agy-ext-catalog-refresh').props.onClick();
   await new Promise(r => setImmediate(r));
   settingsTree = ui.renderSettings();
   assert.equal(ui.find(settingsTree, 'agy-ext-picker-section-codex'), null, 'Codex section hidden when codex.available is false');
+  assert.equal(ui.find(settingsTree, 'agy-ext-picker-rail-codex'), null, 'Codex rail icon hidden when codex.available is false and target is not codex');
   assert.ok(ui.find(settingsTree, 'agy-ext-picker-section-providers'));
   assert.equal(/[\u00b7\u2022\u2027\u30fb]/.test(ui.collectText(settingsTree)), false);
 });
