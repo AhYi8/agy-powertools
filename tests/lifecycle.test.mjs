@@ -35,8 +35,8 @@ test('install replaces obsolete files, preserves settings and other plugins, and
   const s=sandbox();try{
     await installPlugin({bundle:older,home:s.home,stop});mkdirSync(s.paths.data,{recursive:true});const settings='{"language":"zh-CN","contextLimit":1000000}';writeFileSync(join(s.paths.data,'settings.json'),settings);writeFileSync(join(s.paths.installed,'obsolete.txt'),'old');
     const result=await installPlugin({bundle:original,home:s.home,stop});assert.equal(result.version,original.version);assert.ok(existsSync(join(result.backup,'obsolete.txt')));assert.equal(existsSync(join(s.paths.installed,'obsolete.txt')),false);assert.equal(readFileSync(join(s.paths.data,'settings.json'),'utf8'),settings);
-    for (const officeFile of ['office-preview.mjs','office-preview-vendor.js','native-office-preview.js','sidecar-office-ui.mjs']) {
-      assert.equal(existsSync(join(s.paths.installed,'lib',officeFile)),true,`expected installed lib/${officeFile}`);
+    for (const reqLibFile of ['native-motion.mjs','office-preview.mjs','office-preview-vendor.js','native-office-preview.js','sidecar-office-ui.mjs']) {
+      assert.equal(existsSync(join(s.paths.installed,'lib',reqLibFile)),true,`expected installed lib/${reqLibFile}`);
     }
     const config=JSON.parse(readFileSync(s.paths.config));assert.deepEqual(config.plugins.other,{enabled:true});assert.equal(config.userSettings.language,'zh-CN');assert.equal(config.plugins['agy-powertools'].enabled,true);
     assert.ok(!readdirSync(join(s.paths.root,'config','plugins')).some(name=>name.startsWith('.agy-powertools-stage')));
@@ -349,7 +349,7 @@ test('release includes locale modules, Beta AI runtime files, static Windows rel
   for (const lang of ['index','fr','ja','ko','de','es','ru','vi','pt-BR','tr']) assert.ok(names.has(`lib/locales/${lang}.mjs`));
   assert.ok(names.has('lib/atomic-fs.mjs'));
   assert.ok(names.has('lib/custom-css-themes.mjs'));
-  for (const betaFile of ['lib/custom-css-themes.mjs','lib/ai-provider.mjs','lib/model-context.mjs','lib/external-compaction.mjs','lib/relaunch-worker.mjs','lib/translator.mjs','lib/intent-predictor.mjs','lib/native-beta-ai.js']) {
+  for (const betaFile of ['lib/custom-css-themes.mjs','lib/native-motion.mjs','lib/ai-provider.mjs','lib/model-context.mjs','lib/external-compaction.mjs','lib/relaunch-worker.mjs','lib/translator.mjs','lib/intent-predictor.mjs','lib/native-beta-ai.js']) {
     assert.ok(names.has(betaFile), `missing required Beta file ${betaFile}`);
     const stripped = structuredClone(original);
     stripped.files = stripped.files.filter(f => f.path !== betaFile);
