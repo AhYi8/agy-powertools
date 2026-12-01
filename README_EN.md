@@ -227,6 +227,7 @@ Every option applies live across the 6 categorized tabs in **Powertools -> Setti
 | Branching / Edit / File menu / SSH paste | On | Native fork, inline edit, dynamic Open With file menu (`#L:C`), and `ssh` command paste parsing |
 | Auto-attach long pasted text | Off | Converts plain-text pastes above threshold (`1K-8K` chars) into private `.txt` attachments |
 | Office preview (Beta) | Off | Offline `.xlsx`, `.csv`, `.tsv`, and `.docx` preview in native file tabs and Sidecar (search, pagination, sheets, outline, and excerpt attach) |
+| Local HTML preview in built-in browser (Beta) | Off | Enable it in Conversation & Input. Open local `.html` and `.htm` files from the HTML toolbar button, the file context menu, or by entering a full path or `file://` URL in the address bar. Each preview uses a random loopback token and can load resources from the file's directory and its subdirectories. Available in local windows. |
 | Drop folders onto sidebar | On | Drag local folders onto the sidebar to create or open projects (optional auto-pin) |
 
 ### Accounts & Proxy

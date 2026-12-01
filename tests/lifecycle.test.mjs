@@ -35,7 +35,7 @@ test('install replaces obsolete files, preserves settings and other plugins, and
   const s=sandbox();try{
     await installPlugin({bundle:older,home:s.home,stop});mkdirSync(s.paths.data,{recursive:true});const settings='{"language":"zh-CN","contextLimit":1000000}';writeFileSync(join(s.paths.data,'settings.json'),settings);writeFileSync(join(s.paths.installed,'obsolete.txt'),'old');
     const result=await installPlugin({bundle:original,home:s.home,stop});assert.equal(result.version,original.version);assert.ok(existsSync(join(result.backup,'obsolete.txt')));assert.equal(existsSync(join(s.paths.installed,'obsolete.txt')),false);assert.equal(readFileSync(join(s.paths.data,'settings.json'),'utf8'),settings);
-    for (const reqLibFile of ['native-motion.mjs','office-preview.mjs','office-preview-vendor.js','native-office-preview.js','sidecar-office-ui.mjs']) {
+    for (const reqLibFile of ['native-motion.mjs','office-preview.mjs','local-html-preview.mjs','office-preview-vendor.js','native-office-preview.js','sidecar-office-ui.mjs']) {
       assert.equal(existsSync(join(s.paths.installed,'lib',reqLibFile)),true,`expected installed lib/${reqLibFile}`);
     }
     const config=JSON.parse(readFileSync(s.paths.config));assert.deepEqual(config.plugins.other,{enabled:true});assert.equal(config.userSettings.language,'zh-CN');assert.equal(config.plugins['agy-powertools'].enabled,true);

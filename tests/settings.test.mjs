@@ -32,6 +32,21 @@ import {
 } from '../lib/settings.mjs';
 import { startNativeIntegration } from '../lib/native-host.mjs';
 
+test('local HTML preview is opt-in and portable', t => {
+  const directory = mkdtempSync(join(tmpdir(), 'agy-html-settings-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const settings = createSettingsStore(directory);
+  assert.equal(DEFAULT_SETTINGS.localHtmlPreview, false);
+  assert.equal(settings.get().localHtmlPreview, false);
+  assert.throws(() => settings.set({ localHtmlPreview: 'true' }), /设置/);
+  settings.set({ localHtmlPreview: true });
+  assert.equal(createSettingsStore(directory).get().localHtmlPreview, true);
+  const exported = exportSettingsPayload(settings.get());
+  assert.equal(exported.settings.localHtmlPreview, true);
+  assert.equal(sanitizeImportedSettings(exported).patch.localHtmlPreview, true);
+  assert.equal(settings.reset().localHtmlPreview, false);
+});
+
 test('settings persist, merge safely, and reject unknown options without changing saved data', () => {
   const directory = mkdtempSync(join(tmpdir(), 'agy-settings-'));
   try {

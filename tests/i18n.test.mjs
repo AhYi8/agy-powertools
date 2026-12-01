@@ -597,6 +597,27 @@ import { getLocalePack, SUPPORTED_LANGUAGES } from '../lib/locales/index.mjs';
 import { nativeSource, swarmI18nSource } from '../lib/native-host.mjs';
 
 const packLanguages = SUPPORTED_LANGUAGES.filter(language => getLocalePack(language));
+test('local HTML preview copy is available in all nine locale packs', () => {
+  const keys = [
+    "Local HTML preview in built-in browser",
+    "Disabled by default. Adds a button beside the built-in browser address bar and in .html file context menus to preview local HTML files over a token-scoped loopback URL.",
+    "Open local HTML",
+    "Local HTML path",
+    "Open in built-in browser",
+    "Local HTML preview is only available in local windows",
+    "Could not open local HTML",
+    "Check the file path and size (up to 25 MB), then try again.",
+    "Enter the full path to an .html or .htm file.",
+  ];
+  assert.equal(packLanguages.length, 9);
+  for (const language of packLanguages) {
+    const { uiEntries } = getLocalePack(language);
+    for (const key of keys) {
+      assert.ok(uiEntries[key]?.trim(), `${language}: ${key}`);
+      assert.doesNotMatch(uiEntries[key], /[\u00b7\u2022\u2027\u30fb]/u, `${language}: ${key}`);
+    }
+  }
+});
 const menuLabels = ['Sort Conversations','Sort Projects','Auto Pin','Archived Only','Subtitles','Decorations','Project'];
 
 test('every pack covers the native catalog, static UI calls, and sidebar menus', () => {
