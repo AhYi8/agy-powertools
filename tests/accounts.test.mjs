@@ -4775,6 +4775,136 @@ test('Powertools Subagents Context Ring, Context/Speed popovers, Codex terminal 
   assert.equal(/[\u00b7\u2022\u2027\u30fb]/.test(ui.collectText(settingsTree)), false);
 });
 
+test('ExternalSubagentsSection shows Codex service tier selector beneath 3-column picker with config.toml precedence, clears on switching away from Codex, and surfaces serviceTier in overview & workspace composer', async () => {
+  const changes = [];
+  const codexCatalog = {
+    available: true,
+    version: '0.173.0',
+    source: 'codex-cli',
+    path: '/opt/homebrew/bin/codex',
+    defaultModel: 'gpt-6.2-sol',
+    defaultEffort: 'xhigh',
+    defaultServiceTier: 'priority',
+    models: [
+      {
+        model: 'gpt-6.2-sol',
+        displayName: 'GPT-6.2-Sol',
+        isDefault: true,
+        defaultReasoningEffort: 'low',
+        supportedReasoningEfforts: [{ reasoningEffort: 'high', description: '' }],
+        defaultServiceTier: 'flex',
+        supportedServiceTiers: [
+          { serviceTier: 'priority', name: 'Fast', description: '2x speed / increased usage' }
+        ]
+      }
+    ]
+  };
+  const providersStore = [
+    { id: 'prov-relay', name: 'Relay', protocol: 'openai', baseUrl: 'https://relay.example/v1', models: ['gpt-6.2-astra'] }
+  ];
+  const recentWorkers = [
+    {
+      sessionId: 'sub_codex_tier_1',
+      backend: 'codex',
+      role: 'Codex Tier Worker',
+      target: 'codex::gpt-6.2-sol',
+      providerName: 'OpenAI Codex',
+      model: 'gpt-6.2-sol',
+      reasoningEffort: 'high',
+      serviceTier: 'priority',
+      status: 'completed',
+      usage: { inputTokens: 1000, cachedInputTokens: 200, outputTokens: 150, totalTokens: 1150 }
+    },
+    {
+      sessionId: 'sub_codex_bad_tier',
+      backend: 'codex',
+      role: 'Codex Bad Tier',
+      target: 'codex::gpt-6.2-sol',
+      providerName: 'OpenAI Codex',
+      model: 'gpt-6.2-sol',
+      reasoningEffort: 'high',
+      serviceTier: 'fast\n',
+      status: 'completed',
+      usage: { inputTokens: 500, cachedInputTokens: 0, outputTokens: 100, totalTokens: 600 }
+    }
+  ];
+
+  const ui = createPanelHarness(
+    null,
+    {
+      enabled: true,
+      language: 'zh-CN',
+      externalSubagents: true,
+      externalWorkerTarget: '',
+      externalWorkerEffort: '',
+      externalCodexEffort: '',
+      externalCodexServiceTier: '',
+      externalPermission: 'read-only'
+    },
+    {
+      onChange: patch => changes.push(patch),
+      betaProviders: () => providersStore,
+      externalWorkers: () => ({ codex: codexCatalog, providers: providersStore, active: [], recent: recentWorkers }),
+      listExternalWorkers: async () => ({ ok: true, enabled: true, codex: codexCatalog, providers: providersStore, activeWorkers: [], recentWorkers })
+    }
+  );
+
+  // Hidden when target is Auto
+  let settingsTree = ui.renderSettings();
+  ui.find(settingsTree, 'agy-settings-cat-beta').props.onClick();
+  settingsTree = ui.renderSettings();
+  let drawer = ui.find(settingsTree, 'agy-setting-row-externalSubagentsOptions');
+  assert.ok(drawer);
+  assert.equal(ui.find(drawer, 'agy-setting-row-externalCodexServiceTier'), null, 'Service tier row hidden when target is Auto');
+
+  // Pick codex::gpt-6.2-sol in beta 3-column picker -> keeps 3-column thinking pane intact & reveals 速度档位 with config default precedence, discovered priority (Fast), and standard presets
+  ui.find(drawer, 'agy-setting-externalWorkerTarget').props.onClick();
+  settingsTree = ui.renderSettings();
+  ui.find(settingsTree, 'agy-setting-externalWorkerTarget-option-codex::gpt-6.2-sol').props.onClick();
+  settingsTree = ui.renderSettings();
+  drawer = ui.find(settingsTree, 'agy-setting-row-externalSubagentsOptions');
+  assert.ok(ui.find(drawer, 'agy-external-effort-pane'), 'Beta 3-column thinking pane must remain intact');
+  assert.ok(ui.find(drawer, 'agy-setting-externalWorkerEffort-high'), 'Codex thinking level option must remain intact');
+  const tierRow = ui.find(drawer, 'agy-setting-row-externalCodexServiceTier');
+  assert.ok(tierRow, 'Service tier row appears for Codex targets');
+  assert.ok(ui.collectText(tierRow).includes('速度档位'));
+  assert.ok(ui.collectText(tierRow).includes('跟随配置 (priority)'));
+  assert.ok(!ui.collectText(tierRow).includes('跟随配置 (flex)'));
+  assert.ok(ui.collectText(tierRow).includes('priority (Fast)'));
+  for (const tier of ['default', 'priority', 'fast', 'flex', 'ultrafast']) {
+    assert.ok(ui.find(tierRow, `agy-setting-externalCodexServiceTier-${tier}`), `Service tier option ${tier} must appear`);
+  }
+
+  // Pick ultrafast -> persists externalCodexServiceTier
+  ui.find(tierRow, 'agy-setting-externalCodexServiceTier-ultrafast').props.onClick();
+  assert.deepEqual({ ...changes.at(-1) }, { externalCodexServiceTier: 'ultrafast' });
+
+  // Switch to Direct-API model via beta provider rail -> clears stale externalCodexServiceTier and hides row
+  settingsTree = ui.renderSettings();
+  ui.find(settingsTree, 'agy-ext-picker-rail-prov-relay').props.onClick();
+  settingsTree = ui.renderSettings();
+  ui.find(settingsTree, 'agy-setting-externalWorkerTarget-option-prov-relay::gpt-6.2-astra').props.onClick();
+  assert.deepEqual({ ...changes.at(-1) }, { externalWorkerTarget: 'prov-relay::gpt-6.2-astra', externalCodexServiceTier: '' });
+  settingsTree = ui.renderSettings();
+  assert.equal(ui.find(settingsTree, 'agy-setting-row-externalCodexServiceTier'), null, 'Service tier row hidden for Direct-API models');
+  assert.equal(/[\u00b7\u2022\u2027\u30fb]/.test(ui.collectText(settingsTree)), false);
+
+  // Overview hover tooltip and workspace composer bar surface active serviceTier cleanly (and ignore invalid serviceTier)
+  const ovTree = ui.renderOverviewExternalWorkers();
+  const tierPill = ui.find(ovTree, 'agy-external-worker-row-model-sub_codex_tier_1');
+  assert.ok(tierPill);
+  assert.equal(tierPill.props['data-pt-tip'], 'Codex (high, priority) / gpt-6.2-sol');
+  const badTierPill = ui.find(ovTree, 'agy-external-worker-row-model-sub_codex_bad_tier');
+  assert.ok(badTierPill);
+  assert.equal(badTierPill.props['data-pt-tip'], 'Codex (high) / gpt-6.2-sol');
+  assert.equal(/[\u00b7\u2022\u2027\u30fb]/.test(ui.collectText(ovTree)), false);
+
+  const wsTree = ui.renderSubagentWorkspace({ initialSessionId: 'sub_codex_tier_1' });
+  assert.equal(ui.collectText(ui.find(wsTree, 'agy-subws-effort')).trim(), 'high');
+  assert.equal(ui.collectText(ui.find(wsTree, 'agy-subws-service-tier')).trim(), 'priority');
+  assert.equal(/[\u00b7\u2022\u2027\u30fb]/.test(ui.collectText(wsTree)), false);
+});
+
 test('Issue #228 follow-up: custom provider thinking levels match model capabilities and hide unsupported options', async () => {
   const changes = [];
   const providers = [
