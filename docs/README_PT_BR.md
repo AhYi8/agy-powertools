@@ -224,6 +224,14 @@ Cada opção entra em vigor imediatamente em **Powertools -> Configurações** e
 
 ## Registro de alterações
 
+### v2.20.0-beta.10
+
+**Correcoes e observabilidade somente leitura**
+- `themes` Corrige a especificidade CSS no modo escuro dos temas integrados (`warm-paper`, `morandi`) (#298), migra automaticamente arquivos antigos nao modificados e atualiza o guia CSS do agente
+- `accounts` Absorve PR #296: alinha a conta ativa com `capabilities().email`, preserva e exibe alertas inline de `credentialMismatch` e corrige a recuperacao de troca no POSIX
+- `progress` Adiciona classificacao estritamente somente leitura para quedas de stream (`stream idle timeout` / `unexpected EOF`) e aviso discreto apos 90s sem saida, sem interferir no Antigravity (#297)
+- `ui` Absorve e reforca PR #236: corrige estouro de viewport em janelas sem borda no Linux X11 (com protecao para zoom-out), sem impacto no Windows ou macOS
+
 ### v2.20.0-beta.9
 
 **Melhorias Beta**

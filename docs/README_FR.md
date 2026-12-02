@@ -224,6 +224,14 @@ Chaque réglage s'applique en temps réel dans **Powertools -> Paramètres** et 
 
 ## Historique des versions
 
+### v2.20.0-beta.10
+
+**Corrections et observabilite en lecture seule**
+- `themes` Corrige la specificite CSS en mode sombre pour les themes integres (`warm-paper`, `morandi`) (#298), migre automatiquement les anciens fichiers non modifies et met a jour le guide CSS Agent
+- `accounts` Integre la PR #296 : aligne le compte actif sur `capabilities().email`, conserve et affiche les alertes `credentialMismatch`, et corrige la reprise POSIX apres modification externe des identifiants
+- `progress` Ajoute une classification en lecture seule des coupures de flux (`stream idle timeout` / `unexpected EOF`) et un indicateur discret apres 90s sans sortie, sans jamais interrompre Antigravity (#297)
+- `ui` Integre et renforce la PR #236 : corrige le depassement de viewport des fenetres sans bordure Linux X11 (avec garde contre le dezoom), sans aucun effet sur Windows ni macOS
+
 ### v2.20.0-beta.9
 
 **Ameliorations Beta**

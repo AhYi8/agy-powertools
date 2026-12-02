@@ -282,6 +282,14 @@ sh ./install.sh
 
 ## 更新日志
 
+### v2.20.0-beta.10
+
+**问题修复与只读可观测性**
+- `themes` 修复深色模式下内置自定义 CSS 主题（`warm-paper`、`morandi`）错匹配浅色块导致亮块与深底黑字的 Bug（#298）：补齐 `:root.dark body` / `:root.dark body[data-agy-theme]` 级联作用域，支持旧版未改动主题文件无感自动迁移，并更新 AI 自定义 CSS 提示词与指南
+- `accounts` 吸收 PR #296：将 `Quotas` / `AccountSwitcher` / `QuickPopover` / 刷新动作统一对齐实时 `capabilities().email`，刷新或编辑账号时保留 `credentialMismatch` 状态并内联展示凭据漂移警告，同时修复 POSIX 外部改写密钥后切回原活跃账号被误判 `unchanged` 的问题
+- `progress` 新增纯只读流式断流识别与静默提示（零干预原生执行，#297）：将 `stream idle timeout` 与 `stream reading error: unexpected EOF` 归类为「断流超时」并在错误表与会话重试浮层中标注，且在流式/思考阶段连续静默超过 90 秒时于总览进度卡片显示温和琥珀色提示
+- `ui` 吸收并加固 PR #236：修复 Linux X11 无边框窗口视口大于物理窗口导致左下角设置按钮、底栏与「查看用量」等浮层被裁切的问题，限定仅 Linux 非缩放溢出时生效，Windows 与 macOS 完全零影响
+
 ### v2.20.0-beta.9
 
 **Beta 新增体验增强**
