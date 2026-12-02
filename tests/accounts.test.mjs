@@ -4899,17 +4899,24 @@ test('ExternalSubagentsSection shows Codex service tier selector beneath 3-colum
   const ultrafastPill = ui.find(tierPane, 'agy-setting-externalCodexServiceTier-ultrafast');
   assert.ok(fastPill);
   assert.ok(ultrafastPill);
-  assert.equal(ui.collectText(fastPill), 'Fast');
+  assert.equal(fastPill.props['data-tier-kind'], 'fast');
+  assert.equal(ultrafastPill.props['data-tier-kind'], 'ultrafast');
+  assert.equal(ui.findAll(fastPill, n => n.type === 'path').length, 1, 'Fast tier renders single lightning bolt');
+  assert.equal(ui.findAll(ultrafastPill, n => n.type === 'path').length, 2, 'Ultrafast tier renders double lightning bolt');
+  assert.equal(ui.collectText(fastPill).trim(), 'Fast');
   assert.equal(fastPill.props['data-pt-tip'], '2x speed / increased usage');
-  assert.equal(ui.collectText(ultrafastPill), 'Ultrafast');
+  assert.equal(ui.collectText(ultrafastPill).trim(), 'Ultrafast');
   assert.equal(ui.find(tierPane, 'agy-setting-externalCodexServiceTier-fast'), null, 'No hardcoded/duplicate fast preset');
   assert.equal(ui.find(tierPane, 'agy-setting-externalCodexServiceTier-flex'), null, 'No hardcoded flex preset');
 
-  // Pick ultrafast -> persists externalCodexServiceTier and shows Ultrafast badge on trigger button
+  // Pick ultrafast -> persists externalCodexServiceTier and shows Ultrafast double-bolt badge on trigger button
   ultrafastPill.props.onClick();
   assert.deepEqual({ ...changes.at(-1) }, { externalCodexServiceTier: 'ultrafast' });
   settingsTree = ui.renderSettings();
-  assert.equal(ui.collectText(ui.find(settingsTree, 'agy-setting-externalWorkerTarget-tier-badge')), 'Ultrafast');
+  const triggerTierBadge = ui.find(settingsTree, 'agy-setting-externalWorkerTarget-tier-badge');
+  assert.equal(ui.collectText(triggerTierBadge).trim(), 'Ultrafast');
+  assert.equal(triggerTierBadge.props['data-tier-kind'], 'ultrafast');
+  assert.equal(ui.findAll(triggerTierBadge, n => n.type === 'path').length, 2);
 
   // Switch to codex::gpt-6.2-astra (supports only Fast, not Ultrafast) -> auto-clears stale ultrafast and shows only 默认 + Fast
   ui.find(settingsTree, 'agy-setting-externalWorkerTarget-option-codex::gpt-6.2-astra').props.onClick();
