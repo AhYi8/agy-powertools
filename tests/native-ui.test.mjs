@@ -15575,7 +15575,19 @@ test('Issue #280: keepTurnOutline takes over when native conversation-navigator 
   assert.ok(attrObservers.length >= 1, 'targeted attribute observer should attach to native conversation-navigator');
   assert.ok(resizeObservers.length >= 1, 'ResizeObserver should attach while native conversation-navigator is mounted');
 
-  // 2. Antigravity 2.37.0 narrow/right-pane behavior: Tailwind invisible class added while staying in DOM (and overview absent)
+  // 1b. CSS keeps Antigravity's native conversation-navigator visible when only Tailwind invisible is applied;
+  // when computed visibility stays 'visible' via CSS override, plugin avoids double-mounting fallback outline.
+  assert.ok(
+    p.nodes.some(node => String(node?.textContent || '').includes('html[data-agy-keep-outline] [data-testid="conversation-navigator"].invisible{visibility:visible!important}')),
+    'densityStyle must unhide native conversation-navigator.invisible when keepTurnOutline is enabled'
+  );
+  navClasses.add('invisible');
+  navComputed = { visibility: 'visible', display: 'flex', opacity: '1' };
+  attrObservers.at(-1).trigger();
+  flushMountTimers();
+  assert.equal(outlineMounted, false, 'plugin must not double-mount fallback outline when CSS keeps native navigator visible');
+
+  // 2. When computed visibility is genuinely hidden (e.g. CSS override absent or inline visibility:hidden), fallback outline takes over
   navClasses.add('invisible');
   navComputed = { visibility: 'hidden', display: 'flex', opacity: '1' };
   attrObservers.at(-1).trigger();
