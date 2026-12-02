@@ -2782,3 +2782,62 @@ test('Issue #264 composer context & session stats strings localize cleanly acros
     }
   }
 });
+
+test('Issue #285 weekly quota pace planning strings localize cleanly across all 13 languages without forbidden dots', () => {
+  const source = readFileSync('lib/native-i18n.js', 'utf8');
+  const doc = { nodeType: 9, createTreeWalker: () => ({ nextNode: () => null }), querySelectorAll: () => [] };
+  const ctx = vm.createContext({
+    document: doc,
+    NodeFilter: { SHOW_TEXT: 4 },
+    MutationObserver: class { observe() {} disconnect() {} },
+    __agyToZhTw: toZhTw
+  });
+  vm.runInContext(source, ctx);
+  const { uiText } = ctx.__agyI18n;
+  const forbiddenDot = /[\u00b7\u2022\u2027\u30fb]/u;
+
+  const staticPairs = [
+    ['节奏平稳', '節奏平穩', 'Steady pace'],
+    ['周期刚开始', '週期剛開始', 'Cycle started'],
+    ['预计可撑至重置', '預計可撐至重置', 'Lasts until reset']
+  ];
+  const dynamicPairs = [
+    ['7 天匀速参考剩余 57%', '7 天勻速參考剩餘 57%', '7-day linear pace target: 57% remaining'],
+    ['第 3 / 7 天', '第 3 / 7 天', 'Day 3 / 7'],
+    ['结余 +8%', '結餘 +8%', '+8% surplus'],
+    ['超前 12%', '超前 12%', '12% ahead'],
+    ['后续日均 14%/天', '後續日均 14%/天', 'Avg 14%/day left'],
+    ['后续日均 <1%/天', '後續日均 <1%/天', 'Avg <1%/day left'],
+    ['最后一天剩余 18%', '最後一天剩餘 18%', 'Final day: 18% left'],
+    ['预计可撑 2.4 天', '預計可撐 2.4 天', 'Est. 2.4d left']
+  ];
+
+  for (const [zh, tw, en] of [...staticPairs, ...dynamicPairs]) {
+    assert.equal(toZhTw(zh), tw, `zh-TW mismatch for ${zh}`);
+    assert.equal(uiText(zh, en, 'zh-CN'), zh);
+    assert.equal(uiText(zh, en, 'zh-TW'), tw);
+    assert.equal(uiText(zh, en, 'en'), en);
+    assert.doesNotMatch(zh, forbiddenDot);
+    assert.doesNotMatch(tw, forbiddenDot);
+    assert.doesNotMatch(en, forbiddenDot);
+  }
+
+  assert.equal(packLanguages.length, 10);
+  for (const lang of packLanguages) {
+    const pack = getLocalePack(lang);
+    ctx.__agyLocalePack = pack;
+    for (const [zh, , en] of staticPairs) {
+      assert.ok(Object.hasOwn(pack.uiEntries, en) && pack.uiEntries[en]?.trim(), `${lang}: missing uiEntries[${en}]`);
+      const rendered = uiText(zh, en, lang);
+      assert.equal(rendered, pack.uiEntries[en], `${lang}: uiText mismatch for ${en}`);
+      assert.notEqual(rendered, en, `${lang}: untranslated ${en}`);
+      assert.doesNotMatch(rendered, forbiddenDot, `${lang}: forbidden dot in ${en}`);
+    }
+    for (const [zh, , en] of dynamicPairs) {
+      const rendered = uiText(zh, en, lang);
+      assert.ok(rendered && rendered.trim(), `${lang}: empty translation for ${en}`);
+      assert.notEqual(rendered, en, `${lang}: untranslated dynamic string ${en}`);
+      assert.doesNotMatch(rendered, forbiddenDot, `${lang}: forbidden dot in ${en}`);
+    }
+  }
+});

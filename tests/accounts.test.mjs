@@ -311,7 +311,7 @@ function createPanelHarness(accountsData, opts = {}, hooks = {}) {
     mT: 'select-menu',
     nT: 'select-item'
   });
-  vm.runInContext(`(() => { ${dashboardCode}\n${helperCode}\nglobalThis.__agyDashboard = { modelIdentity, timestampToMs, resolveWeeklyQuotaWindow, dateRange, summarizeRequests, subscriptionIdentity, distributionModels, summarizeDevices, distributionDevices, projectIdentity, summarizeProjects, distributionProjects }; globalThis.__agyAccounts = { quotaGroupMeta, resolveModelQuotaGroup, accountBucketStatus, summarizeAccountQuota, formatRelativeTime, formatResetCountdown, formatCompactCountdown, accountInitials, selectAutoSwitchCandidate }; })();`, context);
+  vm.runInContext(`(() => { ${dashboardCode}\n${helperCode}\nglobalThis.__agyDashboard = { modelIdentity, timestampToMs, resolveWeeklyQuotaWindow, dateRange, summarizeRequests, subscriptionIdentity, distributionModels, summarizeDevices, distributionDevices, projectIdentity, summarizeProjects, distributionProjects }; globalThis.__agyAccounts = { quotaGroupMeta, resolveModelQuotaGroup, accountBucketStatus, summarizeAccountQuota, formatRelativeTime, formatResetCountdown, formatCompactCountdown, accountInitials, selectAutoSwitchCandidate, weeklyPaceSummary }; globalThis.__agyQuota = { weeklyPaceSummary }; })();`, context);
   vm.runInContext(panelsCode, context);
   const currentOpts = { enabled: true, language: 'zh-CN', overviewRange: 'weeklyQuota', titlebarQuickPanel: true, multiAccount: true, accountSwitcher: true, accountViewMode: 'list', accountQuotaWindow: '5h', autoSwitchAccount: false, autoSwitchQuotaGroup: 'any', proxyEnabled: false, ...opts };
   const panels = context.__agyPanels({
@@ -7323,4 +7323,62 @@ test('Overview and EventTable validate stale accountFilter, preserve alias/devic
     }
     assert.doesNotThrow(() => ui.renderOverview({ requests: huge }));
   }
+});
+
+test('Issue #285: Quotas panel renders linear-pace tick mark and pace tooltip on active weekly buckets only', () => {
+  const DAY = 86_400_000;
+  const now = Date.now();
+  const forbiddenDot = /[\u00b7\u2022\u2027\u30fb]/;
+  const liveAccount = {
+    groups: [
+      {
+        displayName: 'Gemini Models',
+        buckets: [
+          { bucketId: 'g-5h', window: '5h', remainingFraction: 0.72, resetTimeMs: now + 3_600_000 },
+          { bucketId: 'g-weekly', window: 'weekly', remainingFraction: 0.42, resetTimeMs: now + 2 * DAY }
+        ]
+      },
+      {
+        displayName: 'Claude / GPT',
+        buckets: [
+          { bucketId: 'c-weekly-untouched', window: 'weekly', remainingFraction: 1, resetTimeMs: now + 6 * DAY }
+        ]
+      }
+    ]
+  };
+
+  const ui = createPanelHarness(null, { multiAccount: false, language: 'zh-CN' }, { account: liveAccount });
+  const tree = ui.renderQuotas();
+  const ticks = ui.findAll(tree, n => n.props?.['data-testid'] === 'agy-quota-pace-tick');
+  assert.equal(ticks.length, 1, 'Only active weekly bucket should render linear-pace tick');
+  assert.equal(ticks[0].props['data-expected-percent'], '29');
+  assert.equal(ticks[0].props.style.left, '28.57%');
+  assert.equal(ticks[0].props['data-pt-tip'], '7 天匀速参考剩余 29%');
+
+  const weeklyHeader = ui.find(tree, 'agy-quota-panel-weekly-row-0');
+  assert.ok(weeklyHeader);
+  const tip = weeklyHeader.props['data-pt-tip'] || '';
+  assert.ok(tip.includes('第 6 / 7 天'));
+  assert.ok(tip.includes('结余 +13%'));
+  assert.ok(tip.includes('7 天匀速参考剩余 29%'));
+  assert.ok(tip.includes('后续日均 21%/天'));
+  assert.ok(tip.includes('预计可撑至重置'));
+  assert.equal(forbiddenDot.test(tip), false);
+
+  const untouchedHeader = ui.find(tree, 'agy-quota-panel-weekly-row-1');
+  assert.ok(untouchedHeader);
+  assert.equal(untouchedHeader.props['data-pt-tip'], undefined, 'Untouched 100% weekly bucket must not show pace tooltip');
+  assert.equal(forbiddenDot.test(ui.collectText(tree)), false);
+
+  // English localization parity in Quotas panel
+  const uiEn = createPanelHarness(null, { multiAccount: false, language: 'en' }, { account: liveAccount });
+  const treeEn = uiEn.renderQuotas();
+  const tickEn = uiEn.find(treeEn, 'agy-quota-pace-tick');
+  assert.equal(tickEn.props['data-pt-tip'], '7-day linear pace target: 29% remaining');
+  const tipEn = uiEn.find(treeEn, 'agy-quota-panel-weekly-row-0').props['data-pt-tip'] || '';
+  assert.ok(tipEn.includes('Day 6 / 7'));
+  assert.ok(tipEn.includes('+13% surplus'));
+  assert.ok(tipEn.includes('Avg 21%/day left'));
+  assert.ok(tipEn.includes('Lasts until reset'));
+  assert.equal(forbiddenDot.test(tipEn), false);
 });

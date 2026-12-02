@@ -14805,3 +14805,224 @@ test('Issue #264 composer popovers: context children accordion, TTFT quantiles, 
 
   p.context.__agyPowertools.dispose();
 });
+
+test('Issue #285: ComposerQuotaDetails renders weekly linear-pace tick mark and compact pace rows across active, early (<6h), final-day, untouched, and 5h buckets', async () => {
+  const { weeklyPaceSummary } = await import('../lib/quota.mjs');
+  const DAY = 86_400_000;
+  const HOUR = 3_600_000;
+  const forbiddenDot = /[\u00b7\u2022\u2027\u30fb]/;
+
+  const p = page(true);
+  p.context.location.pathname = '/c/conv-285';
+  p.context.__agyQuota = { weeklyPaceSummary };
+  let ringTree = null;
+  const makeBox = extra => ({
+    children: [],
+    isConnected: true,
+    firstChild: null,
+    nextSibling: null,
+    parentElement: null,
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    insertBefore(node) { node.isConnected = true; this.children.push(node); },
+    remove() { this.isConnected = false; },
+    ...extra
+  });
+  const card = makeBox({ cid: 'conv-285' });
+  const flexRow = makeBox({});
+  const model = makeBox({
+    textContent: 'Gemini 4 Pro',
+    parentElement: flexRow,
+    closest: sel => sel === '.surface-composer-card' ? card : null
+  });
+  card.querySelector = sel => sel === '[data-testid="model-selector-trigger"]' ? model : null;
+  p.document.querySelectorAll = sel => sel === '[data-testid="model-selector-trigger"]' ? [model] : [];
+  p.context.getComputedStyle = () => ({ display: 'flex' });
+  p.context.React = {
+    createElement: (type, props, ...children) => ({ type, props: props || {}, children }),
+    Fragment: 'fragment',
+    useState: init => [typeof init === 'function' ? init() : init, () => {}],
+    useEffect: fn => { fn(); },
+    useSyncExternalStore: (_, getSnap) => getSnap()
+  };
+  p.context.HC = ({ children }) => children;
+  p.context.IC = ({ children }) => children;
+  p.context.JC = ({ children, ...props }) => ({ type: 'div', props, children });
+  p.context.KC = ({ children }) => children;
+  p.context.Uy = 'button';
+  p.context.dq = 'icon';
+  p.context.__agyNativeAdapter.wrap = el => el;
+  p.context.__agyNativeAdapter.composerCascadeId = el => el?.cid || '';
+  const now = Date.now();
+  p.context.__agyNativeAdapter.service = () => ({
+    retrieveUserQuotaSummary: async () => ({
+      response: {
+        groups: [
+          {
+            displayName: 'Gemini Models',
+            buckets: [
+              { bucketId: 'g-5h', window: '5h', remainingFraction: 0.88, resetTimeMs: now + 2 * HOUR },
+              { bucketId: 'g-wk-surplus', window: 'weekly', remainingFraction: 0.42, resetTimeMs: now + 2 * DAY }
+            ]
+          },
+          {
+            displayName: 'Claude / GPT',
+            buckets: [
+              { bucketId: 'c-wk-fast', window: 'weekly', remainingFraction: 0.30, resetTimeMs: now + 5 * DAY }
+            ]
+          },
+          {
+            displayName: 'Argon',
+            buckets: [
+              { bucketId: 'a-wk-final', window: 'weekly', remainingFraction: 0.18, resetTimeMs: now + 12 * HOUR }
+            ]
+          },
+          {
+            displayName: 'Early Group',
+            buckets: [
+              { bucketId: 'e-wk-early', window: 'weekly', remainingFraction: 0.95, resetTimeMs: now + 7 * DAY - 2 * HOUR }
+            ]
+          },
+          {
+            displayName: 'Untouched Group',
+            buckets: [
+              { bucketId: 'u-wk-100', window: 'weekly', remainingFraction: 1.0, resetTimeMs: now + 6 * DAY }
+            ]
+          }
+        ]
+      }
+    })
+  });
+  p.context.ReactDOM = {
+    createRoot(mount) {
+      return {
+        render(tree) { if (mount.dataset?.agyPowertoolsRoot === 'ring') ringTree = tree; },
+        unmount() {}
+      };
+    }
+  };
+  let envRef = null;
+  p.context.__agyNativeAdapter.installPage = () => true;
+  p.context.__agyPanels = env => { envRef = env; return { Page: () => null, Sidebar: () => null, dispose() {} }; };
+  let settings = { enabled: true, language: 'zh-CN', composerQuota: true, composerQuotaWindow: 'auto', contextRing: false, speedStats: false };
+  p.context.__agyInitialSettings = { ...settings };
+  p.context.__agyPowertoolsHost = raw => {
+    const req = JSON.parse(raw);
+    queueMicrotask(() => {
+      if (req.method === 'settings.get') p.context.__agyPowertoolsReceive(req.id, { ...settings });
+      else if (req.method === 'settings.set') { settings = { ...settings, ...req.settings }; p.context.__agyPowertoolsReceive(req.id, { ...settings }); }
+      else if (req.method === 'state') p.context.__agyPowertoolsReceive(req.id, { conversationId: 'conv-285', contextWindow: { usedPercent: 10, usedTokens: 1000, maxTokens: 10000, categories: [] }, telemetry: {}, turns: [], requests: [] });
+      else p.context.__agyPowertoolsReceive(req.id, {});
+    });
+  };
+
+  vm.runInContext(source, p.context);
+  await new Promise(r => setTimeout(r, 40));
+
+  const renderTree = node => {
+    if (!node || typeof node !== 'object') return node;
+    if (Array.isArray(node)) return node.map(renderTree);
+    if (typeof node.type === 'function') return renderTree(node.type({ ...node.props, children: node.children }));
+    return { ...node, children: (Array.isArray(node.children) ? node.children : [node.children]).map(renderTree) };
+  };
+  const findAll = (node, pred, out = []) => {
+    if (!node || typeof node !== 'object') return out;
+    if (Array.isArray(node)) { for (const x of node) findAll(x, pred, out); return out; }
+    if (pred(node)) out.push(node);
+    findAll(node.children, pred, out);
+    return out;
+  };
+  const findById = (node, id) => findAll(node, n => n.props?.['data-testid'] === id)[0] || null;
+  const collectText = node => {
+    if (node == null || typeof node === 'boolean') return '';
+    if (typeof node === 'string' || typeof node === 'number') return String(node);
+    if (Array.isArray(node)) return node.map(collectText).join(' ');
+    return collectText(node.children);
+  };
+  const collectTips = (node, out = []) => {
+    if (!node || typeof node !== 'object') return out;
+    if (Array.isArray(node)) { for (const x of node) collectTips(x, out); return out; }
+    if (typeof node.props?.['data-pt-tip'] === 'string') out.push(node.props['data-pt-tip']);
+    collectTips(node.children, out);
+    return out;
+  };
+
+  let pop = findById(renderTree(ringTree), 'agy-composer-quota-popover');
+  assert.ok(pop);
+
+  // 1. 5H bucket has zero tick mark and zero pace rows
+  const g5h = findById(pop, 'agy-composer-quota-bucket-0-5h');
+  assert.equal(findAll(g5h, n => n.props?.['data-testid'] === 'agy-quota-pace-tick').length, 0);
+  assert.equal(findAll(g5h, n => String(n.props?.['data-testid'] || '').includes('pace')).length, 0);
+
+  // 2. Group 0 Weekly (Surplus: 2d left, 42% remaining -> expected ~29%, +13% surplus, 21%/day, lasts until reset)
+  const gWk = findById(pop, 'agy-composer-quota-bucket-0-weekly');
+  const tick0 = findAll(gWk, n => n.props?.['data-testid'] === 'agy-quota-pace-tick')[0];
+  assert.ok(tick0);
+  assert.equal(tick0.props.style.left, '28.57%');
+  assert.equal(tick0.props.style.width, 1.5);
+  assert.equal(tick0.props.style.background, 'color-mix(in srgb, var(--foreground) 55%, transparent)');
+  assert.equal(tick0.props['data-pt-tip'], '7 天匀速参考剩余 29%');
+  const row1_0 = findById(gWk, 'agy-composer-quota-pace-row1-0');
+  const status0 = findById(gWk, 'agy-composer-quota-pace-status-0');
+  const row2_0 = findById(gWk, 'agy-composer-quota-pace-row2-0');
+  assert.equal(row1_0.props['data-pace-status'], 'surplus');
+  assert.ok(collectText(row1_0).includes('第 6 / 7 天'));
+  assert.equal(collectText(status0), '结余 +13%');
+  assert.equal(status0.props.style.color, 'var(--success)');
+  assert.ok(collectText(row2_0).includes('后续日均 21%/天'));
+  assert.ok(collectText(row2_0).includes('预计可撑至重置'));
+
+  // 3. Group 1 Weekly (Fast: 5d left, 30% remaining -> expected ~71%, 41% ahead in warning, 6%/day, est 0.9d)
+  const cWk = findById(pop, 'agy-composer-quota-bucket-1-weekly');
+  const status1 = findById(cWk, 'agy-composer-quota-pace-status-1');
+  const row2_1 = findById(cWk, 'agy-composer-quota-pace-row2-1');
+  assert.equal(collectText(status1), '超前 41%');
+  assert.equal(status1.props.style.color, 'var(--warning)');
+  assert.ok(collectText(row2_1).includes('后续日均 6%/天'));
+  assert.ok(collectText(row2_1).includes('预计可撑 0.9 天'));
+
+  // 4. Group 2 Weekly (Final day: 12h left, 18% remaining -> Final day label, never >100%/day)
+  const aWk = findById(pop, 'agy-composer-quota-bucket-2-weekly');
+  const row2_2 = findById(aWk, 'agy-composer-quota-pace-row2-2');
+  assert.ok(collectText(row2_2).includes('最后一天剩余 18%'));
+  assert.ok(collectText(row2_2).includes('预计可撑至重置'));
+
+  // 5. Group 3 Early (<6h: 2h elapsed, 95% left -> tick clamped to 98%, Row 1 shown with '周期刚开始', Row 2 omitted)
+  const eWk = findById(pop, 'agy-composer-quota-bucket-3-weekly');
+  const tick3 = findAll(eWk, n => n.props?.['data-testid'] === 'agy-quota-pace-tick')[0];
+  assert.ok(tick3);
+  assert.equal(tick3.props.style.left, '98%');
+  const row1_3 = findById(eWk, 'agy-composer-quota-pace-row1-3');
+  assert.equal(row1_3.props['data-pace-status'], 'early');
+  assert.ok(collectText(row1_3).includes('第 1 / 7 天'));
+  assert.ok(collectText(row1_3).includes('周期刚开始'));
+  assert.equal(findById(eWk, 'agy-composer-quota-pace-row2-3'), null, 'Early (<6h) weekly bucket must omit Row 2');
+
+  // 6. Group 4 Untouched 100% weekly -> zero tick mark and zero pace rows
+  const uWk = findById(pop, 'agy-composer-quota-bucket-4-weekly');
+  assert.equal(findAll(uWk, n => n.props?.['data-testid'] === 'agy-quota-pace-tick').length, 0);
+  assert.equal(findById(uWk, 'agy-composer-quota-pace-4'), null);
+
+  // 7. Zero forbidden middle dots across all rendered text and tooltips
+  assert.equal(forbiddenDot.test(collectText(pop)), false);
+  for (const tip of collectTips(pop)) assert.equal(forbiddenDot.test(tip), false, `Forbidden dot in tooltip: ${tip}`);
+
+  // 8. English language switches all pace copy cleanly
+  await envRef.change({ language: 'en' });
+  await new Promise(r => setTimeout(r, 20));
+  pop = findById(renderTree(ringTree), 'agy-composer-quota-popover');
+  const enText = collectText(pop);
+  assert.ok(enText.includes('Day 6 / 7'));
+  assert.ok(enText.includes('+13% surplus'));
+  assert.ok(enText.includes('Avg 21%/day left'));
+  assert.ok(enText.includes('Lasts until reset'));
+  assert.ok(enText.includes('41% ahead'));
+  assert.ok(enText.includes('Est. 0.9d left'));
+  assert.ok(enText.includes('Final day: 18% left'));
+  assert.ok(enText.includes('Cycle started'));
+  assert.equal(findAll(findById(pop, 'agy-composer-quota-bucket-0-weekly'), n => n.props?.['data-testid'] === 'agy-quota-pace-tick')[0].props['data-pt-tip'], '7-day linear pace target: 29% remaining');
+  assert.equal(forbiddenDot.test(enText), false);
+
+  p.context.__agyPowertools.dispose();
+});
