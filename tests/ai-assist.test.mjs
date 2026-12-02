@@ -6131,3 +6131,42 @@ test('Issue #292: native-beta-ai.js matches custom configured hotkey, ignores ol
   assert.equal(macH.btn.getAttribute('title'), 'Enhance prompt (with rules & workspace context, Cmd+Shift+K)');
   macH.ctrl.dispose();
 });
+
+test('Issue #306: Intent predictor preserves both head and tail of long assistant replies and forbids inventing unmentioned errors', async () => {
+  const longAssistant = `Opening summary of the architecture migration. ${'Middle technical detail. '.repeat(140)}Final question: Should we ship Plan A or Plan B?`;
+  const summary = buildMinimalContextSummary({
+    turns: [{ user: 'Compare both migration plans.', assistant: longAssistant }],
+    maxChars: 1400
+  });
+  assert.ok(summary.includes('Opening summary of the architecture migration.'), 'Must keep reply opening');
+  assert.ok(summary.includes('Should we ship Plan A or Plan B?'), 'Must keep closing question instead of chopping tail');
+  assert.ok(summary.length <= 1400);
+
+  let capturedSystem = '';
+  const predictor = createIntentPredictor();
+  const res = await predictor.predict({
+    conversationId: 'conv-306',
+    turnId: 't1',
+    turns: [{ user: 'Compare both migration plans.', assistant: longAssistant }],
+    aiConfig: {
+      provider: 'openai',
+      baseUrl: 'https://api.example.com/v1',
+      model: 'gpt-4o-mini',
+      apiKey: 'sk-test',
+      fetcher: async (_url, init) => {
+        const body = JSON.parse(String(init?.body || '{}'));
+        capturedSystem = body.messages?.[0]?.content || '';
+        return {
+          ok: true,
+          status: 200,
+          async text() {
+            return JSON.stringify({ choices: [{ message: { content: 'Go with Plan A' } }] });
+          }
+        };
+      }
+    }
+  });
+  assert.equal(res.ok, true);
+  assert.equal(res.suggestion, 'Go with Plan A');
+  assert.ok(/never invent unmentioned errors/i.test(capturedSystem));
+});
