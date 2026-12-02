@@ -223,7 +223,7 @@ test('loadCustomCss and saveCustomCss persist default custom.css safely, enforce
   }
 });
 
-test('BUILTIN_CSS_THEMES satisfy strict safety invariants, lazily materialize on disk, track modified, and reset cleanly', () => {
+test('BUILTIN_CSS_THEMES satisfy strict safety invariants, lazily materialize on disk, track modified, and reset cleanly', async () => {
   const tmp = makeTempDir();
   try {
     assert.deepEqual(BUILTIN_CSS_THEME_IDS, ['default', 'warm-paper', 'morandi']);
@@ -238,7 +238,24 @@ test('BUILTIN_CSS_THEMES satisfy strict safety invariants, lazily materialize on
       assert.doesNotMatch(css, /@import|url\(/i, `${presetId} must stay static with no remote imports`);
       assert.doesNotMatch(css, /[\u00b7\u2022\u2027\u30fb]/, `${presetId} must contain zero forbidden middle dots`);
       assert.match(css, /:root, body, body\[data-agy-theme\]\s*\{[\s\S]*--background:[^;\n]+!important;[\s\S]*--card:[^;\n]+!important;[\s\S]*--card-border:[^;\n]+!important;[\s\S]*--card-edge:[^;\n]+!important;[\s\S]*--sidebar:[^;\n]+!important;[\s\S]*--sidebar-secondary:[^;\n]+!important;[\s\S]*--secondary:[^;\n]+!important;[\s\S]*--border:[^;\n]+!important;[\s\S]*--onyx-frame:[^;\n]+!important;[\s\S]*--onyx-well:[^;\n]+!important;[\s\S]*--onyx-raised:[^;\n]+!important;[\s\S]*--onyx-selected:[^;\n]+!important;[\s\S]*--onyx-key:[^;\n]+!important;/);
-      assert.match(css, /:root\.dark, body\.dark, body\[data-agy-theme\]\.dark\s*\{[\s\S]*--background:[^;\n]+!important;[\s\S]*--card:[^;\n]+!important;[\s\S]*--card-border:[^;\n]+!important;[\s\S]*--card-edge:[^;\n]+!important;[\s\S]*--sidebar:[^;\n]+!important;[\s\S]*--sidebar-secondary:[^;\n]+!important;[\s\S]*--secondary:[^;\n]+!important;[\s\S]*--border:[^;\n]+!important;[\s\S]*--onyx-frame:[^;\n]+!important;[\s\S]*--onyx-well:[^;\n]+!important;[\s\S]*--onyx-raised:[^;\n]+!important;[\s\S]*--onyx-selected:[^;\n]+!important;[\s\S]*--onyx-key:[^;\n]+!important;/);
+      assert.match(css, /:root\.dark, :root\.dark body, :root\.dark body\[data-agy-theme\], body\.dark, body\[data-agy-theme\]\.dark\s*\{[\s\S]*--background:[^;\n]+!important;[\s\S]*--card:[^;\n]+!important;[\s\S]*--card-border:[^;\n]+!important;[\s\S]*--card-edge:[^;\n]+!important;[\s\S]*--sidebar:[^;\n]+!important;[\s\S]*--sidebar-secondary:[^;\n]+!important;[\s\S]*--secondary:[^;\n]+!important;[\s\S]*--border:[^;\n]+!important;[\s\S]*--onyx-frame:[^;\n]+!important;[\s\S]*--onyx-well:[^;\n]+!important;[\s\S]*--onyx-raised:[^;\n]+!important;[\s\S]*--onyx-selected:[^;\n]+!important;[\s\S]*--onyx-key:[^;\n]+!important;/);
+    }
+
+    // Issue #298: verify real JSDOM cascade in macOS/Antigravity dark mode (<html class="dark"><body data-agy-theme="default">)
+    const { JSDOM } = await import('jsdom');
+    for (const [presetId, expectedDark] of [
+      ['warm-paper', { bg: '#24221E', fg: '#EFE9DF', sidebar: '#1B1916', sidebarMuted: '#2B2722', secondary: '#302C26', secondaryFg: '#E2DACF' }],
+      ['morandi', { bg: '#181D20', fg: '#E3EAEB', sidebar: '#121619', sidebarMuted: '#1E2529', secondary: '#22292E', secondaryFg: '#D5DFE1' }]
+    ]) {
+      const dom = new JSDOM(`<!doctype html><html class="dark"><head><style>${BUILTIN_CSS_THEMES[presetId].css}</style></head><body data-agy-theme="default"><div></div></body></html>`);
+      const bodyStyle = dom.window.getComputedStyle(dom.window.document.body);
+      assert.equal(bodyStyle.getPropertyValue('--background').trim().toUpperCase(), expectedDark.bg, `${presetId} body --background in html.dark`);
+      assert.equal(bodyStyle.getPropertyValue('--foreground').trim().toUpperCase(), expectedDark.fg, `${presetId} body --foreground in html.dark`);
+      assert.equal(bodyStyle.getPropertyValue('--sidebar').trim().toUpperCase(), expectedDark.sidebar, `${presetId} body --sidebar in html.dark`);
+      assert.equal(bodyStyle.getPropertyValue('--sidebar-muted').trim().toUpperCase(), expectedDark.sidebarMuted, `${presetId} body --sidebar-muted in html.dark`);
+      assert.equal(bodyStyle.getPropertyValue('--secondary').trim().toUpperCase(), expectedDark.secondary, `${presetId} body --secondary in html.dark`);
+      assert.equal(bodyStyle.getPropertyValue('--secondary-foreground').trim().toUpperCase(), expectedDark.secondaryFg, `${presetId} body --secondary-foreground in html.dark`);
+      dom.window.close();
     }
 
     // Listing themes is read-only and does NOT prematurely materialize built-in files
@@ -260,6 +277,18 @@ test('BUILTIN_CSS_THEMES satisfy strict safety invariants, lazily materialize on
     // CRLF line endings matching factory default still evaluate modified=false
     writeFileSync(warmPath, BUILTIN_CSS_THEMES['warm-paper'].css.replaceAll('\n', '\r\n'), 'utf8');
     assert.equal(loadThemeCss(tmp.dir, 'warm-paper').modified, false);
+
+    // Issue #298: unmodified legacy built-in theme file materialized on beta.8 auto-upgrades cleanly without marking modified
+    const legacyWarmCss = BUILTIN_CSS_THEMES['warm-paper'].css.replace(
+      ':root.dark, :root.dark body, :root.dark body[data-agy-theme], body.dark, body[data-agy-theme].dark {',
+      ':root.dark, body.dark, body[data-agy-theme].dark {'
+    );
+    writeFileSync(warmPath, legacyWarmCss, 'utf8');
+    assert.equal(listCustomCssThemes(tmp.dir).find(t => t.id === 'warm-paper').modified, false);
+    const migratedWarm = loadThemeCss(tmp.dir, 'warm-paper');
+    assert.equal(migratedWarm.modified, false);
+    assert.equal(migratedWarm.css, BUILTIN_CSS_THEMES['warm-paper'].css);
+    assert.equal(readFileSync(warmPath, 'utf8'), BUILTIN_CSS_THEMES['warm-paper'].css);
 
     // Modifying warm-paper marks modified=true, and resetBuiltinThemeCss restores factory CSS & clears modified
     const customWarm = `${BUILTIN_CSS_THEMES['warm-paper'].css}\n/* tweak */\n.card { border-radius: 14px; }`;
