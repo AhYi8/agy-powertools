@@ -282,6 +282,19 @@ The extensions listed below are maintained and distributed independently by comm
 
 ## Changelog
 
+### v2.20.0-beta.9
+
+**Beta UX Enhancements**
+- `quota` Add pure-local 7-day linear pace planning to the Weekly Quota popover and Quotas panel (zero extra RPCs, #285): subtle theoretical-pace tick mark on active weekly bars plus cycle day, surplus/steady/ahead status, daily budget, and projected runway (including `Est. 0.0d left` when exhausted at `0%`)
+- `session` Add one-click conversation Markdown (`.md`) export via an `Export Markdown` item right below `Branch Conversation` in the conversation context / more menu (#282): supports local, SSH remote, and archived chats, with a clean centered dialog offering optional tool summaries/turn stats and collapsible thinking blocks, Download `.md` or Copy Markdown, and auto-dismiss after success
+- `beta-ai` Strengthen the built-in Prompt Enhancer system prompt with strict fidelity and anti-hallucination guardrails and add a customizable `betaPromptEnhanceHotkey` shortcut recorder with conflict validation, reset, and disable controls (#292)
+- `subagent` Absorb and harden Codex `service_tier` support and MCP override (PR #295): strictly read real `serviceTiers` from Codex CLI (skipping deprecated `additionalSpeedTiers` duplicates and hardcoded presets) and embed a T3-style segmented speed bar with single-bolt `Fast` and double-bolt `Ultrafast` icons inside the bottom of the 3-column model picker
+
+**Includes All v2.19.10 Fixes & Native Outline Polish**
+- `proxy` Add remote `http://` proxy routing, cached OS system-proxy fallback, and Codex child proxy env injection while preserving Beta's Keep-Alive proxy pool (#291)
+- `updates` Shorten `!canInstall` update cache TTL to 15 minutes and fall back to `Range: bytes=0-0` `GET` when proxies reject `HEAD` probes (#283)
+- `outline` & `beam` Preserve Antigravity's genuine native conversation navigator via CSS when hidden by `.invisible` in narrow/split view and redesign the fallback outline to native hairline ticks (#280); exclude `/btw`-only side questions from lighting up the main composer beam (#289)
+
 ### v2.20.0-beta.8
 
 **Includes All v2.19.9 Stable UX Enhancements**

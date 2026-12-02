@@ -215,6 +215,19 @@ Her ayar **Powertools -> Ayarlar** altında canlı olarak uygulanır ve otomatik
 <a id="surum-notlari"></a>
 ## Sürüm Notları
 
+### v2.20.0-beta.9
+
+**Beta Deneyim Gelistirmeleri**
+- `quota` Haftalik kota acilir penceresine ve Kota paneline yerel 7 gunluk dogrusal tempo planlamasi eklendi (ek RPC yok, #285): aktif haftalik cubuklarda referans isareti, dongu gunu, tempo durumu, gunluk kalan kota ve tahmini sure (`0%` tukendiginde `0.0` gun dahil)
+- `session` Sohbet baglam menusunde `Sohbeti dallandir` altina tek tikla Markdown (`.md`) disa aktarma eklendi (#282): yerel, SSH uzak ve arsivli sohbetleri destekler; arac ozeti/dusunme secenekleri, indirme/kopyalama ve basari sonrasi otomatik kapanma sunar
+- `beta-ai` Istemi guclendirme yerlesik sistem istemi halusinasyonlara karsi guclendirildi ve ozellestirilebilir kisayol kaydi (varsayilan `Alt+Shift+E`, sifirlama ve devre disi birakma, #292) eklendi
+- `subagent` Codex `service_tier` ve MCP gecersiz kilma guclendirildi (PR #295): yalnizca Codex CLI `serviceTiers` degerlerini dinamik okur ve 3 sutunlu model secicinin sag altina T3 tarzinda simsekli hiz cubugu (`Fast` / `Ultrafast`) yerlestirir
+
+**Tum v2.19.10 Duzeltmeleri ve Yerel Anahat Cilasi**
+- `proxy` Beta Keep-Alive havuzunu koruyarak uzak `http://` proxy yonlendirmesi, 30 sn sistem proxy onbellegi ve Codex alt surec proxy aktarimi eklendi (#291)
+- `updates` `!canInstall` onbellek suresi 15 dakikaya indirildi ve `HEAD` reddedildiginde `Range GET` geri donusu eklendi (#283)
+- `outline` & `beam` Bolunmus gorunumde `.invisible` ile gizlenen yerel Antigravity gezginini CSS ile korur ve yedek anahatti ince yerel cizgilere donusturur (#280); yalnizca `/btw` yan sorularinin ana isigi yakmasini engeller (#289)
+
 ### v2.20.0-beta.8
 
 **v2.19.9 Kararlı UX İyileştirmelerinin Tamamını İçerir**

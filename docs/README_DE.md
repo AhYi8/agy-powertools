@@ -224,6 +224,19 @@ Alle Einstellungen greifen sofort unter **Powertools -> Einstellungen** und werd
 
 ## Changelog
 
+### v2.20.0-beta.9
+
+**Beta-Verbesserungen**
+- `quota` Lokale 7-Tage-Linearplanung im Wochenkontingent-Popover und Kontingent-Panel hinzugefuegt (keine zusaetzlichen RPCs, #285): dezente Referenzmarkierung auf aktiven Wochenbalken plus Zyklustag, Status, Tagesbudget und Laufzeitprognose (einschliesslich `0.0` Tage bei `0%`)
+- `session` Ein-Klick-Markdown-Export (`.md`) direkt unter `Unterhaltung verzweigen` im Unterhaltungsmenue hinzugefuegt (#282): unterstuetzt lokale, SSH-Remote- und archivierte Chats mit optionalen Tool-Zusammenfassungen, Denkprozessen und automatischem Schliessen nach Erfolg
+- `beta-ai` Integrierten System-Prompt des Prompt-Verbesserers gegen Halluzinationen verschaerft und anpassbare Tastenkombination (Standard `Alt+Shift+E`) mit Zuruecksetzen und Deaktivieren ergaenzt (#292)
+- `subagent` Gehaertete Codex-`service_tier`-Unterstuetzung und MCP-Override integriert (PR #295): liest ausschliesslich echte `serviceTiers` aus der Codex CLI und bettet eine T3-artige segmentierte Geschwindigkeitsleiste (Einzelblitz `Fast` / Doppelblitz `Ultrafast`) unten rechts im 3-Spalten-Modellwaehler ein
+
+**Enthaelt alle v2.19.10-Korrekturen & native Gliederungs-Politur**
+- `proxy` Remote-`http://`-Proxy-Routing, 30-Sekunden-System-Proxy-Cache und Codex-Subprozess-Proxy-Weitergabe unter Beibehaltung des Beta-Keep-Alive-Pools (#291)
+- `updates` `!canInstall`-Cache auf 15 Minuten verkuerzt und automatischer `Range GET`-Fallback bei abgelehnten `HEAD`-Pruefungen (#283)
+- `outline` & `beam` Nativen Antigravity-Navigator bei `.invisible` im Split-View per CSS sichtbar halten und Fallback-Gliederung als native feine Querstriche neu gestaltet (#280); reine `/btw`-Seitenfragen loesen keinen Haupt-Composer-Beam mehr aus (#289)
+
 ### v2.20.0-beta.8
 
 **Enthält alle stabilen UX-Verbesserungen aus v2.19.9**

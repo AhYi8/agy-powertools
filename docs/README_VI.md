@@ -229,6 +229,19 @@ Mọi thiết lập áp dụng trực tiếp trong **Powertools -> Cài đặt**
 <a id="lich-su-phien-ban"></a>
 ## Lịch sử phiên bản
 
+### v2.20.0-beta.9
+
+**Nang cap Beta**
+- `quota` Bo sung ke hoach nhip do tuyen tinh 7 ngay cuc bo trong cua so han muc tuan va bang Han muc (khong them RPC, #285): vach moc tham chieu tinh te tren thanh han muc tuan, ngay chu ky, trang thai nhip do, han muc trung binh con lai va so ngay du kien (gom `0.0` ngay khi can kiet `0%`)
+- `session` Bo sung xuat Markdown (`.md`) mot cham ngay ben duoi `Re nhanh cuoc tro chuyen` trong menu ngu canh cuoc tro chuyen (#282): ho tro phien cuc bo, SSH tu xa va da luu tru, tuy chon tom tat cong cu/suy luan, tai xuong/sao chep va tu dong dong sau khi thanh cong
+- `beta-ai` Tang cuong System Prompt chong ao giac cho tinh nang Cai thien prompt va them cai dat phim tat tuy chinh (mac dinh `Alt+Shift+E`, ho tro dat lai va tat, #292)
+- `subagent` Tich hop va gia co `service_tier` cua Codex va ghi de MCP (PR #295): doc dong duy nhat `serviceTiers` thuc tu Codex CLI va dat thanh toc do phan doan kieu T3 co bieu tuong tia set (`Fast` / `Ultrafast`) o goc duoi ben phai bo chon 3 cot
+
+**Bao gom toan bo ban sua loi v2.19.10 va tinh chinh muc luc goc**
+- `proxy` Giu nguyen Keep-Alive pool cua Beta dong thoi bo sung proxy `http://` tu xa, cache proxy he thong 30 giay va truyen bien moi truong proxy cho Codex (#291)
+- `updates` Rut ngan cache `!canInstall` xuong 15 phut va tu dong chuyen sang `Range GET` khi proxy chan `HEAD` (#283)
+- `outline` & `beam` Giu nguyen thanh muc luc goc cua Antigravity bang CSS khi bi an boi `.invisible` trong che do chia man hinh va thiet ke lai muc luc du phong thanh cac vach ngang manh (#280); loai tru `/btw` khoi hieu ung sang o nhap chinh (#289)
+
 ### v2.20.0-beta.8
 
 **Bao gồm toàn bộ cải tiến trải nghiệm ổn định của v2.19.9**

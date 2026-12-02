@@ -224,6 +224,19 @@ Chaque réglage s'applique en temps réel dans **Powertools -> Paramètres** et 
 
 ## Historique des versions
 
+### v2.20.0-beta.9
+
+**Ameliorations Beta**
+- `quota` Planification lineaire locale sur 7 jours dans le popover hebdomadaire et le panneau Quotas (zero RPC supplementaire, #285) : repere de rythme discret sur les barres actives, jour du cycle, ecart, budget quotidien restant et autonomie estimee (y compris `0.0` jour a `0%`)
+- `session` Export Markdown (`.md`) en un clic depuis le menu contextuel de conversation juste sous `Creer une branche` (#282) : compatible local, SSH distant et conversations archivees, avec options outils/reflexion, telechargement/copie et fermeture automatique apres succes
+- `beta-ai` Prompt systeme de l'amelioration de prompt renforce contre les hallucinations et raccourci clavier personnalisable (`Alt+Shift+E` par defaut, reinitialisable et desactivable, #292)
+- `subagent` Prise en charge durcie de `service_tier` Codex et surcharge MCP (PR #295) : lit strictement les vrais `serviceTiers` de Codex CLI et integre un selecteur segmente style T3 avec eclair simple (`Fast`) et double eclair (`Ultrafast`) en bas de la colonne droite du selecteur 3 colonnes
+
+**Inclut tous les correctifs v2.19.10 et finition du plan natif**
+- `proxy` Routage proxy `http://` distant, cache 30 s du proxy systeme et injection proxy Codex tout en conservant le pool Keep-Alive Beta (#291)
+- `updates` Cache `!canInstall` reduit a 15 minutes et repli `Range GET` si le proxy rejette `HEAD` (#283)
+- `outline` & `beam` Conserve le navigateur natif d'Antigravity via CSS lorsqu'il est masque par `.invisible` en vue partagee et redessine le plan de secours en traits fins natifs (#280) ; exclut `/btw` du faisceau principal (#289)
+
 ### v2.20.0-beta.8
 
 **Inclut toutes les améliorations UX stables de v2.19.9**

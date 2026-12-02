@@ -224,6 +224,19 @@ Cada ajuste se aplica al instante en **Powertools -> Configuración** y se guard
 
 ## Registro de cambios
 
+### v2.20.0-beta.9
+
+**Mejoras de Beta**
+- `quota` Planificacion lineal local de 7 dias en el popover semanal y el panel de cuotas (sin RPC extra, #285): marca de referencia sutil en barras semanales activas, dia del ciclo, estado de ritmo, cuota diaria restante y autonomia estimada (incluyendo `0.0` dias al agotarse en `0%`)
+- `session` Exportacion a Markdown (`.md`) en un clic desde el menu contextual de conversacion justo debajo de `Ramificar conversacion` (#282): compatible con sesiones locales, SSH remotas y archivadas, con opciones de resumenes de herramientas y pensamiento, descarga/copia y cierre automatico al completar
+- `beta-ai` Prompt del sistema del mejorador reforzado contra alucinaciones y atajo de teclado personalizable (`Alt+Shift+E` por defecto, con reinicio y desactivacion, #292)
+- `subagent` Soporte reforzado de `service_tier` de Codex y anulacion MCP (PR #295): lee unicamente los `serviceTiers` reales de Codex CLI e integra una barra segmentada estilo T3 con rayo simple (`Fast`) y doble rayo (`Ultrafast`) en la parte inferior derecha del selector de 3 columnas
+
+**Incluye todas las correcciones de v2.19.10 y pulido del indice nativo**
+- `proxy` Enrutamiento proxy `http://` remoto, cache de 30 s del proxy del sistema e inyeccion de proxy a procesos Codex conservando el pool Keep-Alive de Beta (#291)
+- `updates` TTL de cache `!canInstall` reducido a 15 minutos y respaldo automatico `Range GET` cuando el proxy rechaza `HEAD` (#283)
+- `outline` & `beam` Conserva el navegador nativo de Antigravity mediante CSS cuando se oculta con `.invisible` en vista dividida y rediseña el indice alternativo con lineas finas nativas (#280); excluye `/btw` del haz luminoso principal (#289)
+
 ### v2.20.0-beta.8
 
 **Incluye todas las mejoras estables de UX de v2.19.9**
