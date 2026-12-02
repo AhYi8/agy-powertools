@@ -7382,3 +7382,143 @@ test('Issue #285: Quotas panel renders linear-pace tick mark and pace tooltip on
   assert.ok(tipEn.includes('Lasts until reset'));
   assert.equal(forbiddenDot.test(tipEn), false);
 });
+
+test('Issue #292: Settings UI renders Prompt Enhancer shortcut capture row, captures valid combos, rejects invalid combos inline, resets/disables cleanly, and indexes search keywords', () => {
+  const changes = [];
+  const ui = createPanelHarness(
+    null,
+    {
+      enabled: true,
+      language: 'zh-CN',
+      betaPromptEnhance: true,
+      betaPromptEnhanceContext: true,
+      betaPromptEnhanceHistory: false,
+      betaPromptEnhanceGlobalRules: false,
+      betaPromptEnhanceInstructions: '',
+      betaPromptEnhanceHotkey: 'Alt+Shift+E'
+    },
+    {
+      platform: 'win32',
+      onChange: patch => changes.push(patch)
+    }
+  );
+
+  // Switch to Advanced (Beta) tab
+  let tree = ui.renderSettings();
+  ui.find(tree, 'agy-settings-cat-beta').props.onClick();
+  tree = ui.renderSettings();
+
+  const row = ui.find(tree, 'agy-setting-row-betaPromptEnhanceHotkey');
+  assert.ok(row, 'Shortcut row must render under betaPromptEnhance');
+  let captureBtn = ui.find(tree, 'agy-setting-betaPromptEnhanceHotkey-capture');
+  let resetBtn = ui.find(tree, 'agy-setting-betaPromptEnhanceHotkey-reset');
+  let disableBtn = ui.find(tree, 'agy-setting-betaPromptEnhanceHotkey-disable');
+  assert.ok(captureBtn && resetBtn && disableBtn);
+  assert.equal(ui.collectText(captureBtn), 'Alt+Shift+E');
+  assert.equal(captureBtn.props['data-recording'], 'false');
+  assert.equal(resetBtn.props.disabled, true, 'Reset is disabled when already at default');
+  assert.equal(disableBtn.props.disabled, false);
+
+  // Click capture -> recording state
+  captureBtn.props.onClick();
+  tree = ui.renderSettings();
+  captureBtn = ui.find(tree, 'agy-setting-betaPromptEnhanceHotkey-capture');
+  assert.equal(captureBtn.props['data-recording'], 'true');
+  assert.equal(ui.collectText(captureBtn), '请按下快捷键…（Esc 取消）');
+
+  // Modifier-only keydown stays in recording state with no error
+  let prevented = false;
+  captureBtn.props.onKeyDown({ key: 'Control', code: 'ControlLeft', ctrlKey: true, preventDefault() { prevented = true; }, stopPropagation() {} });
+  assert.equal(prevented, true);
+  tree = ui.renderSettings();
+  assert.equal(ui.find(tree, 'agy-setting-betaPromptEnhanceHotkey-capture').props['data-recording'], 'true');
+  assert.equal(ui.find(tree, 'agy-setting-betaPromptEnhanceHotkey-error'), null);
+
+  // Escape cancels recording cleanly
+  ui.find(tree, 'agy-setting-betaPromptEnhanceHotkey-capture').props.onKeyDown({ key: 'Escape', code: 'Escape', preventDefault() {}, stopPropagation() {} });
+  tree = ui.renderSettings();
+  assert.equal(ui.find(tree, 'agy-setting-betaPromptEnhanceHotkey-capture').props['data-recording'], 'false');
+  assert.equal(ui.find(tree, 'agy-setting-betaPromptEnhanceHotkey-error'), null);
+  assert.equal(changes.length, 0);
+
+  // Re-enter recording and press reserved combo (Ctrl+C) -> inline error, no setting change
+  ui.find(tree, 'agy-setting-betaPromptEnhanceHotkey-capture').props.onClick();
+  tree = ui.renderSettings();
+  ui.find(tree, 'agy-setting-betaPromptEnhanceHotkey-capture').props.onKeyDown({
+    key: 'c', code: 'KeyC', ctrlKey: true, altKey: false, shiftKey: false, metaKey: false, preventDefault() {}, stopPropagation() {}
+  });
+  tree = ui.renderSettings();
+  const reservedErr = ui.find(tree, 'agy-setting-betaPromptEnhanceHotkey-error');
+  assert.ok(reservedErr, 'Reserved combo must surface inline validation error');
+  assert.match(ui.collectText(reservedErr), /保留组合/);
+  assert.equal(changes.length, 0);
+
+  // Bare unmodified key (E) -> inline error, no setting change
+  ui.find(tree, 'agy-setting-betaPromptEnhanceHotkey-capture').props.onKeyDown({
+    key: 'e', code: 'KeyE', ctrlKey: false, altKey: false, shiftKey: false, metaKey: false, preventDefault() {}, stopPropagation() {}
+  });
+  tree = ui.renderSettings();
+  assert.match(ui.collectText(ui.find(tree, 'agy-setting-betaPromptEnhanceHotkey-error')), /修饰键/);
+  assert.equal(changes.length, 0);
+
+  // Unsupported key (Ctrl+Enter) -> inline error, no setting change
+  ui.find(tree, 'agy-setting-betaPromptEnhanceHotkey-capture').props.onKeyDown({
+    key: 'Enter', code: 'Enter', ctrlKey: true, altKey: false, shiftKey: false, metaKey: false, preventDefault() {}, stopPropagation() {}
+  });
+  tree = ui.renderSettings();
+  assert.match(ui.collectText(ui.find(tree, 'agy-setting-betaPromptEnhanceHotkey-error')), /不支持该按键/);
+  assert.equal(changes.length, 0);
+
+  // Valid combo (Ctrl+Shift+K) -> saves canonical shortcut, exits recording, clears error
+  ui.find(tree, 'agy-setting-betaPromptEnhanceHotkey-capture').props.onKeyDown({
+    key: 'K', code: 'KeyK', ctrlKey: true, altKey: false, shiftKey: true, metaKey: false, preventDefault() {}, stopPropagation() {}
+  });
+  assert.deepEqual({ ...changes.at(-1) }, { betaPromptEnhanceHotkey: 'Ctrl+Shift+K' });
+  tree = ui.renderSettings();
+  assert.equal(ui.find(tree, 'agy-setting-betaPromptEnhanceHotkey-error'), null);
+  assert.equal(ui.find(tree, 'agy-setting-betaPromptEnhanceHotkey-capture').props['data-recording'], 'false');
+  assert.equal(ui.collectText(ui.find(tree, 'agy-setting-betaPromptEnhanceHotkey-capture')), 'Ctrl+Shift+K');
+  assert.equal(ui.find(tree, 'agy-setting-betaPromptEnhanceHotkey-reset').props.disabled, false);
+
+  // Disable button sets '' and updates label to 已禁用
+  ui.find(tree, 'agy-setting-betaPromptEnhanceHotkey-disable').props.onClick();
+  assert.deepEqual({ ...changes.at(-1) }, { betaPromptEnhanceHotkey: '' });
+  tree = ui.renderSettings();
+  assert.equal(ui.collectText(ui.find(tree, 'agy-setting-betaPromptEnhanceHotkey-capture')), '已禁用');
+  assert.equal(ui.find(tree, 'agy-setting-betaPromptEnhanceHotkey-capture').props['data-disabled'], 'true');
+  assert.equal(ui.find(tree, 'agy-setting-betaPromptEnhanceHotkey-disable').props.disabled, true);
+  assert.equal(ui.find(tree, 'agy-setting-betaPromptEnhanceHotkey-reset').props.disabled, false);
+
+  // Reset button restores Alt+Shift+E
+  ui.find(tree, 'agy-setting-betaPromptEnhanceHotkey-reset').props.onClick();
+  assert.deepEqual({ ...changes.at(-1) }, { betaPromptEnhanceHotkey: 'Alt+Shift+E' });
+  tree = ui.renderSettings();
+  assert.equal(ui.collectText(ui.find(tree, 'agy-setting-betaPromptEnhanceHotkey-capture')), 'Alt+Shift+E');
+  assert.equal(ui.find(tree, 'agy-setting-betaPromptEnhanceHotkey-reset').props.disabled, true);
+
+  // Search keywords find betaPromptEnhance via '快捷键' and 'hotkey'
+  const searchInput = ui.findAll(tree, n => n.type === 'input' && n.props?.type === 'search')[0];
+  searchInput.props.onChange({ target: { value: 'hotkey' } });
+  tree = ui.renderSettings();
+  assert.ok(ui.find(tree, 'agy-setting-row-betaPromptEnhance'));
+  assert.ok(ui.find(tree, 'agy-setting-row-betaPromptEnhanceHotkey'));
+  searchInput.props.onChange({ target: { value: '快捷键' } });
+  tree = ui.renderSettings();
+  assert.ok(ui.find(tree, 'agy-setting-row-betaPromptEnhanceHotkey'));
+
+  // Zero forbidden middle dots
+  for (const forbidden of ['\u00b7', '\u2022', '\u2027', '\u30fb']) {
+    assert.equal(ui.collectText(tree).includes(forbidden), false);
+  }
+
+  // macOS platform displays Option+Shift+E / Cmd+Shift+K naturally
+  const macUi = createPanelHarness(
+    null,
+    { enabled: true, language: 'en', betaPromptEnhance: true, betaPromptEnhanceHotkey: 'Alt+Shift+E' },
+    { platform: 'darwin' }
+  );
+  let macTree = macUi.renderSettings();
+  macUi.find(macTree, 'agy-settings-cat-beta').props.onClick();
+  macTree = macUi.renderSettings();
+  assert.equal(macUi.collectText(macUi.find(macTree, 'agy-setting-betaPromptEnhanceHotkey-capture')), 'Option+Shift+E');
+});

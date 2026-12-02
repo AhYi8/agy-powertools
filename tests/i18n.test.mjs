@@ -2904,3 +2904,74 @@ test('Issue #282 conversation Markdown export strings localize cleanly across al
     }
   }
 });
+
+test('Issue #292 Prompt Enhancer customizable shortcut strings localize cleanly across all 13 languages without forbidden dots', () => {
+  const source = readFileSync('lib/native-i18n.js', 'utf8');
+  const doc = { nodeType: 9, createTreeWalker: () => ({ nextNode: () => null }), querySelectorAll: () => [] };
+  const ctx = vm.createContext({
+    document: doc,
+    NodeFilter: { SHOW_TEXT: 4 },
+    MutationObserver: class { observe() {} disconnect() {} },
+    __agyToZhTw: toZhTw
+  });
+  vm.runInContext(source, ctx);
+  const { uiText } = ctx.__agyI18n;
+  const forbiddenDot = /[\u00b7\u2022\u2027\u30fb]/u;
+
+  const pairs = [
+    ['输入提示词后可一键增强', '輸入提示詞後可一鍵增強', 'Type a prompt to enhance'],
+    ['增强提示词（结合规则与项目上下文）', '增強提示詞（結合規則與專案上下文）', 'Enhance prompt (with rules & workspace context)'],
+    ['快捷键', '快速鍵', 'Shortcut'],
+    [
+      '在输入框聚焦时按下快捷键即可触发提示词增强；可点击按键框重新录制，或禁用快捷键仅保留按钮。',
+      '在輸入框聚焦時按下快速鍵即可觸發提示詞增強；可點擊按鍵框重新錄製，或停用快速鍵僅保留按鈕。',
+      'Trigger prompt enhancement while the composer is focused; click to record a new shortcut or disable it to keep the button only.'
+    ],
+    ['点击并按下新快捷键', '點擊並按下新快速鍵', 'Click and press shortcut'],
+    ['请按下快捷键…（Esc 取消）', '請按下快速鍵…（Esc 取消）', 'Press shortcut… (Esc to cancel)'],
+    [
+      '该快捷键为系统或编辑器保留组合，请换用其他组合',
+      '該快速鍵為系統或編輯器保留組合，請換用其他組合',
+      'This shortcut is reserved by the system or editor; choose another'
+    ],
+    [
+      '请至少包含一个修饰键（Ctrl / Alt / Meta），不可仅使用单键或仅 Shift 字符键',
+      '請至少包含一個修飾鍵（Ctrl / Alt / Meta），不可僅使用單鍵或僅 Shift 字符鍵',
+      'Include Ctrl, Alt, or Meta with a key (bare keys and Shift-only characters are not allowed)'
+    ],
+    [
+      '不支持该按键，请使用修饰键搭配字母、数字或 F1-F12 功能键',
+      '不支援該按鍵，請使用修飾鍵搭配字母、數字或 F1-F12 功能鍵',
+      'Unsupported key; combine a modifier with a letter, number, or F1-F12 key'
+    ],
+    ['重置', '重置', 'Reset'],
+    ['禁用', '停用', 'Disable'],
+    ['已禁用', '已停用', 'Disabled']
+  ];
+
+  for (const [zh, tw, en] of pairs) {
+    assert.equal(toZhTw(zh), tw, `zh-TW mismatch for ${zh}`);
+    assert.equal(uiText(zh, en, 'zh-CN'), zh);
+    assert.equal(uiText(zh, en, 'zh-TW'), tw);
+    assert.equal(uiText(zh, en, 'en'), en);
+    assert.doesNotMatch(zh, forbiddenDot);
+    assert.doesNotMatch(tw, forbiddenDot);
+    assert.doesNotMatch(en, forbiddenDot);
+  }
+
+  assert.equal(packLanguages.length, 10);
+  for (const lang of packLanguages) {
+    const pack = getLocalePack(lang);
+    ctx.__agyLocalePack = pack;
+    for (const [zh, , en] of pairs) {
+      const expected = pack.entries[en] || pack.uiEntries[en];
+      assert.ok(expected?.trim(), `${lang}: missing translation for ${en}`);
+      assert.ok(Object.hasOwn(pack.uiEntries, en) && pack.uiEntries[en]?.trim(), `${lang}: missing uiEntries[${en}]`);
+      const rendered = uiText(zh, en, lang);
+      assert.equal(rendered, expected, `${lang}: uiText mismatch for ${en}`);
+      assert.notEqual(rendered, en, `${lang}: untranslated ${en}`);
+      assert.doesNotMatch(rendered, forbiddenDot, `${lang}: forbidden dot in ${en}`);
+      assert.doesNotMatch(pack.uiEntries[en], forbiddenDot, `${lang}: forbidden dot in uiEntries[${en}]`);
+    }
+  }
+});

@@ -3282,3 +3282,85 @@ test('Issue #271: betaActivityTranslate runs independently when betaThinkingTrig
 
   controller.dispose();
 });
+
+test('Issue #292: Composer Prompt Enhancer honors custom betaPromptEnhanceHotkey, macOS Option/Cmd labels, and empty disabled hotkey', async () => {
+  const harness = createHarness({
+    language: 'en',
+    betaPromptEnhance: true,
+    betaPromptEnhanceHotkey: 'Alt+Shift+E',
+    betaComposerPredict: false,
+    betaThinkingTranslate: false
+  }, { useFakeTimers: true });
+  const { h, document, flushMicrotasks } = harness;
+
+  const convView = h('div', { 'data-testid': 'conversation-view' });
+  const editor = h('div', { contenteditable: 'true', role: 'textbox' });
+  const sendBtn = h('button', { type: 'button', 'data-testid': 'send-button', 'aria-label': 'Send message' }, 'Send');
+  const footer = h('div', { className: 'composer-footer' }, sendBtn);
+  const inputBox = h('div', { 'data-testid': 'agent-input-box' }, editor);
+  const card = h('div', { className: 'surface-composer-card' }, inputBox, footer);
+  convView.appendChild(card);
+  document.body.appendChild(convView);
+
+  harness.env.platform = 'darwin';
+  harness.env.adapter = {
+    readComposerDraft: el => ({ text: el.textContent, snapshot: { text: el.textContent } }),
+    replaceComposerText: (text, el) => { el.textContent = text; return true; },
+    restoreComposerSnapshot: (snap, el) => { el.textContent = snap.text; return true; }
+  };
+
+  let enhanceCount = 0;
+  harness.setRequestHandler(method => {
+    if (method === 'beta.enhancePrompt') {
+      enhanceCount += 1;
+      return { ok: true, enhanced: `rewritten-${enhanceCount}` };
+    }
+    return { ok: true };
+  });
+
+  const controller = harness.api.mountBetaAi(harness.env);
+  const btn = document.querySelector('[data-testid="agy-composer-enhance-btn"]');
+  assert.equal(btn.getAttribute('title'), 'Type a prompt to enhance (Option+Shift+E)');
+
+  editor.textContent = 'polish this draft';
+  document.dispatchEvent({ type: 'input', target: editor });
+  assert.equal(btn.getAttribute('title'), 'Enhance prompt (with rules & workspace context, Option+Shift+E)');
+
+  // Switch to Meta+Shift+E (Cmd+Shift+E on macOS)
+  harness.setOptions({ betaPromptEnhanceHotkey: 'Meta+Shift+E' });
+  controller.sync();
+  assert.equal(btn.getAttribute('title'), 'Enhance prompt (with rules & workspace context, Cmd+Shift+E)');
+
+  // Old Alt+Shift+E does not trigger
+  document.activeElement = editor;
+  document.dispatchEvent({
+    type: 'keydown', key: 'E', code: 'KeyE', altKey: true, shiftKey: true, ctrlKey: false, metaKey: false,
+    target: editor, preventDefault() {}, stopPropagation() {}
+  });
+  await flushMicrotasks();
+  assert.equal(enhanceCount, 0);
+
+  // New Meta+Shift+E triggers enhance
+  document.dispatchEvent({
+    type: 'keydown', key: 'E', code: 'KeyE', altKey: false, shiftKey: true, ctrlKey: false, metaKey: true,
+    target: editor, preventDefault() {}, stopPropagation() {}
+  });
+  await flushMicrotasks();
+  assert.equal(enhanceCount, 1);
+
+  // Disable hotkey -> tooltip omits shortcut, keyboard does nothing, clicking button still triggers
+  harness.setOptions({ betaPromptEnhanceHotkey: '' });
+  controller.sync();
+  assert.equal(btn.getAttribute('title'), 'Enhance prompt (with rules & workspace context)');
+  document.dispatchEvent({
+    type: 'keydown', key: 'E', code: 'KeyE', altKey: false, shiftKey: true, ctrlKey: false, metaKey: true,
+    target: editor, preventDefault() {}, stopPropagation() {}
+  });
+  await flushMicrotasks();
+  assert.equal(enhanceCount, 1);
+  btn.dispatchEvent({ type: 'click', preventDefault() {}, stopPropagation() {} });
+  await flushMicrotasks();
+  assert.equal(enhanceCount, 2);
+
+  controller.dispose();
+});
