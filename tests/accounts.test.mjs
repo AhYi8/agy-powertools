@@ -7473,6 +7473,12 @@ test('Issue #285: Quotas panel renders linear-pace tick mark and pace tooltip on
         buckets: [
           { bucketId: 'c-weekly-untouched', window: 'weekly', remainingFraction: 1, resetTimeMs: now + 6 * DAY }
         ]
+      },
+      {
+        displayName: 'Argon',
+        buckets: [
+          { bucketId: 'a-weekly-zero', window: 'weekly', remainingFraction: 0, resetTimeMs: now + DAY + 4 * 3_600_000 }
+        ]
       }
     ]
   };
@@ -7480,7 +7486,7 @@ test('Issue #285: Quotas panel renders linear-pace tick mark and pace tooltip on
   const ui = createPanelHarness(null, { multiAccount: false, language: 'zh-CN' }, { account: liveAccount });
   const tree = ui.renderQuotas();
   const ticks = ui.findAll(tree, n => n.props?.['data-testid'] === 'agy-quota-pace-tick');
-  assert.equal(ticks.length, 1, 'Only active weekly bucket should render linear-pace tick');
+  assert.equal(ticks.length, 2, 'Only active weekly buckets should render linear-pace ticks');
   assert.equal(ticks[0].props['data-expected-percent'], '29');
   assert.equal(ticks[0].props.style.left, '28.57%');
   assert.equal(ticks[0].props['data-pt-tip'], '7 天匀速参考剩余 29%');
@@ -7498,6 +7504,13 @@ test('Issue #285: Quotas panel renders linear-pace tick mark and pace tooltip on
   const untouchedHeader = ui.find(tree, 'agy-quota-panel-weekly-row-1');
   assert.ok(untouchedHeader);
   assert.equal(untouchedHeader.props['data-pt-tip'], undefined, 'Untouched 100% weekly bucket must not show pace tooltip');
+
+  const zeroHeader = ui.find(tree, 'agy-quota-panel-weekly-row-2');
+  assert.ok(zeroHeader);
+  const zeroTip = zeroHeader.props['data-pt-tip'] || '';
+  assert.ok(zeroTip.includes('后续日均 0%/天'));
+  assert.ok(zeroTip.includes('预计可撑 0.0 天'));
+  assert.equal(forbiddenDot.test(zeroTip), false);
   assert.equal(forbiddenDot.test(ui.collectText(tree)), false);
 
   // English localization parity in Quotas panel
@@ -7510,7 +7523,11 @@ test('Issue #285: Quotas panel renders linear-pace tick mark and pace tooltip on
   assert.ok(tipEn.includes('+13% surplus'));
   assert.ok(tipEn.includes('Avg 21%/day left'));
   assert.ok(tipEn.includes('Lasts until reset'));
+  const zeroTipEn = uiEn.find(treeEn, 'agy-quota-panel-weekly-row-2').props['data-pt-tip'] || '';
+  assert.ok(zeroTipEn.includes('Avg 0%/day left'));
+  assert.ok(zeroTipEn.includes('Est. 0.0d left'));
   assert.equal(forbiddenDot.test(tipEn), false);
+  assert.equal(forbiddenDot.test(zeroTipEn), false);
 });
 
 test('Issue #292: Settings UI renders Prompt Enhancer shortcut capture row, captures valid combos, rejects invalid combos inline, resets/disables cleanly, and indexes search keywords', () => {
