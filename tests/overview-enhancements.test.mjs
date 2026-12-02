@@ -539,99 +539,97 @@ test('Issue #275 Item 2: Model statistics TTFT P50/P90 sub-second tooltip and To
   zhUi.dispose();
 });
 
-test('Issue #275 Item 3: Adaptive natural-granularity heatmap buckets across today/24h/7d/30d/90d/year plus Less/More legend', () => {
+test('Issue #275 UI polish: Original 371-cell Heatmap restored & Usage/Device distributions split into 2 compact side-by-side cards', () => {
   const day = 86_400_000;
   const now = Date.now();
-  const sampleReq = ts => ({ id: `r-${ts}`, timestampMs: ts, model: 'Gemini 4 Neon', inputTokens: 500, cacheReadTokens: 0, outputTokens: 100, costUsd: 0.01, status: 'success' });
+  const sampleReq = (ts, extra = {}) => ({
+    id: `r-${ts}`, timestampMs: ts, model: 'Gemini 4 Neon',
+    inputTokens: 500, cacheReadTokens: 0, outputTokens: 100, costUsd: 0.05, status: 'success',
+    ...extra
+  });
 
-  // 1. Today -> 24 hourly buckets, non-identical start/end times, is-hourly CSS class, Less/More legend
+  // 1. Original 371-cell 7-row Heatmap preserved for <365d ranges (no compact/hourly hacks, no legend)
   {
-    const ui = createOverviewHarness(null, { overviewRange: 'today', language: 'en' });
+    const ui = createOverviewHarness(null, { overviewRange: 'today', language: 'zh-CN' });
     const tree = ui.renderOverview({ requests: [sampleReq(now - 10_000)] });
     const grid = ui.find(tree, 'agy-usage-heatmap');
-    assert.equal(grid.props['data-granularity'], 'hourly');
-    assert.ok(grid.props.className.includes('is-hourly'));
-    const cells = ui.findAll(grid, n => n.props?.className === 'pt-heat-cell');
-    assert.equal(cells.length, 24);
-    for (const cell of cells) {
-      const tip = cell.props['data-pt-tip'];
-      const m = tip.match(/(\d{2}:\d{2}) - (\d{2}:\d{2}):/);
-      assert.ok(m, `Expected HH:MM - HH:MM in hourly tooltip, got: ${tip}`);
-      assert.notEqual(m[1], m[2], `Start and end time must NEVER be identical: ${tip}`);
-      assert.equal(FORBIDDEN_DOTS.test(tip), false);
-    }
-    const legend = ui.find(tree, 'agy-heatmap-legend');
-    assert.ok(legend);
-    const legendText = ui.collectText(legend);
-    assert.ok(legendText.includes('Less') && legendText.includes('More'));
-    assert.equal(ui.findAll(legend, n => n.props?.className === 'pt-heat-legend-swatch').length, 5);
-    ui.dispose();
-  }
-
-  // 2. 24h -> 24 or 25 hourly buckets, non-identical start/end times
-  {
-    const ui = createOverviewHarness(null, { overviewRange: '24h', language: 'zh-CN' });
-    const tree = ui.renderOverview({ requests: [sampleReq(now - 3600_000)] });
-    const grid = ui.find(tree, 'agy-usage-heatmap');
-    assert.equal(grid.props['data-granularity'], 'hourly');
-    const cells = ui.findAll(grid, n => n.props?.className === 'pt-heat-cell');
-    assert.ok(cells.length === 24 || cells.length === 25, `Expected 24 or 25 hourly cells, got ${cells.length}`);
-    for (const cell of cells) {
-      const m = cell.props['data-pt-tip'].match(/(\d{2}:\d{2}) - (\d{2}:\d{2}):/);
-      assert.ok(m);
-      assert.notEqual(m[1], m[2]);
-    }
-    const legendText = ui.collectText(ui.find(tree, 'agy-heatmap-legend'));
-    assert.ok(legendText.includes('少') && legendText.includes('多'));
-    ui.dispose();
-  }
-
-  // 3. Weekly (7d fallback weeklyQuota) -> 4-hour natural clock blocks (6 rows x 7-8 days = 42-48 cells)
-  {
-    const ui = createOverviewHarness(null, { overviewRange: 'weeklyQuota', language: 'en' });
-    const tree = ui.renderOverview({ requests: [sampleReq(now - 2 * day)] });
-    const grid = ui.find(tree, 'agy-usage-heatmap');
-    assert.equal(grid.props['data-granularity'], 'multihour');
-    assert.ok(grid.props.className.includes('is-multihour'));
-    const cells = ui.findAll(grid, n => n.props?.className === 'pt-heat-cell');
-    assert.ok(cells.length >= 42 && cells.length <= 48 && cells.length % 6 === 0, `Expected multiple of 6 (42-48), got ${cells.length}`);
-    assert.ok(cells.some(c => /00:00 - 04:00:/.test(c.props['data-pt-tip'])));
-    assert.ok(cells.some(c => /20:00 - 24:00:/.test(c.props['data-pt-tip'])));
-    ui.dispose();
-  }
-
-  // 4. 30d -> 1-day natural calendar buckets (30 cells, is-daily)
-  {
-    const ui = createOverviewHarness(null, { overviewRange: '30d', language: 'en' });
-    const tree = ui.renderOverview({ requests: [sampleReq(now - 5 * day)] });
-    const grid = ui.find(tree, 'agy-usage-heatmap');
-    assert.equal(grid.props['data-granularity'], 'daily');
-    assert.ok(grid.props.className.includes('is-daily'));
-    const cells = ui.findAll(grid, n => n.props?.className === 'pt-heat-cell');
-    assert.equal(cells.length, 30);
-    assert.match(cells[0].props['data-pt-tip'], /^\d{4}-\d{2}-\d{2}:/);
-    ui.dispose();
-  }
-
-  // 4b. 90d span (< 365d, > 35d) -> 1-day natural calendar buckets in 7-row calendar grid (is-daily-calendar)
-  {
-    const ui = createOverviewHarness(null, { overviewRange: 'all', language: 'en' });
-    const tree = ui.renderOverview({ requests: [sampleReq(now - 90 * day), sampleReq(now - 5000)] });
-    const grid = ui.find(tree, 'agy-usage-heatmap');
-    assert.equal(grid.props['data-granularity'], 'daily');
-    assert.ok(grid.props.className.includes('is-daily-calendar'));
-    const cells = ui.findAll(grid, n => n.props?.className === 'pt-heat-cell');
-    assert.ok(cells.length >= 90 && cells.length <= 92, `Expected 90-92 daily cells, got ${cells.length}`);
-    ui.dispose();
-  }
-
-  // 5. All time (>= 365d) -> classic 7-row yearly grid (.pt-heat-grid without compact modifier)
-  {
-    const ui = createOverviewHarness(null, { overviewRange: 'all', language: 'en' });
-    const tree = ui.renderOverview({ requests: [sampleReq(now - 400 * day), sampleReq(now - 5000)] });
-    const grid = ui.find(tree, 'agy-usage-heatmap');
-    assert.equal(grid.props['data-granularity'], 'yearly');
     assert.equal(grid.props.className, 'pt-heat-grid');
+    assert.equal(ui.findAll(grid, n => n.props?.className === 'pt-heat-cell').length, 371);
+    assert.equal(ui.find(tree, 'agy-heatmap-legend'), null);
+    ui.dispose();
+  }
+
+  // 2. Usage distribution splits into 2 independent cards (Token distribution + Cost distribution) inside pt-grid2
+  {
+    const ui = createOverviewHarness(null, { overviewRange: 'today', language: 'zh-CN' });
+    let tree = ui.renderOverview({
+      requests: [
+        sampleReq(now - 5000, { id: 'm1', model: 'Gemini 4 Neon', inputTokens: 900, outputTokens: 100, costUsd: 0.09 }),
+        sampleReq(now - 4000, { id: 'm2', model: 'Gemini 4 Hydrogen', inputTokens: 100, outputTokens: 0, costUsd: 0.01 })
+      ]
+    });
+    const dist = ui.find(tree, 'agy-usage-distribution');
+    assert.ok(dist.props.className.includes('pt-grid2'));
+    const cards = ui.findAll(dist, n => n.type === 'section' && n.props?.className === 'pt-card');
+    assert.equal(cards.length, 2);
+    assert.ok(ui.collectText(cards[0]).includes('Token 分布'));
+    assert.ok(ui.collectText(cards[1]).includes('费用分布'));
+    assert.ok(ui.find(cards[0], 'agy-usage-donut'));
+    assert.ok(ui.find(cards[1], 'agy-cost-donut'));
+    const tokenLegend = ui.find(cards[0], 'agy-distribution-legend');
+    const costLegend = ui.find(cards[1], 'agy-distribution-cost-legend');
+    assert.ok(tokenLegend && costLegend);
+    assert.ok(ui.collectText(tokenLegend).includes('90.9%'));
+    assert.ok(ui.collectText(costLegend).includes('90.0%'));
+
+    // Clicking a row in the Cost distribution card also cross-filters Overview by model
+    const costRows = ui.findAll(costLegend, n => n.props?.role === 'button');
+    assert.equal(costRows.length, 2);
+    costRows[1].props.onClick();
+    tree = ui.renderOverview({
+      requests: [
+        sampleReq(now - 5000, { id: 'm1', model: 'Gemini 4 Neon', inputTokens: 900, outputTokens: 100, costUsd: 0.09 }),
+        sampleReq(now - 4000, { id: 'm2', model: 'Gemini 4 Hydrogen', inputTokens: 100, outputTokens: 0, costUsd: 0.01 })
+      ]
+    });
+    assert.ok(ui.find(tree, 'agy-overview-chip-model'));
+    ui.dispose();
+  }
+
+  // 3. Unpriced models keep Token distribution legend intact while Cost card shows clean No pricing data message
+  {
+    const ui = createOverviewHarness(null, { overviewRange: 'today', language: 'en' });
+    const tree = ui.renderOverview({
+      requests: [sampleReq(now - 5000, { id: 'u1', model: 'Custom Unpriced', costUsd: null })]
+    });
+    const dist = ui.find(tree, 'agy-usage-distribution');
+    assert.ok(ui.find(dist, 'agy-distribution-legend'));
+    assert.equal(ui.find(dist, 'agy-distribution-cost-legend'), null);
+    assert.ok(ui.collectText(dist).includes('No pricing data'));
+    ui.dispose();
+  }
+
+  // 4. Device distribution also splits cleanly into 2 compact cards
+  {
+    const ui = createOverviewHarness(null, { overviewRange: 'today', language: 'zh-CN' });
+    const tree = ui.renderOverview({
+      devices: [
+        { deviceId: 'dev-1', deviceName: 'Desktop', isLocal: true },
+        { deviceId: 'dev-2', deviceName: 'Laptop', isLocal: false }
+      ],
+      requests: [
+        sampleReq(now - 5000, { id: 'd1', deviceId: 'dev-1', deviceName: 'Desktop' }),
+        sampleReq(now - 4000, { id: 'd2', deviceId: 'dev-2', deviceName: 'Laptop', isRemotePeer: true })
+      ]
+    });
+    const devDist = ui.find(tree, 'agy-device-distribution');
+    assert.ok(devDist.props.className.includes('pt-grid2'));
+    const devCards = ui.findAll(devDist, n => n.type === 'section' && n.props?.className === 'pt-card');
+    assert.equal(devCards.length, 2);
+    assert.ok(ui.collectText(devCards[0]).includes('设备 Token 分布'));
+    assert.ok(ui.collectText(devCards[1]).includes('设备费用分布'));
+    assert.ok(ui.find(devCards[0], 'agy-device-distribution-row-dev-2'));
+    assert.ok(ui.find(devCards[1], 'agy-device-distribution-cost-row-dev-2'));
     ui.dispose();
   }
 });
@@ -737,7 +735,11 @@ test('Issue #275 13-language localization parity (all new static strings, Priced
     ['未缓存输入', 'Uncached input'],
     ['未定价模型的请求不计入费用总计', 'Requests from unpriced models are excluded from total cost'],
     ['周周期按当前主账号计算', 'Weekly window follows active account'],
-    ['未开启共享额度池，全部账号按当前主账号的周限额重置周期统计', 'Shared quota pool is off; all accounts use the active account weekly reset cycle']
+    ['未开启共享额度池，全部账号按当前主账号的周限额重置周期统计', 'Shared quota pool is off; all accounts use the active account weekly reset cycle'],
+    ['Token 分布', 'Token distribution'],
+    ['费用分布', 'Cost distribution'],
+    ['设备 Token 分布', 'Device token distribution'],
+    ['设备费用分布', 'Device cost distribution']
   ];
 
   const doc = { nodeType: 9, createTreeWalker: () => ({ nextNode: () => null }), querySelectorAll: () => [] };

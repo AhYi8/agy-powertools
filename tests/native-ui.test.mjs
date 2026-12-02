@@ -14684,21 +14684,19 @@ test('Issue #264 composer popovers: context children accordion, TTFT quantiles, 
   assert.equal(findAll(ctxTree, n => n.props?.['data-testid'] === 'agy-ctx-row-tools')[0].props['aria-expanded'], false);
   assert.equal(findAll(ctxTree, n => n.props?.['data-testid'] === 'agy-ctx-children-tools').length, 0);
 
-  // 2. SessionStatsDetails: TTFT distribution, cache savings (USD), retries, multi-model breakdown, sparkline hover details
+  // 2. SessionStatsDetails: clean single-row TTFT & cache tooltips (no protruding sub-rows), retries, flat single-line multi-model breakdown, zero-jump sparkline detail bar
   let statsTree = renderSlot('stats-264', statsDetailsEl);
   const ttftRow = findAll(statsTree, n => n.props?.['data-testid'] === 'agy-stats-ttft-row')[0];
-  const ttftDist = findAll(statsTree, n => n.props?.['data-testid'] === 'agy-stats-ttft-dist')[0];
-  assert.ok(ttftRow && ttftDist);
+  assert.ok(ttftRow);
+  assert.equal(findAll(statsTree, n => n.props?.['data-testid'] === 'agy-stats-ttft-dist').length, 0);
   assert.equal(ttftRow.props['data-pt-tip'], '最近 310ms | P50 410ms | P90 1.4秒 | 均值 520ms');
-  assert.equal(collectText(ttftDist), 'P50 410ms / P90 1.4秒');
 
-  // Cache savings shown in active currency (USD) on cost tooltip, cache tooltip, and cache savings sub-caption
+  // Cache savings surfaced cleanly in tooltips (no protruding sub-row under Cache hit)
   const costRow = findAll(statsTree, n => n.props?.['data-testid'] === 'agy-stats-cost-row')[0];
   const cacheRow = findAll(statsTree, n => n.props?.['data-testid'] === 'agy-stats-cache-row')[0];
-  const savingsNote = findAll(statsTree, n => n.props?.['data-testid'] === 'agy-stats-cache-savings')[0];
-  assert.ok(costRow.props['data-pt-tip'].includes('$1.50'));
-  assert.ok(cacheRow.props['data-pt-tip'].includes('$1.50'));
-  assert.ok(collectText(savingsNote).includes('缓存预估节省') && collectText(savingsNote).includes('$1.50'));
+  assert.equal(findAll(statsTree, n => n.props?.['data-testid'] === 'agy-stats-cache-savings').length, 0);
+  assert.ok(costRow.props['data-pt-tip'].includes('缓存预估节省') && costRow.props['data-pt-tip'].includes('$1.50'));
+  assert.ok(cacheRow.props['data-pt-tip'].includes('缓存预估节省') && cacheRow.props['data-pt-tip'].includes('$1.50'));
 
   // Auto retries (>0 shown with latest error tooltip)
   const retriesRow = findAll(statsTree, n => n.props?.['data-testid'] === 'agy-stats-retries-row')[0];
@@ -14707,7 +14705,7 @@ test('Issue #264 composer popovers: context children accordion, TTFT quantiles, 
   assert.ok(retriesRow.props['data-pt-tip'].includes('HTTP 503 unavailable'));
   assert.ok(retriesRow.props['data-pt-tip'].includes('HTTP 429 rate limit'));
 
-  // Multi-model collapsible section: collapsed by default, expands on click
+  // Multi-model collapsible section: collapsed by default, expands into clean single-line rows with full details in tooltip
   const modelsToggle = findAll(statsTree, n => n.props?.['data-testid'] === 'agy-stats-models-toggle')[0];
   assert.ok(modelsToggle);
   assert.equal(modelsToggle.props['aria-expanded'], false);
@@ -14717,19 +14715,35 @@ test('Issue #264 composer popovers: context children accordion, TTFT quantiles, 
   assert.equal(findAll(statsTree, n => n.props?.['data-testid'] === 'agy-stats-models-toggle')[0].props['aria-expanded'], true);
   const modelsList = findAll(statsTree, n => n.props?.['data-testid'] === 'agy-stats-models-list')[0];
   const modelsText = collectText(modelsList);
-  assert.ok(modelsText.includes('Neon') && modelsText.includes('3 次请求') && modelsText.includes('180.0k') && modelsText.includes('112.4 tok/s') && modelsText.includes('$0.35'));
-  assert.ok(modelsText.includes('Hydrogen') && modelsText.includes('2 次请求') && modelsText.includes('64.0k') && modelsText.includes('168 tok/s') && modelsText.includes('$0.10'));
+  assert.ok(modelsText.includes('Neon') && modelsText.includes('$0.35'));
+  assert.ok(modelsText.includes('Hydrogen') && modelsText.includes('$0.10'));
+  const neonRow = findAll(modelsList, n => n.props?.['data-testid'] === 'agy-stats-model-row-gemini-4-neon')[0];
+  assert.ok(neonRow.props['data-pt-tip'].includes('3 次请求') && neonRow.props['data-pt-tip'].includes('180.0k') && neonRow.props['data-pt-tip'].includes('112.4 tok/s'));
+  const hydroRow = findAll(modelsList, n => n.props?.['data-testid'] === 'agy-stats-model-row-gemini-4-hydrogen')[0];
+  assert.ok(hydroRow.props['data-pt-tip'].includes('2 次请求') && hydroRow.props['data-pt-tip'].includes('64.0k') && hydroRow.props['data-pt-tip'].includes('168 tok/s'));
 
-  // Sparkline hover details: point #1 (stream, ttft 410ms, output 1.2k, retries 2) and point #2 (whole, ttft 1.4s, output 600, retries 0)
+  // Sparkline detail bar is ALWAYS mounted (idle shows latest point #2 -> zero height jump!) with output+TTFT on left and mode+retries on right
+  const idleDetail = findAll(statsTree, n => n.props?.['data-testid'] === 'agy-spark-detail')[0];
+  assert.ok(idleDetail);
+  assert.equal(idleDetail.props['data-active'], undefined);
+  assert.equal(collectText(findAll(idleDetail, n => n.props?.['data-testid'] === 'agy-spark-detail-output')[0]), '输出 600');
+  assert.equal(collectText(findAll(idleDetail, n => n.props?.['data-testid'] === 'agy-spark-detail-ttft')[0]), 'TTFT 1.4秒');
+  assert.equal(collectText(findAll(idleDetail, n => n.props?.['data-testid'] === 'agy-spark-detail-mode')[0]), '整包');
+
+  // Hover point #1 (stream, ttft 410ms, output 1.2k, retries 2) updates in-place with left/right split
   const sparkSvg = findAll(statsTree, n => n.props?.['data-testid'] === 'agy-spark-svg')[0];
   sparkSvg.props.onMouseMove({ clientX: 5, currentTarget: { getBoundingClientRect: () => ({ left: 0, width: 244 }) } });
   statsTree = renderSlot('stats-264', statsDetailsEl);
   const detail1 = findAll(statsTree, n => n.props?.['data-testid'] === 'agy-spark-detail')[0];
   assert.ok(detail1);
-  assert.equal(collectText(findAll(detail1, n => n.props?.['data-testid'] === 'agy-spark-detail-output')[0]), '输出 1.2k');
-  assert.equal(collectText(findAll(detail1, n => n.props?.['data-testid'] === 'agy-spark-detail-ttft')[0]), 'TTFT 410ms');
-  assert.equal(collectText(findAll(detail1, n => n.props?.['data-testid'] === 'agy-spark-detail-mode')[0]), '流式');
-  assert.equal(collectText(findAll(detail1, n => n.props?.['data-testid'] === 'agy-spark-detail-retries')[0]), '重试 2');
+  assert.equal(detail1.props['data-active'], 'true');
+  const detail1Left = findAll(detail1, n => n.props?.['data-testid'] === 'agy-spark-detail-left')[0];
+  const detail1Right = findAll(detail1, n => n.props?.['data-testid'] === 'agy-spark-detail-right')[0];
+  assert.ok(detail1Left && detail1Right);
+  assert.equal(collectText(findAll(detail1Left, n => n.props?.['data-testid'] === 'agy-spark-detail-output')[0]), '输出 1.2k');
+  assert.equal(collectText(findAll(detail1Left, n => n.props?.['data-testid'] === 'agy-spark-detail-ttft')[0]), 'TTFT 410ms');
+  assert.equal(collectText(findAll(detail1Right, n => n.props?.['data-testid'] === 'agy-spark-detail-mode')[0]), '流式');
+  assert.equal(collectText(findAll(detail1Right, n => n.props?.['data-testid'] === 'agy-spark-detail-retries')[0]), '重试 2');
   assert.equal(/#[0-9a-fA-F]{3,8}\b/.test(JSON.stringify(findAll(statsTree, n => n.props?.['data-testid'] === 'agy-throughput-sparkline')[0])), false);
 
   findAll(statsTree, n => n.props?.['data-testid'] === 'agy-spark-svg')[0].props.onMouseMove({ clientX: 244, currentTarget: { getBoundingClientRect: () => ({ left: 0, width: 244 }) } });
@@ -14744,17 +14758,20 @@ test('Issue #264 composer popovers: context children accordion, TTFT quantiles, 
   assert.equal(forbiddenDot.test(collectText(statsTree)), false);
   for (const tip of collectTips(statsTree)) assert.equal(forbiddenDot.test(tip), false, `Forbidden dot in tooltip: ${tip}`);
 
-  // Mouse leave removes hover detail cleanly
+  // Mouse leave stays mounted with latest point (no layout bounce) and clears active highlight
   findAll(statsTree, n => n.props?.['data-testid'] === 'agy-spark-svg')[0].props.onMouseLeave();
   statsTree = renderSlot('stats-264', statsDetailsEl);
-  assert.equal(findAll(statsTree, n => n.props?.['data-testid'] === 'agy-spark-detail').length, 0);
+  const detailAfterLeave = findAll(statsTree, n => n.props?.['data-testid'] === 'agy-spark-detail')[0];
+  assert.ok(detailAfterLeave);
+  assert.equal(detailAfterLeave.props['data-active'], undefined);
+  assert.equal(collectText(findAll(detailAfterLeave, n => n.props?.['data-testid'] === 'agy-spark-detail-output')[0]), '输出 600');
 
-  // 3. Switch currency to CNY (rate 7.2) + English language: cache savings & model costs reformat to CNY and English labels render cleanly
+  // 3. Switch currency to CNY (rate 7.2) + English language: cache savings tooltip & model costs reformat to CNY and English labels render cleanly
   await envRef.change({ currency: 'CNY', language: 'en' });
   await new Promise(r => setTimeout(r, 20));
   statsTree = renderSlot('stats-264', statsDetailsEl);
-  assert.ok(collectText(findAll(statsTree, n => n.props?.['data-testid'] === 'agy-stats-cache-savings')[0]).includes('Est. cache savings'));
-  assert.ok(collectText(findAll(statsTree, n => n.props?.['data-testid'] === 'agy-stats-cache-savings')[0]).includes('¥10.80'));
+  const enCacheTip = findAll(statsTree, n => n.props?.['data-testid'] === 'agy-stats-cache-row')[0].props['data-pt-tip'];
+  assert.ok(enCacheTip.includes('Est. cache savings') && enCacheTip.includes('¥10.80'));
   assert.equal(findAll(statsTree, n => n.props?.['data-testid'] === 'agy-stats-ttft-row')[0].props['data-pt-tip'], 'Last 310ms | P50 410ms | P90 1.4s | Avg 520ms');
   assert.ok(collectText(findAll(statsTree, n => n.props?.['data-testid'] === 'agy-stats-models-list')[0]).includes('¥2.52'));
 
@@ -14784,7 +14801,7 @@ test('Issue #264 composer popovers: context children accordion, TTFT quantiles, 
   const partialTtftTip = findAll(cleanTree, n => n.props?.['data-testid'] === 'agy-stats-ttft-row')[0].props['data-pt-tip'];
   assert.equal(partialTtftTip, 'P90 900ms | Avg 420ms');
   assert.equal(/NaN|null|undefined/.test(partialTtftTip), false);
-  assert.equal(collectText(findAll(cleanTree, n => n.props?.['data-testid'] === 'agy-stats-ttft-dist')[0]), 'P90 900ms');
+  assert.equal(findAll(cleanTree, n => n.props?.['data-testid'] === 'agy-stats-ttft-dist').length, 0);
 
   p.context.__agyPowertools.dispose();
 });
