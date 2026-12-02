@@ -15369,9 +15369,17 @@ test('Issue #282 Conversation context menu Markdown export modal: menu entry, op
 
   modalTree = renderSlot('export-modal', exportModalEl);
   assert.equal(collectText(findAll(modalTree, n => n.props?.['data-testid'] === 'agy-export-md-download')[0]), '已导出');
+  // Auto-dismisses modal after brief confirmation delay
+  const downloadCloseTimer = scheduledTimers.find(item => item.ms === 450 && !item.cleared);
+  assert.ok(downloadCloseTimer);
+  downloadCloseTimer.fn();
+  assert.equal(exportModalMounted, false);
 
-  // 5. Uncheck tools, click Copy Markdown -> writes clipboard and shows 已复制
-  findAll(modalTree, n => n.props?.['data-testid'] === 'agy-export-opt-tools')[0].props.onChange({ target: { checked: false } });
+  // 5. Re-open, check thinking only, click Copy Markdown -> writes clipboard, shows 已复制, then auto-dismisses
+  p.context.lHc('conv-282', {}).find(item => item.id === 'agy-native-export-md').onClick();
+  assert.equal(exportModalMounted, true);
+  modalTree = renderSlot('export-modal', exportModalEl);
+  findAll(modalTree, n => n.props?.['data-testid'] === 'agy-export-opt-thinking')[0].props.onChange({ target: { checked: true } });
   modalTree = renderSlot('export-modal', exportModalEl);
   const copyBtn = findAll(modalTree, n => n.props?.['data-testid'] === 'agy-export-md-copy')[0];
   assert.equal(collectText(copyBtn), '复制 Markdown');
@@ -15386,8 +15394,16 @@ test('Issue #282 Conversation context menu Markdown export modal: menu entry, op
   assert.ok(clipboardWrites[0].includes('# Markdown Export Demo'));
   modalTree = renderSlot('export-modal', exportModalEl);
   assert.equal(collectText(findAll(modalTree, n => n.props?.['data-testid'] === 'agy-export-md-copy')[0]), '已复制');
+  const copyCloseTimer = scheduledTimers.filter(item => item.ms === 450 && !item.cleared).at(-1);
+  assert.ok(copyCloseTimer);
+  copyCloseTimer.fn();
+  assert.equal(exportModalMounted, false);
 
-  // 6. Graceful error state when conversation has no exportable content
+  // 6. Graceful error state keeps modal open so user can read the error
+  p.context.lHc('conv-282', {}).find(item => item.id === 'agy-native-export-md').onClick();
+  assert.equal(exportModalMounted, true);
+  modalTree = renderSlot('export-modal', exportModalEl);
+  const closeTimersBeforeError = scheduledTimers.filter(item => item.ms === 450).length;
   exportReplyMode = 'empty';
   findAll(modalTree, n => n.props?.['data-testid'] === 'agy-export-md-download')[0].props.onClick();
   await new Promise(r => setImmediate(r));
@@ -15396,6 +15412,8 @@ test('Issue #282 Conversation context menu Markdown export modal: menu entry, op
   const errEl = findAll(modalTree, n => n.props?.['data-testid'] === 'agy-export-md-error')[0];
   assert.ok(errEl);
   assert.equal(collectText(errEl), '当前会话暂无可导出的内容');
+  assert.equal(exportModalMounted, true);
+  assert.equal(scheduledTimers.filter(item => item.ms === 450).length, closeTimersBeforeError);
 
   // 7. English localization & close button, backdrop click, Escape key, and dispose cleanup
   await envRef.change({ language: 'en' });

@@ -4794,8 +4794,29 @@ test('ExternalSubagentsSection shows Codex service tier selector beneath 3-colum
         supportedReasoningEfforts: [{ reasoningEffort: 'high', description: '' }],
         defaultServiceTier: 'flex',
         supportedServiceTiers: [
+          { serviceTier: 'priority', name: 'Fast', description: '2x speed / increased usage' },
+          { serviceTier: 'ultrafast', name: 'Ultrafast', description: 'Fastest available responses' }
+        ]
+      },
+      {
+        model: 'gpt-6.2-astra',
+        displayName: 'GPT-6.2-Astra',
+        isDefault: false,
+        defaultReasoningEffort: 'low',
+        supportedReasoningEfforts: [{ reasoningEffort: 'high', description: '' }],
+        defaultServiceTier: 'priority',
+        supportedServiceTiers: [
           { serviceTier: 'priority', name: 'Fast', description: '2x speed / increased usage' }
         ]
+      },
+      {
+        model: 'cpa/qwen-no-tiers',
+        displayName: 'Qwen No Tiers',
+        isDefault: false,
+        defaultReasoningEffort: 'low',
+        supportedReasoningEfforts: [{ reasoningEffort: 'high', description: '' }],
+        defaultServiceTier: '',
+        supportedServiceTiers: []
       }
     ]
   };
@@ -4849,44 +4870,73 @@ test('ExternalSubagentsSection shows Codex service tier selector beneath 3-colum
     }
   );
 
-  // Hidden when target is Auto
+  // Hidden when target is Auto (and never rendered as a separate settings row)
   let settingsTree = ui.renderSettings();
   ui.find(settingsTree, 'agy-settings-cat-beta').props.onClick();
   settingsTree = ui.renderSettings();
   let drawer = ui.find(settingsTree, 'agy-setting-row-externalSubagentsOptions');
   assert.ok(drawer);
-  assert.equal(ui.find(drawer, 'agy-setting-row-externalCodexServiceTier'), null, 'Service tier row hidden when target is Auto');
+  assert.equal(ui.find(drawer, 'agy-setting-row-externalCodexServiceTier'), null, 'Speed tier must live inside 3-column model picker, not as a separate settings row');
+  assert.equal(ui.find(drawer, 'agy-external-service-tier-pane'), null, 'Speed tier pane hidden when target is Auto');
 
-  // Pick codex::gpt-6.2-sol in beta 3-column picker -> keeps 3-column thinking pane intact & reveals 速度档位 with config default precedence, discovered priority (Fast), and standard presets
+  // Pick codex::gpt-6.2-sol in beta 3-column picker -> embeds 速度档位 inside right column with ONLY discovered tiers (no hardcoded flex/fast bloat)
   ui.find(drawer, 'agy-setting-externalWorkerTarget').props.onClick();
   settingsTree = ui.renderSettings();
   ui.find(settingsTree, 'agy-setting-externalWorkerTarget-option-codex::gpt-6.2-sol').props.onClick();
   settingsTree = ui.renderSettings();
   drawer = ui.find(settingsTree, 'agy-setting-row-externalSubagentsOptions');
-  assert.ok(ui.find(drawer, 'agy-external-effort-pane'), 'Beta 3-column thinking pane must remain intact');
-  assert.ok(ui.find(drawer, 'agy-setting-externalWorkerEffort-high'), 'Codex thinking level option must remain intact');
-  const tierRow = ui.find(drawer, 'agy-setting-row-externalCodexServiceTier');
-  assert.ok(tierRow, 'Service tier row appears for Codex targets');
-  assert.ok(ui.collectText(tierRow).includes('速度档位'));
-  assert.ok(ui.collectText(tierRow).includes('跟随配置 (priority)'));
-  assert.ok(!ui.collectText(tierRow).includes('跟随配置 (flex)'));
-  assert.ok(ui.collectText(tierRow).includes('priority (Fast)'));
-  for (const tier of ['default', 'priority', 'fast', 'flex', 'ultrafast']) {
-    assert.ok(ui.find(tierRow, `agy-setting-externalCodexServiceTier-${tier}`), `Service tier option ${tier} must appear`);
-  }
+  const effortPane = ui.find(drawer, 'agy-external-effort-pane');
+  assert.ok(effortPane, 'Beta 3-column thinking pane must remain intact');
+  assert.ok(ui.find(effortPane, 'agy-setting-externalWorkerEffort-high'), 'Codex thinking level option must remain intact');
+  assert.equal(ui.find(drawer, 'agy-setting-row-externalCodexServiceTier'), null, 'No separate speed tier row outside model picker');
+  const tierPane = ui.find(effortPane, 'agy-external-service-tier-pane');
+  assert.ok(tierPane, 'Speed tier section appears inside the right column for Codex models with tiers');
+  assert.ok(ui.collectText(tierPane).includes('速度档位'));
+  const defaultTierPill = ui.find(tierPane, 'agy-setting-externalCodexServiceTier-default');
+  assert.ok(defaultTierPill);
+  assert.equal(defaultTierPill.props['data-pt-tip'], '跟随配置 (Fast)');
+  const fastPill = ui.find(tierPane, 'agy-setting-externalCodexServiceTier-priority');
+  const ultrafastPill = ui.find(tierPane, 'agy-setting-externalCodexServiceTier-ultrafast');
+  assert.ok(fastPill);
+  assert.ok(ultrafastPill);
+  assert.equal(ui.collectText(fastPill), 'Fast');
+  assert.equal(fastPill.props['data-pt-tip'], '2x speed / increased usage');
+  assert.equal(ui.collectText(ultrafastPill), 'Ultrafast');
+  assert.equal(ui.find(tierPane, 'agy-setting-externalCodexServiceTier-fast'), null, 'No hardcoded/duplicate fast preset');
+  assert.equal(ui.find(tierPane, 'agy-setting-externalCodexServiceTier-flex'), null, 'No hardcoded flex preset');
 
-  // Pick ultrafast -> persists externalCodexServiceTier
-  ui.find(tierRow, 'agy-setting-externalCodexServiceTier-ultrafast').props.onClick();
+  // Pick ultrafast -> persists externalCodexServiceTier and shows Ultrafast badge on trigger button
+  ultrafastPill.props.onClick();
   assert.deepEqual({ ...changes.at(-1) }, { externalCodexServiceTier: 'ultrafast' });
+  settingsTree = ui.renderSettings();
+  assert.equal(ui.collectText(ui.find(settingsTree, 'agy-setting-externalWorkerTarget-tier-badge')), 'Ultrafast');
 
-  // Switch to Direct-API model via beta provider rail -> clears stale externalCodexServiceTier and hides row
+  // Switch to codex::gpt-6.2-astra (supports only Fast, not Ultrafast) -> auto-clears stale ultrafast and shows only 默认 + Fast
+  ui.find(settingsTree, 'agy-setting-externalWorkerTarget-option-codex::gpt-6.2-astra').props.onClick();
+  assert.deepEqual({ ...changes.at(-1) }, { externalWorkerTarget: 'codex::gpt-6.2-astra', externalCodexServiceTier: '' });
+  settingsTree = ui.renderSettings();
+  const astraTierPane = ui.find(settingsTree, 'agy-external-service-tier-pane');
+  assert.ok(astraTierPane);
+  assert.ok(ui.find(astraTierPane, 'agy-setting-externalCodexServiceTier-priority'));
+  assert.equal(ui.find(astraTierPane, 'agy-setting-externalCodexServiceTier-ultrafast'), null);
+
+  // Switch to Codex model with empty supportedServiceTiers -> hides speed tier section completely
+  ui.find(settingsTree, 'agy-setting-externalWorkerTarget-option-codex::cpa/qwen-no-tiers').props.onClick();
+  settingsTree = ui.renderSettings();
+  assert.equal(ui.find(settingsTree, 'agy-external-service-tier-pane'), null, 'Speed tier section hidden for models without serviceTiers');
+
+  // Pick Fast on gpt-6.2-sol, then switch to Direct-API model -> clears stale externalCodexServiceTier and hides pane
+  ui.find(settingsTree, 'agy-setting-externalWorkerTarget-option-codex::gpt-6.2-sol').props.onClick();
+  settingsTree = ui.renderSettings();
+  ui.find(settingsTree, 'agy-setting-externalCodexServiceTier-priority').props.onClick();
+  assert.deepEqual({ ...changes.at(-1) }, { externalCodexServiceTier: 'priority' });
   settingsTree = ui.renderSettings();
   ui.find(settingsTree, 'agy-ext-picker-rail-prov-relay').props.onClick();
   settingsTree = ui.renderSettings();
   ui.find(settingsTree, 'agy-setting-externalWorkerTarget-option-prov-relay::gpt-6.2-astra').props.onClick();
   assert.deepEqual({ ...changes.at(-1) }, { externalWorkerTarget: 'prov-relay::gpt-6.2-astra', externalCodexServiceTier: '' });
   settingsTree = ui.renderSettings();
-  assert.equal(ui.find(settingsTree, 'agy-setting-row-externalCodexServiceTier'), null, 'Service tier row hidden for Direct-API models');
+  assert.equal(ui.find(settingsTree, 'agy-external-service-tier-pane'), null, 'Speed tier section hidden for Direct-API models');
   assert.equal(/[\u00b7\u2022\u2027\u30fb]/.test(ui.collectText(settingsTree)), false);
 
   // Overview hover tooltip and workspace composer bar surface active serviceTier cleanly (and ignore invalid serviceTier)
