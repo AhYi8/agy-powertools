@@ -224,6 +224,12 @@ Alle Einstellungen greifen sofort unter **Powertools -> Einstellungen** und werd
 
 ## Changelog
 
+### v2.20.0-beta.8
+
+**Enthält alle stabilen UX-Verbesserungen aus v2.19.9**
+- `composer` Wertet die Popovers für Eingabe-Kontext und Sitzungsstatistiken auf (#264): aufklappbare Unterelement-Akkordeons je Kontextkategorie (mit `Skills`-Deduplizierung und abgeglichener Token-Aufteilung der Unterelemente), TTFT-Verteilungs-Tooltip (`Letzte / P50 / P90 / Durchschn.`) in einer klaren Einzelzeile, sprungfreie Durchsatz-Sparkline-Detailleiste (links: Ausgabe-Tokens und TTFT, rechts: Wiederholungen sowie `Streaming` / `Gesamt`-Abzeichen), Zähler für automatische Wiederholungen samt Fehlerübersichts-Tooltip, geschätzte Cache-Ersparnis in der aktiven Währung per Tooltip sowie eine einklappbare einzeilige Modellaufschlüsselung für Sitzungen mit mehreren Modellen
+- `overview` Ergänzt Kreuzfilterung, Ein-Klick-Drilldown und kompakte 2-Karten-Verteilungen in der Übersicht (#275): Klick auf ein beliebiges Projekt oder Modell filtert die Übersicht samt schließbaren aktiven Filter-Chips, Ein-Klick-Drilldown von Modell, Projekt oder Fehlern direkt zu Anfragen oder Fehlern mit vorangewandten Filtern und Beibehaltung von Filter- und Ansichtsstatus beim Tab-Wechsel; ergänzt in den Modellstatistiken Tooltips für `Ø TTFT` (`P50 / P90` und Stichprobenanzahl) sowie `Tokens` (Eingabe ohne Cache / Cache-Lesen / Ausgabe / Denken), einen Hinweis zur Preisabdeckung (`Bepreist: X / Y Anfragen`) und einen Quellenhinweis zum Wochenfenster bei Multi-Account ohne gemeinsamen Kontingentpool; teilt **Token-Verteilung** / **Kostenverteilung** (einschließlich Geräteverteilungen) in zwei kompakte nebeneinanderliegende Donut- und Legendenkarten auf
+
 ### v2.20.0-beta.7
 
 **Beta-Verbesserungen und Leistungs-Härtung**

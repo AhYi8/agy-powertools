@@ -229,6 +229,12 @@ Mọi thiết lập áp dụng trực tiếp trong **Powertools -> Cài đặt**
 <a id="lich-su-phien-ban"></a>
 ## Lịch sử phiên bản
 
+### v2.20.0-beta.8
+
+**Bao gồm toàn bộ cải tiến trải nghiệm ổn định của v2.19.9**
+- `composer` Nâng cấp các khung bật lên Ngữ cảnh khung nhập liệu và Thống kê phiên (#264): danh sách mở rộng dạng accordion cho mục con theo từng nhóm ngữ cảnh (kèm khử trùng lặp `Skills` và phân bổ lại token mục con khớp tổng danh mục), chú giải phân bố TTFT (`Gần nhất / P50 / P90 / TB`) gọn trên một dòng, thanh chi tiết biểu đồ tốc độ không nhảy bố cục (bên trái: token đầu ra + TTFT, bên phải: số lần thử lại + nhãn `Truyền phát` / `Toàn phần`), bộ đếm tự động thử lại kèm chú giải tóm tắt lỗi, ước tính tiết kiệm bộ nhớ đệm theo đơn vị tiền tệ đang dùng qua chú giải và phân tách một dòng có thể thu gọn theo từng mô hình cho phiên đa mô hình
+- `overview` Bổ sung lọc chéo Tổng quan, đi sâu một chạm và bố cục phân bổ 2 thẻ gọn nhẹ (#275): nhấp vào bất kỳ Dự án hoặc Mô hình nào để lọc chéo Tổng quan kèm thẻ bộ lọc đang bật có thể đóng, chuyển nhanh một chạm từ Mô hình/Dự án/Lỗi sang Yêu cầu hoặc Lỗi với bộ lọc áp dụng sẵn và giữ nguyên trạng thái bộ lọc/chế độ xem Tổng quan khi chuyển tab; thêm chú giải `TTFT TB` (`P50 / P90` và số mẫu) cùng `Tokens` (đầu vào không đệm / đọc bộ nhớ đệm / đầu ra / suy nghĩ) trong thống kê mô hình, gợi ý phạm vi định giá (`Đã định giá X / Y yêu cầu`) và ghi chú nguồn chu kỳ tuần cho chế độ đa tài khoản khi tắt gộp hạn mức dùng chung; đồng thời tách **Phân bổ token** / **Phân bổ chi phí** (cùng phân bổ theo thiết bị) thành hai thẻ gọn đặt cạnh nhau gồm biểu đồ vòng và chú thích
+
 ### v2.20.0-beta.7
 
 **Cải tiến Beta và gia cố hiệu năng**

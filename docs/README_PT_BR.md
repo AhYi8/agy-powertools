@@ -224,6 +224,12 @@ Cada opção entra em vigor imediatamente em **Powertools -> Configurações** e
 
 ## Registro de alterações
 
+### v2.20.0-beta.8
+
+**Inclui todas as melhorias estáveis de UX da v2.19.9**
+- `composer` Aprimora os popovers de Contexto do compositor e Estatísticas da sessão (#264): acordeão expansível de subitens por categoria de contexto (com deduplicação de `Skills` e rateio reconciliado de tokens por subitem), tooltip de distribuição de TTFT (`Último / P50 / P90 / Média`) em uma única linha limpa, barra de detalhes sem saltos de layout no minigráfico de vazão (esquerda: tokens de saída + TTFT; direita: novas tentativas + selo `Fluxo` / `Ponta a ponta`), contagem de tentativas automáticas com tooltip de resumo de erros, economia estimada de cache na moeda ativa via tooltips e detalhamento recolhível em linha única por modelo para sessões multimodelo
+- `overview` Adiciona filtragem cruzada, detalhamento em um clique e distribuição compacta em 2 cards na Visão geral (#275): clique em qualquer Projeto ou Modelo para filtrar a Visão geral com chips de filtro ativos dispensáveis, navegue em um clique de Modelo, Projeto ou Erros para Solicitações ou Erros com filtros pré-aplicados e preserve o estado de filtros e visualização ao alternar entre abas; adiciona tooltips nas estatísticas por modelo para `TTFT médio` (`P50 / P90` e contagem de amostras) e `Tokens` (entrada sem cache / leitura de cache / saída / raciocínio), dica de cobertura de preços (`Precificadas: X / Y solicitações`) e nota de origem da janela semanal em múltiplas contas sem pool de cota compartilhada; divide **Distribuição de tokens** / **Distribuição de custos** (e distribuições por dispositivo) em dois cards compactos lado a lado com gráfico de rosca e legenda
+
 ### v2.20.0-beta.7
 
 **Melhorias Beta e reforço de desempenho**

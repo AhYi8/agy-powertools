@@ -224,6 +224,12 @@ Chaque réglage s'applique en temps réel dans **Powertools -> Paramètres** et 
 
 ## Historique des versions
 
+### v2.20.0-beta.8
+
+**Inclut toutes les améliorations UX stables de v2.19.9**
+- `composer` Enrichit les popovers de contexte du champ de saisie et de statistiques de session (#264) : accordéon dépliable des sous-éléments par catégorie de contexte (avec déduplication de `Skills` et répartition réconciliée des jetons par sous-élément), infobulle de distribution TTFT (`Dernier / P50 / P90 / Moy.`) sur une seule ligne épurée, barre de détail sans saut de mise en page pour la courbe de débit (à gauche : jetons de sortie + TTFT ; à droite : nouveaux essais + badge `Flux` / `Bout en bout`), compteur de nouveaux essais automatiques avec infobulle de résumé d'erreurs, économies de cache estimées dans la devise active via infobulles et détail par modèle repliable sur une ligne pour les sessions multi-modèles
+- `overview` Ajoute le filtrage croisé, l'exploration en un clic et la répartition compacte en 2 cartes dans l'Aperçu (#275) : cliquez sur n'importe quel Projet ou Modèle pour appliquer un filtrage croisé avec puces de filtres actifs refermables, ouvrez en un clic Requêtes ou Erreurs depuis Modèle, Projet ou Erreurs avec les filtres préappliqués et conservez l'état des filtres et de la vue lors des changements d'onglet ; ajoute aux statistiques par modèle les infobulles `TTFT moy.` (`P50 / P90` et nombre d'échantillons) et `Tokens` (entrée hors cache / lecture du cache / sortie / réflexion), l'indication de couverture tarifaire (`Tarifées : X / Y requêtes`) ainsi que la note d'origine de la fenêtre hebdomadaire en multi-compte sans pool de quota partagé ; scinde **Répartition des jetons** / **Répartition des coûts** (ainsi que les répartitions par appareil) en deux cartes compactes côte à côte avec anneau et légende
+
 ### v2.20.0-beta.7
 
 **Améliorations Bêta et durcissement des performances**

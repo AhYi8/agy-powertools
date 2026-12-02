@@ -224,6 +224,12 @@ Cada ajuste se aplica al instante en **Powertools -> Configuración** y se guard
 
 ## Registro de cambios
 
+### v2.20.0-beta.8
+
+**Incluye todas las mejoras estables de UX de v2.19.9**
+- `composer` Mejora los paneles emergentes de contexto del compositor y estadísticas de sesión (#264): acordeón desplegable de elementos secundarios por categoría de contexto (con deduplicación de `Skills` y reparto reconciliado de tokens por subelemento), tooltip de distribución de TTFT (`Último / P50 / P90 / Prom.`) en una sola fila limpia, barra de detalle sin saltos en el minigráfico de rendimiento (izquierda: tokens de salida + TTFT; derecha: reintentos e insignia `Flujo` / `Extremo a extremo`), contador de reintentos automáticos con tooltip de resumen de errores, ahorro estimado de caché en la divisa activa mediante tooltips y desglose plegable por modelo en una línea para sesiones multimodelo
+- `overview` Añade filtrado cruzado, acceso detallado en un clic y distribución compacta en 2 tarjetas en Resumen (#275): haz clic en cualquier Proyecto o Modelo para aplicar filtrado cruzado en el Resumen con etiquetas de filtro activas cerrables, accede con un clic desde Modelo, Proyecto o Errores a Solicitudes o Errores con filtros preaplicados y conserva el estado de filtros y vista del Resumen al cambiar de pestaña; añade tooltips en estadísticas por modelo para `TTFT prom.` (`P50 / P90` y número de muestras) y `Tokens` (entrada sin caché / lectura de caché / salida / razonamiento), aviso de cobertura de precios (`Con precio: X / Y solicitudes`) y nota de origen del ciclo semanal en multicuenta sin grupo de cuota compartido; divide **Distribución de tokens** / **Distribución de costes** (además de las distribuciones por dispositivo) en dos tarjetas compactas contiguas con gráfico de anillo y leyenda
+
 ### v2.20.0-beta.7
 
 **Mejoras de Beta y refuerzo de rendimiento**

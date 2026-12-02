@@ -282,6 +282,12 @@ The extensions listed below are maintained and distributed independently by comm
 
 ## Changelog
 
+### v2.20.0-beta.8
+
+**Includes All v2.19.9 Stable UX Enhancements**
+- `composer` Upgrade Composer Context & Session Stats popovers (#264): add expandable context category children accordions (with `Skills` deduplication and reconciled child token apportionment), display the TTFT distribution tooltip (`Last / P50 / P90 / Avg`) on a clean single row, add a zero-jump throughput sparkline detail bar (left: output tokens + TTFT; right: retries + `Stream` / `End-to-end` badge), show auto-retry count and error summary tooltips, expose estimated cache savings in the active currency via tooltips, and add a collapsible single-line per-model breakdown for multi-model sessions
+- `overview` Add Overview cross-filtering, one-click drill-down, and compact 2-card distributions (#275): click any Project or Model to cross-filter the Overview with dismissible active filter chips, drill down in one click from Model, Project, or Errors into Requests or Errors with pre-applied filters, and preserve Overview filter and view state across tab switches; add Model statistics `Avg TTFT` (`P50 / P90` and sample count) and `Tokens` (uncached input / cache read / output / thinking) tooltips, unpriced coverage hints (`Priced X / Y requests`), and a multi-account non-shared-pool weekly window source note; split **Token distribution** / **Cost distribution** (plus Device distributions) into two compact side-by-side donut and legend cards
+
 ### v2.20.0-beta.7
 
 **Beta Improvements & Performance Hardening**

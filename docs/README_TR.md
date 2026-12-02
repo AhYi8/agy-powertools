@@ -215,6 +215,12 @@ Her ayar **Powertools -> Ayarlar** altında canlı olarak uygulanır ve otomatik
 <a id="surum-notlari"></a>
 ## Sürüm Notları
 
+### v2.20.0-beta.8
+
+**v2.19.9 Kararlı UX İyileştirmelerinin Tamamını İçerir**
+- `composer` Giriş alanı Bağlam ve Oturum İstatistikleri açılır panellerini geliştirir (#264): genişletilebilir bağlam kategorisi alt öğe akordeonları (`Skills` tekilleştirme ve kategori toplamıyla dengelenmiş alt öğe token dağıtımı dahil), sade tek satırda TTFT dağılımı ipucu (`Son / P50 / P90 / Ort.`), düzen sıçraması olmayan hız grafiği ayrıntı çubuğu (solda çıktı tokenları ve TTFT, sağda yeniden denemeler ile `Akış` / `Uçtan uca` rozeti), otomatik yeniden deneme sayısı ve hata özeti ipucu, etkin para biriminde tahmini önbellek tasarrufu ipuçları ve çok modelli oturumlar için daraltılabilir tek satırlık model bazlı döküm
+- `overview` Genel Bakış çapraz filtreleme, tek tıkla ayrıntıya geçiş ve kompakt 2 kartlı dağılım görünümü ekler (#275): herhangi bir Proje veya Modele tıklayarak kapatılabilir etkin filtre etiketleriyle Genel Bakışı çapraz filtreleme, Model/Proje/Hatalar bölümünden önceden uygulanmış filtrelerle İstekler veya Hatalar sekmesine tek tıkla geçiş ve sekme değişimlerinde Genel Bakış filtre/görünüm durumunu koruma; Model istatistiklerine `Ort. TTFT` (`P50 / P90` ve örnek sayısı) ile `Tokens` (önbelleksiz giriş / önbellekten okuma / çıktı / düşünme) ipuçları, fiyatlandırılmamış kapsam ipucu (`Fiyatlandırılan: X / Y istek`) ve paylaşılan kota havuzu kapalı çoklu hesaplar için haftalık dönem kaynağı notu ekler; **Token dağılımı** / **Maliyet dağılımı** (ve cihaz dağılımları) görünümlerini yan yana iki kompakt halka grafik + açıklama kartına ayırır
+
 ### v2.20.0-beta.7
 
 **Beta İyileştirmeleri ve Performans Güçlendirmesi**
