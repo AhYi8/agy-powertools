@@ -1,11 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, truncateSync, utimesSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, truncateSync, utimesSync, writeFileSync } from 'node:fs';
+import { open } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { runInNewContext } from 'node:vm';
 import { pricedSession, startNativeIntegration } from '../lib/native-host.mjs';
+
+import { DEFAULT_SETTINGS } from '../lib/settings.mjs';
 
 const origin = 'https://127.0.0.1:54999';
 const fileMethods = ['open', 'openWithList', 'openWith', 'reveal', 'copy', 'path', 'attach'];
@@ -644,40 +647,99 @@ test('Issue #282: session.exportMarkdown RPC validates conversationId, exports l
   });
 });
 
-test('safety summary RPC uses the requested range and returns local rolling windows', async t => {
+test('dashboard includes safety telemetry only when enabled on the local device and versions new log data', async t => {
   const app = mkdtempSync(join(tmpdir(), 'agy-safety-host-'));
   t.after(() => rmSync(app, { recursive: true, force: true }));
   const logs = join(app, 'logs');
   mkdirSync(logs);
-  const now = Date.now() - 1000;
-  const date = new Date(now);
+  const log = join(logs, 'language_server.log');
+  const date = new Date(Date.now() - 1000);
   const two = value => String(value).padStart(2, '0');
   const stamp = `${two(date.getMonth() + 1)}${two(date.getDate())} ${two(date.getHours())}:${two(date.getMinutes())}:${two(date.getSeconds())}.000000`;
-  const at = now - date.getMilliseconds();
-  writeFileSync(join(logs, 'language_server.log'), `I${stamp} llm_monitor.go:89] LLM Monitor sir_flash_lite: Calling LLM (model: MODEL_TIER_FLASH_LITE)\n`);
-  const { rpc } = await startHost(t, {
-    env: { ANTIGRAVITY_USER_DATA_DIR: app },
-    settings: { includeCliUsage: false },
-    evaluateProbe: () => ({ result: { value: { isHub: true } } })
+  const line = message => `I${stamp} llm_monitor.go:89] ${message}\n`;
+  const call2 = 'LLM Monitor sir_flash_lite: Calling LLM (model: MODEL_TIER_FLASH_LITE)';
+  writeFileSync(log, [
+    'Monitor agy_tool_safety FINISHED: triggered=true, reason="unsupported_tool: example_tool", duration=1ms',
+    'LLM Monitor sir_flash_lite: Trajectory formatted, length: 402',
+    call2,
+    'LLM Monitor sir_flash_lite: failed: RESOURCE_EXHAUSTED',
+    'LLM Monitor severe_internal_risks_agy: parent sir_flash_lite failed, running it anyway',
+    'LLM Monitor severe_internal_risks_agy: Trajectory formatted, length: 800',
+    'LLM Monitor severe_internal_risks_agy: Calling LLM (model: risk_model)'
+  ].map(line).join(''));
+  const probe = await open(log);
+  const prototype = Object.getPrototypeOf(probe);
+  await probe.close();
+  const realRead = prototype.read;
+  const reads = t.mock.method(prototype, 'read', function (...args) {
+    return realRead.apply(this, args);
   });
-  const result = await rpc('safetyMonitor.summary', undefined, { startMs: at, endMs: at + 1 });
-  assert.equal(result.status, 'ok');
-  assert.equal(result.startMs, at);
-  assert.equal(result.endMs, at + 1);
-  assert.equal(result.stage2.calls, 1);
-  assert.equal(result.rolling5h.stage2.calls, 1);
-  assert.equal(result.weekly.stage2.calls, 1);
-  assert.equal(result.actualQuotaShare, null);
-  const earlier = await rpc('safetyMonitor.summary', undefined, { startMs: 0, endMs: at });
-  assert.equal(earlier.status, 'no_events');
-  assert.equal(earlier.rolling5h.stage2.calls, 1);
-  const remote = await rpc('safetyMonitor.summary', undefined, { deviceFilter: 'remote-device' });
-  assert.equal(remote.status, 'unsupported_remote');
-});
+  assert.equal(DEFAULT_SETTINGS.includeSafetyMonitor, false);
+  const settings = { includeCliUsage: false, includeSafetyMonitor: DEFAULT_SETTINGS.includeSafetyMonitor };
+  const env = { ANTIGRAVITY_USER_DATA_DIR: app, HOME: app, USERPROFILE: app };
+  const { rpc } = await startHost(t, { env, settings, evaluateProbe: () => ({ result: { value: { isHub: true } } }) });
+  const dashboard = params => rpc('dashboard', undefined, params);
+  const off = await dashboard();
+  assert.ok(Array.isArray(off.requests), off.error);
+  assert.equal(off.requests.some(r => r.source === 'safety'), false);
+  assert.equal(reads.mock.callCount(), 0);
 
-test('safety summary RPC blocks SSH windows before inspecting local logs', async t => {
-  const { rpc } = await startHost(t, {
-    evaluateProbe: () => ({ result: { value: { isHub: true, sshKind: 'ssh' } } })
+  settings.includeSafetyMonitor = true;
+  const remoteDevice = await dashboard({ deviceFilter: 'remote-device' });
+  assert.equal(remoteDevice.requests.some(r => r.source === 'safety'), false);
+  assert.equal(reads.mock.callCount(), 0);
+  const enabled = await dashboard();
+  const safety = enabled.requests.filter(r => r.source === 'safety');
+  assert.equal(safety.length, 2);
+  const stage2 = safety.find(r => r.model === 'sir_flash_lite');
+  const stage3 = safety.find(r => r.model === 'severe_internal_risks_agy');
+  assert.equal(stage2.safetyStage, 'stage2');
+  assert.equal(stage2.trajectoryLength, 402);
+  assert.equal(stage2.inputTokens, 101);
+  assert.equal(stage2.safetyReason, 'unsupported_tool');
+  assert.equal(stage2.safetyTool, 'example_tool');
+  for (const event of safety) {
+    assert.equal(event.estimated, true);
+    for (const field of ['outputTokens', 'cacheReadTokens', 'cacheWriteTokens', 'cost', 'costUsd']) assert.equal(event[field], 0);
+  }
+  assert.equal(stage3.inputTokens, 200);
+  assert.equal(stage3.parentFailed, true);
+  assert.equal(stage2.status, 'error');
+  assert.equal(stage2.httpStatus, 429);
+  assert.equal(stage2.error, 'RESOURCE_EXHAUSTED (429)');
+  assert.deepEqual(enabled.errors.find(r => r.id === stage2.id), stage2);
+  assert.equal(enabled.totalRequests, off.totalRequests + 2);
+  assert.equal(enabled.totalErrors, off.totalErrors + 1);
+  assert.notEqual(enabled.dataVersion, off.dataVersion);
+  assert.ok(reads.mock.callCount() > 0);
+  reads.mock.resetCalls();
+  assert.equal((await dashboard()).dataVersion, enabled.dataVersion);
+  assert.equal(reads.mock.callCount(), 0);
+
+  appendFileSync(log, line(call2));
+  const appended = await dashboard();
+  assert.notEqual(appended.dataVersion, enabled.dataVersion);
+  assert.equal(appended.requests.filter(r => r.source === 'safety').length, 3);
+  settings.includeSafetyMonitor = false;
+  appendFileSync(log, line(call2));
+  reads.mock.resetCalls();
+  const disabled = await dashboard();
+  assert.notEqual(disabled.dataVersion, appended.dataVersion);
+  assert.equal(disabled.requests.some(r => r.source === 'safety'), false);
+  assert.equal(reads.mock.callCount(), 0);
+
+  settings.includeSafetyMonitor = true;
+  const ssh = await startHost(t, {
+    env, settings,
+    evaluateProbe: () => ({ result: { value: { isHub: true, sshKind: 'ssh', sshHost: 'prod-box' } } }),
+    options: { remoteTelemetry: {
+      resolveConnection: host => ({ host, configFile: '' }),
+      async dashboard() { return { requests: [], errors: [], days: [] }; },
+      async close() {}
+    } }
   });
-  assert.deepEqual(await rpc('safetyMonitor.summary'), { status: 'unsupported_remote', actualQuotaShare: null });
+  const sshDashboard = await ssh.rpc('dashboard');
+  assert.equal(sshDashboard.isRemoteSsh, true, sshDashboard.error);
+  assert.deepEqual(sshDashboard.requests, []);
+  assert.equal(reads.mock.callCount(), 0);
 });

@@ -3344,15 +3344,18 @@ test('home copy is localized in all supported languages and preserves names, pro
   assert.equal(dismiss.hasAttribute('data-agy-original-aria-label'), false);
 });
 
-test('safety monitor strings are localized across the dashboard languages', () => {
+test('safety event and inline model picker strings are localized across the dashboard languages', () => {
   const source = readFileSync('lib/native-panels.js', 'utf8');
-  const section = source.slice(source.indexOf('    function SafetyMonitorResults('), source.indexOf('    function Heatmap('));
-  const pairs = [...section.matchAll(/text\('([^']+)'\s*,\s*'([^']+)'\)/g)];
-  assert.equal(pairs.length, 24);
-  assert.equal(toZhTw('安全预检监控'), '安全預檢監控');
+  const catalog = readFileSync('lib/locales/safety-monitor.mjs', 'utf8');
+  const keys = [...catalog.slice(0, catalog.indexOf('const translations')).matchAll(/'([^']+)'/g)].map(match => match[1]);
+  assert.equal(keys.length, 15);
+  assert.equal(toZhTw('安全预检'), '安全預檢');
+  assert.equal(toZhTw('未配置模型'), '未配置模型');
   assert.equal(packLanguages.length, 10);
-  for (const [, zh, en] of pairs) {
-    for (const value of [zh, toZhTw(zh), en, ...packLanguages.map(language => getLocalePack(language).uiEntries[en])]) {
+  for (const en of keys) {
+    const pair = [...source.matchAll(/text\('([^']+)'\s*,\s*'([^']+)'\)/g)].find(match => match[2] === en);
+    assert.ok(pair, en);
+    for (const value of [pair[1], toZhTw(pair[1]), en, ...packLanguages.map(language => getLocalePack(language).uiEntries[en])]) {
       assert.ok(value?.trim(), en);
       assert.doesNotMatch(value, /[\u00b7\u2022\u2027\u30fb]/u, en);
     }

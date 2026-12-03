@@ -26,7 +26,7 @@ async function fixture(t) {
     await writeFile(desktop, content);
     await utimes(desktop, new Date(now), new Date(now));
   };
-  return { logs, cli, desktop, write, summary: options => monitor.summary({ now, ...options }) };
+  return { logs, cli, desktop, write, requests: () => monitor.requests(), summary: options => monitor.summary({ now, ...options }) };
 }
 
 test('aggregates Windows and upstream safety monitor events using call start times', async t => {
@@ -172,4 +172,23 @@ test('anchors timestamps across the year boundary and reports capped history by 
   const after = await summary({ now: +jan, startMs: +new Date(2026, 0, 1) });
   assert.equal(after.stage3.calls, 4096);
   assert.equal(after.incomplete, false);
+});
+
+test('synthetic request snapshots are immutable and only assign unambiguous trigger metadata', async t => {
+  const { write, requests } = await fixture(t);
+  await write(lines(
+    go(stage1('unsupported_tool: first')),
+    go(stage1('unsupported_tool: second')),
+    go(call2),
+    go(stage1('unsupported_tool: matched'), { thread: 99 }),
+    go(call2, { thread: 99 })
+  ));
+  const snapshot = await requests();
+  assert.equal(await requests(), snapshot);
+  assert.equal(snapshot.events.length, 2);
+  assert.equal(snapshot.events[0].safetyReason, undefined);
+  assert.equal(snapshot.events[1].safetyReason, 'unsupported_tool');
+  assert.equal(snapshot.events[1].safetyTool, 'matched');
+  assert.ok(Object.isFrozen(snapshot) && Object.isFrozen(snapshot.events));
+  assert.ok(snapshot.events.every(Object.isFrozen));
 });

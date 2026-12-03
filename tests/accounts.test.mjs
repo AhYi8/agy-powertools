@@ -551,6 +551,7 @@ function createPanelHarness(accountsData, opts = {}, hooks = {}) {
     renderQuotas: () => { activeComponent = 'quotas'; hookIdx = 0; return panels.Quotas(); },
     renderPricing: dashboard => { activeComponent = 'pricing'; hookIdx = 0; return panels.Pricing({ dashboard }); },
     renderSettings: () => { activeComponent = 'settings'; hookIdx = 0; return panels.Settings(); },
+    setOptions: patch => Object.assign(currentOpts, patch),
     renderSidebar: () => { activeComponent = 'sidebar'; hookIdx = 0; return panels.Sidebar(); },
     renderProgress: () => { activeComponent = 'progress'; hookIdx = 0; return panels.Progress(); },
     renderAbout: () => { activeComponent = 'about'; hookIdx = 0; return panels.About(); },
@@ -3124,7 +3125,7 @@ test('Advanced tab, inline (Beta) tags, uniform Select dropdowns, Custom Provide
   // 3. Empty providers list + disabled model assignment triggers
   assert.ok(ui.find(tree, 'agy-ai-providers-empty'));
   assert.equal(ui.find(tree, 'agy-model-assign-trigger-default').props.disabled, true);
-  assert.ok(ui.collectText(ui.find(tree, 'agy-model-assign-trigger-default')).includes('请先添加供应商'));
+  assert.ok(ui.collectText(ui.find(tree, 'agy-model-assign-trigger-default')).includes('未配置模型'));
   assert.equal(/[\u00b7\u2022\u2027\u30fb]/.test(ui.collectText(tree)), false);
 
   // 4. Open Add Provider modal: 4 protocols reusing .pt-price-mode, eye key toggle, fetch models picker, test connection, and save
@@ -3215,25 +3216,60 @@ test('Advanced tab, inline (Beta) tags, uniform Select dropdowns, Custom Provide
   assert.equal(ui.find(tree, 'agy-ai-provider-modal'), null);
 
   // 6. Unified Model Selection pickers assign "providerId::modelId" and support "Follow default model"
-  const defTrigger = ui.find(tree, 'agy-model-assign-trigger-default');
+  const providerSection = ui.find(tree, 'agy-ai-providers-section');
+  for (const slot of ['translate', 'predict', 'enhance']) {
+    assert.equal(ui.find(providerSection, `agy-model-assign-trigger-${slot}`), null);
+  }
+  const defTrigger = ui.find(providerSection, 'agy-model-assign-trigger-default');
   assert.equal(defTrigger.props.disabled, false);
   defTrigger.props.onClick();
   tree = ui.renderSettings();
   const defPicker = ui.find(tree, 'agy-model-assign-picker-default');
   assert.ok(defPicker);
+  assert.ok(ui.find(defPicker, 'agy-ext-picker-rail-prov-1'));
+  assert.equal(ui.find(defPicker, 'agy-ext-picker-rail-codex'), null);
+  assert.equal(ui.find(defPicker, 'agy-external-effort-list'), null);
   const defOpts = ui.findAll(defPicker, n => n.props?.['data-testid'] === 'agy-model-assign-option-default');
   assert.equal(defOpts.length, 2);
   defOpts[0].props.onClick();
   assert.deepEqual({ ...changes.at(-1) }, { betaAiModel: 'prov-1::gpt-4o-mini' });
 
+  ui.setOptions({ betaThinkingEngine: 'ai', betaComposerPredict: true, betaPromptEnhance: true });
   tree = ui.renderSettings();
+  for (const slot of ['translate', 'predict', 'enhance']) {
+    assert.match(ui.collectText(ui.find(tree, `agy-model-assign-trigger-${slot}`)), /跟随默认模型.*gpt-4o-mini/);
+  }
   ui.find(tree, 'agy-model-assign-trigger-translate').props.onClick();
   tree = ui.renderSettings();
   const trPicker = ui.find(tree, 'agy-model-assign-picker-translate');
   assert.ok(ui.find(trPicker, 'agy-model-assign-follow-translate'));
-  const trOpts = ui.findAll(trPicker, n => n.props?.['data-testid'] === 'agy-model-assign-option-translate');
-  trOpts[1].props.onClick();
+  const search = ui.find(trPicker, 'agy-model-assign-search-translate');
+  assert.equal(search.props.autoFocus, true);
+  search.props.onChange({ target: { value: 'gpt-4.1' } });
+  tree = ui.renderSettings();
+  assert.equal(ui.findAll(tree, n => n.props?.['data-testid'] === 'agy-model-assign-option-translate').length, 1);
+  ui.find(tree, 'agy-model-assign-search-translate').props.onKeyDown({ key: 'Enter', preventDefault() {} });
   assert.deepEqual({ ...changes.at(-1) }, { betaAiTranslateModel: 'prov-1::gpt-4.1' });
+  tree = ui.renderSettings();
+  ui.find(tree, 'agy-model-assign-trigger-translate').props.onClick();
+  tree = ui.renderSettings();
+  ui.find(tree, 'agy-ext-picker-rail-auto').props.onClick();
+  tree = ui.renderSettings();
+  ui.find(tree, 'agy-model-assign-follow-translate').props.onClick();
+  tree = ui.renderSettings();
+  assert.equal(changes.at(-1).betaAiTranslateModel, '');
+  assert.match(ui.collectText(ui.find(tree, 'agy-model-assign-trigger-translate')), /跟随默认模型.*gpt-4o-mini/);
+  ui.find(tree, 'agy-model-assign-trigger-translate').props.onClick();
+  tree = ui.renderSettings();
+  const shell = ui.findAll(tree, n => n.props?.['data-agy-powertools-root'] === 'unified-model-picker')[0];
+  let stopped = false;
+  shell.props.onKeyDown({ key: 'Escape', preventDefault() {}, stopPropagation() { stopped = true; } });
+  tree = ui.renderSettings();
+  assert.equal(stopped, true);
+  assert.equal(ui.find(tree, 'agy-model-assign-picker-translate'), null);
+  ui.setOptions({ betaAiTranslateModel: 'prov-1::removed-model' });
+  tree = ui.renderSettings();
+  assert.match(ui.collectText(ui.find(tree, 'agy-model-assign-warning-translate')), /找不到已配置的模型/);
 
   // Delete provider updates list cleanly
   tree = ui.renderSettings();
@@ -3242,6 +3278,9 @@ test('Advanced tab, inline (Beta) tags, uniform Select dropdowns, Custom Provide
   tree = ui.renderSettings();
   assert.deepEqual(deletedIds, ['prov-1']);
   assert.ok(ui.find(tree, 'agy-ai-providers-empty'));
+  for (const slot of ['default', 'translate', 'predict', 'enhance']) {
+    assert.ok(ui.find(tree, `agy-model-assign-warning-${slot}`));
+  }
 
   // 7. QuickPopover nested overlay guard protects ai-provider-modal and model-assign-picker
   for (const selectorMatch of ['[data-testid="agy-ai-provider-modal"]', '[data-testid^="agy-model-assign-picker"]']) {
@@ -6777,11 +6816,17 @@ test('Issue #208 CLI source badges/filters/search & includeCliUsage toggle and h
   await new Promise(r => setImmediate(r));
   settingsTree = ui.renderSettings();
   assert.ok(ui.find(settingsTree, 'agy-setting-row-betaAiEnhanceModel'));
+  ui.find(settingsTree, 'agy-model-assign-trigger-enhance').props.onClick();
+  settingsTree = ui.renderSettings();
   assert.ok(ui.find(settingsTree, 'agy-model-assign-follow-enhance'));
   const enhModelItem = ui.findAll(settingsTree, n => n.props?.['data-testid'] === 'agy-model-assign-option-enhance' && n.props?.['data-model-ref'] === 'prov_enh::gpt-5.4-mini')[0];
   assert.ok(enhModelItem);
   enhModelItem.props.onClick();
   assert.deepEqual({ ...changes.at(-1) }, { betaAiEnhanceModel: 'prov_enh::gpt-5.4-mini' });
+  settingsTree = ui.renderSettings();
+  ui.find(settingsTree, 'agy-model-assign-trigger-enhance').props.onClick();
+  settingsTree = ui.renderSettings();
+  ui.find(settingsTree, 'agy-ext-picker-rail-auto').props.onClick();
   settingsTree = ui.renderSettings();
   ui.find(settingsTree, 'agy-model-assign-follow-enhance').props.onClick();
   assert.deepEqual({ ...changes.at(-1) }, { betaAiEnhanceModel: '' });
@@ -6789,6 +6834,72 @@ test('Issue #208 CLI source badges/filters/search & includeCliUsage toggle and h
   for (const forbidden of ['\u00b7', '\u2022', '\u2027', '\u30fb']) {
     assert.equal(ui.collectText(settingsTree).includes(forbidden), false);
   }
+});
+
+test('a model setting opened directly through search loads the shared provider catalog', async () => {
+  const effects = [];
+  let catalogLoads = 0;
+  const provider = { id: 'relay', name: 'Relay', protocol: 'openai', models: ['example-model'] };
+  const ui = createPanelHarness(null, { language: 'en', betaThinkingEngine: 'ai' }, {
+    useEffect: (fn, deps) => {
+      if (deps?.[0] === true && String(fn).includes('providerLoad')) effects.push(fn);
+    },
+    betaProvidersList: async () => {
+      catalogLoads++;
+      return { ok: true, providers: [provider] };
+    }
+  });
+  const general = ui.renderSettings();
+  assert.equal(catalogLoads, 0);
+  ui.find(general, 'agy-settings-search').props.onChange({ target: { value: 'Translation model' } });
+  ui.renderSettings();
+  effects.splice(0).forEach(effect => effect());
+  await new Promise(resolve => setImmediate(resolve));
+  const results = ui.renderSettings();
+  assert.equal(catalogLoads, 1);
+  assert.equal(ui.find(results, 'agy-ai-providers-section'), null);
+  ui.find(results, 'agy-model-assign-trigger-translate').props.onClick();
+  const picker = ui.find(ui.renderSettings(), 'agy-model-assign-picker-translate');
+  assert.equal(ui.find(picker, 'agy-model-assign-option-translate').props['data-model-ref'], 'relay::example-model');
+});
+
+test('Safety request and error events display estimates and stay scoped to their local device', () => {
+  const ui = createPanelHarness(null, { language: 'en', overviewRange: 'all', includeSafetyMonitor: true });
+  const localDevice = { deviceId: 'local', deviceName: 'Desktop', isLocal: true };
+  const remoteDevice = { deviceId: 'peer', deviceName: 'Peer' };
+  const safety = {
+    id: 'safety-1', timestampMs: Date.now() - 1000, model: 'sir_flash_lite', source: 'safety',
+    estimated: true, inputTokens: 101, outputTokens: 0, cacheReadTokens: 0, costUsd: 0,
+    safetyStage: 'stage2', safetyReason: 'unsupported_tool', safetyTool: 'example_tool', trajectoryLength: 402,
+    status: 'error', error: 'RESOURCE_EXHAUSTED (429)', ...localDevice
+  };
+  const app = { id: 'peer-1', timestampMs: safety.timestampMs, model: 'peer-model', inputTokens: 20, status: 'success', ...remoteDevice };
+  const dashboard = { requests: [safety, app], errors: [safety], localDevice, devices: [localDevice, remoteDevice] };
+  const requestTree = ui.renderEventTable(dashboard);
+  assert.equal(ui.collectText(ui.find(requestTree, 'agy-request-source-badge')), 'Safety');
+  assert.equal(ui.collectText(ui.find(requestTree, 'agy-estimated-tokens')), 'est.');
+  assert.match(ui.collectText(ui.find(requestTree, 'agy-safety-event-details')), /Stage 2.*unsupported_tool.*example_tool.*402/);
+  ui.find(requestTree, 'agy-source-filter-safety').props.onClick();
+  assert.doesNotMatch(ui.collectText(ui.find(ui.renderEventTable(dashboard), 'agy-requests-table')), /peer-model/);
+  const errors = ui.renderEventTable(dashboard, true);
+  assert.equal(ui.collectText(ui.find(errors, 'agy-request-source-badge')), 'Safety');
+  assert.ok(ui.find(errors, 'agy-source-filter-safety'));
+  assert.match(ui.collectText(ui.find(errors, 'agy-errors-table')), /RESOURCE_EXHAUSTED \(429\)/);
+
+  let overview = ui.renderOverview(dashboard);
+  assert.equal(ui.find(overview, 'agy-safety-monitor'), null);
+  assert.ok(ui.find(overview, 'agy-estimated-tokens'));
+  assert.ok(ui.find(overview, 'agy-overview-source-filter-safety'));
+  ui.find(overview, 'agy-overview-device-filter-peer').props.onClick();
+  overview = ui.renderOverview(dashboard);
+  assert.equal(ui.find(overview, 'agy-estimated-tokens'), null);
+  ui.find(ui.renderEventTable(dashboard), 'agy-device-filter-peer').props.onClick();
+  assert.equal(ui.find(ui.renderEventTable(dashboard), 'agy-estimated-tokens'), null);
+
+  const empty = { requests: [], errors: [] };
+  assert.ok(ui.find(ui.renderEventTable(empty), 'agy-source-filter-safety'));
+  ui.setOptions({ includeSafetyMonitor: false });
+  assert.equal(ui.find(ui.renderEventTable(empty), 'agy-source-filter-safety'), null);
 });
 
 test('Issue #218 / PR #219: autoCollapseMcpTools renders subordinate autoCollapseMcpMode selector when enabled', () => {
