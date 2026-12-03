@@ -84,6 +84,21 @@ test('disabled and stable status and operations perform zero local, credential a
   assert.equal(DEFAULT_SETTINGS.webdavEnabled, false);
 });
 
+test('credential presence coalesces and survives same-origin configuration saves', async t => {
+  const { service, calls, passwords } = fixture(t);
+  passwords.set(origin, 'local-password');
+  const first = service.dispatch('status');
+  const second = service.dispatch('status');
+  assert.equal(second, first);
+  assert.deepEqual(await first, { enabled: true, passwordSaved: true });
+  await service.configure({ webdavUrl: origin + '/dav', webdavUsername: 'updated', webdavRemoteDir: 'snapshots', webdavSyncThemes: false });
+  assert.deepEqual(await service.dispatch('status'), { enabled: true, passwordSaved: true });
+  assert.deepEqual(calls, [['read', origin]]);
+  await service.configure({ webdavUrl: nextOrigin });
+  assert.deepEqual(await service.dispatch('status'), { enabled: true, passwordSaved: false });
+  assert.equal(passwords.has(origin), false);
+});
+
 test('keyring write, delete and verification failures surface with unchanged origin and no leaked credentials', async t => {
   const { service, settings, calls, failures, passwords, publish, preview } = fixture(t);
   failures.add('write');
@@ -112,7 +127,7 @@ test('keyring write, delete and verification failures surface with unchanged ori
   assert(calls.every(([, address]) => [origin, nextOrigin].includes(address)));
 });
 
-test('keyring adapter propagates native secret-tool errors and uses a separate service namespace', () => {
+test('keyring adapter propagates native secret-tool errors and uses a separate service namespace', async () => {
   const calls = [];
   const keyring = createWebdavKeyring('unused', {
     platform: 'linux', env: { DBUS_SESSION_BUS_ADDRESS: 'test' },
@@ -121,8 +136,8 @@ test('keyring adapter propagates native secret-tool errors and uses a separate s
       return { status: 1, stderr: 'native failure' };
     }
   });
-  assert.throws(() => keyring.write(origin, 'password'), { code: 'webdavKeyring' });
-  assert.throws(() => keyring.delete(origin), { code: 'webdavKeyring' });
+  await assert.rejects(() => keyring.write(origin, 'password'), { code: 'webdavKeyring' });
+  await assert.rejects(() => keyring.delete(origin), { code: 'webdavKeyring' });
   assert(calls.every(call => call[0] === 'secret-tool' && call.includes('agy-powertools-webdav')));
   assert(!JSON.stringify(calls).includes('password'));
 });
