@@ -8115,3 +8115,64 @@ test('PR #300: missing saved identity or unregistered live account cannot select
   const qpTree = mui.renderQuickPopover();
   assert.equal(mui.find(qpTree, 'agy-quick-trigger-tooltip'), null, 'QuickPopover must pause low-quota alerts while credentialMismatch is active');
 });
+
+test('async credential prefetch discards stale active slot and pending-switch state before backing up', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'agy-accounts-prefetch-'));
+  try {
+    const active = 'gemini:antigravity';
+    const vault = createFakeVault({ [active]: 'token-A' });
+    vault.targetFor = id => `agy-powertools:account:${id}`;
+    const store = createAccountsStore(dir, { vault, platform: 'linux' });
+    const alpha = store.syncActive({ email: 'alpha@example.com' }).activeId;
+    vault.slots.set(active, 'token-B');
+    const beta = store.syncActive({ email: 'beta@example.com' }).activeId;
+    vault.slots.set(active, 'token-A');
+    store.syncActive({ email: 'alpha@example.com' });
+    let release;
+    let started;
+    const began = new Promise(resolve => { started = resolve; });
+    const paused = new Promise(resolve => { release = resolve; });
+    vault.inspectManyAsync = async targets => {
+      const snapshot = new Map(targets.map(target => [target, vault.inspect(target)]));
+      started();
+      await paused;
+      return snapshot;
+    };
+    let backups = 0;
+    vault.saveActiveToAsync = async (...args) => { backups++; return vault.saveActiveTo(...args); };
+    const refresh = store.refreshCredentialsAsync();
+    const rejected = assert.rejects(refresh, /账号状态已更改/);
+    await began;
+    const switched = await store.switchAccount(beta, { triggerRelaunch: false });
+    assert.equal(switched.activeId, beta);
+    release();
+    await rejected;
+    assert.equal(backups, 0);
+    assert.equal(vault.slots.get(active), 'token-B');
+    assert.equal(vault.slots.get(vault.targetFor(alpha)), 'token-A');
+    assert.equal(store.list().activeId, beta);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('async account sync reuses a matching slot and passes identity and hash guards when it rotates', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'agy-accounts-batch-'));
+  try {
+    const active = 'gemini:antigravity';
+    const vault = createFakeVault({ [active]: 'token-A' });
+    vault.targetFor = id => `agy-powertools:account:${id}`;
+    const store = createAccountsStore(dir, { vault });
+    const accountId = store.syncActive({ email: 'alpha@example.com' }).activeId;
+    vault.inspectManyAsync = async targets => new Map(targets.map(target => [target, vault.inspect(target)]));
+    const copies = [];
+    vault.saveActiveToAsync = async (id, opts) => { copies.push({ id, opts }); return vault.saveActiveTo(id); };
+    assert.equal((await store.syncActiveAsync({ email: 'alpha@example.com' })).canRecordQuota, true);
+    assert.equal(copies.length, 0);
+    vault.slots.set(active, 'tok-alpha');
+    assert.equal((await store.syncActiveAsync({ email: 'alpha@example.com' })).canRecordQuota, true);
+    assert.deepEqual(copies, [{ id: accountId, opts: { expectedEmail: 'alpha@example.com', expectedHash: 'H_tok-alpha' } }]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

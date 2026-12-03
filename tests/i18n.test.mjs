@@ -3048,3 +3048,15 @@ test('Full-access and unattributed-worker labels translate in all locale packs',
     }
   }
 });
+
+test('all ten non-Chinese and non-English locale packs translate both Codex quota setting strings', () => {
+  const keys = ['Show local Codex quota', 'Show remaining 5-hour and weekly quota for local Codex in Overview.'];
+  const translated = SUPPORTED_LANGUAGES.map(getLocalePack).filter(Boolean);
+  assert.equal(translated.length, 10);
+  for (const pack of translated) {
+    for (const key of keys) {
+      assert.match(pack.uiEntries[key], /Codex/);
+      assert.notEqual(pack.uiEntries[key], key);
+    }
+  }
+});
