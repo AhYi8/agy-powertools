@@ -643,3 +643,41 @@ test('Issue #282: session.exportMarkdown RPC validates conversationId, exports l
     title: 'Remote Chat'
   });
 });
+
+test('safety summary RPC uses the requested range and returns local rolling windows', async t => {
+  const app = mkdtempSync(join(tmpdir(), 'agy-safety-host-'));
+  t.after(() => rmSync(app, { recursive: true, force: true }));
+  const logs = join(app, 'logs');
+  mkdirSync(logs);
+  const now = Date.now() - 1000;
+  const date = new Date(now);
+  const two = value => String(value).padStart(2, '0');
+  const stamp = `${two(date.getMonth() + 1)}${two(date.getDate())} ${two(date.getHours())}:${two(date.getMinutes())}:${two(date.getSeconds())}.000000`;
+  const at = now - date.getMilliseconds();
+  writeFileSync(join(logs, 'language_server.log'), `I${stamp} llm_monitor.go:89] LLM Monitor sir_flash_lite: Calling LLM (model: MODEL_TIER_FLASH_LITE)\n`);
+  const { rpc } = await startHost(t, {
+    env: { ANTIGRAVITY_USER_DATA_DIR: app },
+    settings: { includeCliUsage: false },
+    evaluateProbe: () => ({ result: { value: { isHub: true } } })
+  });
+  const result = await rpc('safetyMonitor.summary', undefined, { startMs: at, endMs: at + 1 });
+  assert.equal(result.status, 'ok');
+  assert.equal(result.startMs, at);
+  assert.equal(result.endMs, at + 1);
+  assert.equal(result.stage2.calls, 1);
+  assert.equal(result.rolling5h.stage2.calls, 1);
+  assert.equal(result.weekly.stage2.calls, 1);
+  assert.equal(result.actualQuotaShare, null);
+  const earlier = await rpc('safetyMonitor.summary', undefined, { startMs: 0, endMs: at });
+  assert.equal(earlier.status, 'no_events');
+  assert.equal(earlier.rolling5h.stage2.calls, 1);
+  const remote = await rpc('safetyMonitor.summary', undefined, { deviceFilter: 'remote-device' });
+  assert.equal(remote.status, 'unsupported_remote');
+});
+
+test('safety summary RPC blocks SSH windows before inspecting local logs', async t => {
+  const { rpc } = await startHost(t, {
+    evaluateProbe: () => ({ result: { value: { isHub: true, sshKind: 'ssh' } } })
+  });
+  assert.deepEqual(await rpc('safetyMonitor.summary'), { status: 'unsupported_remote', actualQuotaShare: null });
+});

@@ -450,3 +450,11 @@ test('checkout and worktree destinations keep source files during install and li
   assert.equal(Object.hasOwn(JSON.parse(readFileSync(receiptPath, 'utf8')), 'optionalFiles'), false);
   assert.equal(existsSync(join(s.paths.data, 'optional-components')), false);
 });
+
+test('safety monitor runtime and locale modules are required in release archives', () => {
+  for (const path of ['lib/safety-monitor.mjs', 'lib/locales/safety-monitor.mjs']) {
+    assert(bundle.files.some(file => file.path === path));
+    const files = bundle.files.filter(file => file.path !== path);
+    assert.throws(() => validatePackage({ ...bundle, files }), error => error.message.includes(path));
+  }
+});
