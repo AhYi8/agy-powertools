@@ -541,6 +541,8 @@ test('PR #171 native host isolates SSH accounts & quota samples, routes all acco
   const serverScopes = ['a'.repeat(64)];
   let aliasScopes = serverScopes;
   let aliasBusy = true;
+  let remoteRev = 'initial-ssh-revision';
+  const stateRevisions = [];
   let stop;
   try {
     stop = startNativeIntegration({
@@ -560,8 +562,11 @@ test('PR #171 native host isolates SSH accounts & quota samples, routes all acco
         canRecordQuota() { return true; }
       },
       remoteTelemetry: {
-        async state() {
+        async state(_host, { knownRev }) {
+          stateRevisions.push(knownRev);
+          if (knownRev === remoteRev) return { unchanged: true, rev: remoteRev };
           return {
+            rev: remoteRev,
             conversationId: 'c-remote',
             contextWindow: { usedTokens: 100, maxTokens: 1000, models: [] },
             telemetry: {},
@@ -706,6 +711,17 @@ test('PR #171 native host isolates SSH accounts & quota samples, routes all acco
     const sshState = await sshMock.rpc(90, { method: 'state', conversationId: 'c-remote', accountKey: 'remote@example.com' });
     assert.equal(sshState.remoteAccountEmail, 'remote@example.com');
     assert.equal(Object.hasOwn(sshState, 'remoteAccountTimeline'), false);
+    const poll = (id, knownRev) => sshMock.rpc(id, { method: 'state', conversationId: 'c-remote', accountKey: 'remote@example.com', knownRev });
+    assert.deepEqual(await poll(901, sshState.stateRev), { unchanged: true, conversationId: 'c-remote', stateRev: sshState.stateRev });
+    await sshMock.rpc(902, { method: 'settings.set', settings: { compact: false } });
+    const settingsChanged = await poll(903, sshState.stateRev);
+    assert.equal(settingsChanged.settings.compact, false);
+    assert.notEqual(settingsChanged.stateRev, sshState.stateRev);
+    remoteRev = 'new-ssh-revision';
+    const remoteChanged = await poll(904, settingsChanged.stateRev);
+    assert.notEqual(remoteChanged.stateRev, settingsChanged.stateRev);
+    assert.deepEqual(stateRevisions, [undefined, 'initial-ssh-revision', 'initial-ssh-revision', 'initial-ssh-revision']);
+
 
     // Per-host SSH quota isolation & attribution
     await localMock.rpc(11, { method: 'accounts.syncActive', snapshot: { email: 'local@example.com' } });
