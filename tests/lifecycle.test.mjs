@@ -1006,3 +1006,36 @@ test('native-host update.status reads resolvedHome and returns ok:false for fail
     s.clean();
   }
 });
+
+test('installPlugin stops a stale sidecar respawned mid-install before re-enabling the plugin', async () => {
+  const s = sandbox();
+  let closeStale;
+  let stopCalls = 0;
+  try {
+    await installPlugin({ bundle: older, home: s.home, stop });
+    const runtimeDir = join(s.paths.data, 'runtime');
+    await installPlugin({
+      bundle: original,
+      home: s.home,
+      stop: async (dir) => {
+        stopCalls++;
+        if (stopCalls === 1) {
+          closeStale = await serveRuntime({
+            directory: dir,
+            version: older.version,
+            stop: async () => {},
+            health: async () => ({ healthy: true }),
+            exit: () => {}
+          });
+          return;
+        }
+        await stopRuntimes(dir);
+      }
+    });
+    assert.equal(stopCalls, 2);
+    assert.equal(runtimeRecords(runtimeDir).length, 0);
+  } finally {
+    await closeStale?.().catch(() => {});
+    s.clean();
+  }
+});
