@@ -455,6 +455,7 @@ test('PR #175 title auto-renamer has zero idle cost when disabled, renames new t
     // 2. Lifecycle spy verifying sync() on startup + all 5 mutation RPCs, and stop() on shutdown
     let syncCount = 0;
     let stopCount = 0;
+    const retitled = [];
     const dir2 = join(dir, 'spy');
     stop2 = startNativeIntegration({
       portFile,
@@ -464,7 +465,8 @@ test('PR #175 title auto-renamer has zero idle cost when disabled, renames new t
       titleRenamer: {
         sync() { syncCount += 1; },
         stop() { stopCount += 1; },
-        async pollOnce() { return { ok: true, renamed: 0 }; }
+        async pollOnce() { return { ok: true, renamed: 0 }; },
+        async retitleConversation(id) { retitled.push(id); return { ok: true }; }
       },
       aiProvidersStore: {
         list: () => [],
@@ -480,6 +482,11 @@ test('PR #175 title auto-renamer has zero idle cost when disabled, renames new t
     await mock2.attachContext();
 
     assert.equal(syncCount, 1, 'sync() called once on startup');
+    assert.equal((await mock2.rpc(90, { method: 'beta.retitleConversation' })).code, 'no-conversation');
+    assert.equal((await mock2.rpc(91, { method: 'beta.retitleConversation', conversationId: '../invalid' })).code, 'no-conversation');
+    assert.deepEqual(retitled, []);
+    assert.equal((await mock2.rpc(92, { method: 'beta.retitleConversation', conversationId: 'explicit-conversation' })).ok, true);
+    assert.deepEqual(retitled, ['explicit-conversation']);
 
     await mock2.rpc(10, { method: 'settings.set', settings: { compact: false } });
     assert.equal(syncCount, 2, 'sync() called on settings.set');

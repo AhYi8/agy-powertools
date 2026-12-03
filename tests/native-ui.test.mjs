@@ -7322,6 +7322,8 @@ test('Settings Advanced 6th category tab renders inline Beta tags, dropdowns, cu
   const changes = [];
   const rpcLog = [];
   let savedProviders = [];
+  let activeTitleConversation = '';
+  let titlePromptSaveFails = true;
   let opts = {
     enabled: true,
     language: 'zh-CN',
@@ -7415,6 +7417,16 @@ test('Settings Advanced 6th category tab renders inline Beta tags, dropdowns, cu
     updateNotice: () => null,
     macDirectLauncher: () => null,
     change: async patch => { changes.push(patch); opts = { ...opts, ...patch }; },
+    currentConversationId: () => activeTitleConversation,
+    saveSidebarTitlePrompt: async prompt => {
+      rpcLog.push(['saveTitlePrompt', prompt]);
+      if (titlePromptSaveFails) throw new Error('disk write failed');
+      opts = { ...opts, betaSidebarTitlePrompt: prompt };
+    },
+    retitleConversation: async id => {
+      rpcLog.push(['retitle', id]);
+      return { ok: true, title: 'Updated title' };
+    },
     betaProvidersList: async () => {
       rpcLog.push(['providersList']);
       return { ok: true, providers: savedProviders };
@@ -7575,6 +7587,30 @@ test('Settings Advanced 6th category tab renders inline Beta tags, dropdowns, cu
   tree = renderTree(React.createElement(panels.Settings));
   assert.equal(opts.betaTranslateTargetLang, '');
   assert.match(collectText(findById(tree, 'agy-beta-target-lang-select')), /跟随界面语言/);
+  assert.equal(findById(tree, 'agy-beta-title-prompt-section'), null);
+  const beforePromptEditor = opts;
+  opts = { ...opts, betaThinkingEngine: 'ai', betaAiModel: 'provider::gpt-5-mini' };
+  tree = renderTree(React.createElement(panels.Settings));
+  assert.equal(findById(tree, 'agy-beta-title-retitle-now').props.disabled, true);
+  activeTitleConversation = 'active-title-id';
+  findById(tree, 'agy-beta-title-prompt-input').props.onChange({ target: { value: 'Use an action verb' } });
+  tree = renderTree(React.createElement(panels.Settings));
+  assert.equal(findById(tree, 'agy-beta-title-retitle-now').props.disabled, false);
+  await findById(tree, 'agy-beta-title-prompt-save').props.onClick();
+  tree = renderTree(React.createElement(panels.Settings));
+  assert.equal(findById(tree, 'agy-beta-title-prompt-feedback').props.role, 'alert');
+  assert.match(collectText(findById(tree, 'agy-beta-title-prompt-feedback')), /无法保存标题提示词/);
+  await findById(tree, 'agy-beta-title-retitle-now').props.onClick();
+  tree = renderTree(React.createElement(panels.Settings));
+  assert.equal(findById(tree, 'agy-beta-title-prompt-feedback').props.role, 'alert');
+  assert.equal(findById(tree, 'agy-beta-title-prompt-input').props.value, 'Use an action verb');
+  assert.equal(rpcLog.some(([op]) => op === 'retitle'), false);
+  titlePromptSaveFails = false;
+  await findById(tree, 'agy-beta-title-retitle-now').props.onClick();
+  tree = renderTree(React.createElement(panels.Settings));
+  assert.deepEqual(rpcLog.slice(-2), [['saveTitlePrompt', 'Use an action verb'], ['retitle', 'active-title-id']]);
+  assert.equal(findById(tree, 'agy-beta-title-prompt-feedback').props.role, 'status');
+  opts = beforePromptEditor;
   findById(tree, 'agy-setting-betaSidebarTitleTranslate').props.onCheckedChange(false);
   await new Promise(r => setImmediate(r));
   tree = renderTree(React.createElement(panels.Settings));
@@ -15285,6 +15321,8 @@ test('Issue #282 Conversation context menu Markdown export modal: menu entry, op
   let envRef = null;
   let exportReplyMode = 'ok';
   const exportRequests = [];
+  const retitleRequests = [];
+  let rejectTitlePromptSave = false;
   p.context.__agyPanels = value => { envRef = value; return { Page: () => null, Sidebar: () => null, dispose() {} }; };
   p.context.__agyPowertoolsHost = raw => {
     const req = JSON.parse(raw);
@@ -15292,10 +15330,17 @@ test('Issue #282 Conversation context menu Markdown export modal: menu entry, op
       if (req.method === 'settings.get') {
         p.context.__agyPowertoolsReceive(req.id, { ...currentSettings });
       } else if (req.method === 'settings.set') {
+        if (rejectTitlePromptSave && Object.hasOwn(req.settings, 'betaSidebarTitlePrompt')) {
+          p.context.__agyPowertoolsReceive(req.id, { error: 'disk write failed' });
+          return;
+        }
         currentSettings = { ...currentSettings, ...req.settings };
         p.context.__agyPowertoolsReceive(req.id, { ...currentSettings });
       } else if (req.method === 'state') {
         p.context.__agyPowertoolsReceive(req.id, JSON.parse(JSON.stringify(sampleState)));
+      } else if (req.method === 'beta.retitleConversation') {
+        retitleRequests.push(req.conversationId);
+        p.context.__agyPowertoolsReceive(req.id, { ok: true, title: 'Updated title' });
       } else if (req.method === 'session.exportMarkdown') {
         exportRequests.push(req);
         if (exportReplyMode === 'empty') {
@@ -15384,6 +15429,22 @@ test('Issue #282 Conversation context menu Markdown export modal: menu entry, op
     Array.from(p.context.lHc('conv-282', {}), item => item.id),
     ['rename', 'copy', 'agy-native-export-md', 'split', 'archive']
   );
+
+  const getRetitle = (id, options = {}) => p.context.lHc(id, options).find(item => item.id === 'agy-native-retitle');
+  assert.equal(getRetitle('conv-282'), undefined);
+  await envRef.change({ betaSidebarTitleTranslate: true, betaThinkingEngine: 'ai' });
+  const retitle = getRetitle('another-sidebar-conversation');
+  assert.equal(retitle.testId, 'agy-retitle-conversation-menu-item');
+  assert.equal(retitle.label, '用 AI 重命名');
+  assert.equal(getRetitle('conv-282', { isArchived: true }), undefined);
+  await retitle.onClick();
+  assert.deepEqual(retitleRequests, ['another-sidebar-conversation']);
+  await envRef.change({ betaThinkingEngine: 'free' });
+  assert.equal(getRetitle('conv-282'), undefined);
+  rejectTitlePromptSave = true;
+  await assert.rejects(envRef.saveSidebarTitlePrompt('Use a verb'), /disk write failed/);
+  assert.equal(envRef.options().betaSidebarTitlePrompt, '');
+  assert.deepEqual(retitleRequests, ['another-sidebar-conversation']);
 
   // 3. Clicking context menu entry mounts ExportMarkdownModal with title & both options unchecked by default
   exportItem.onClick();

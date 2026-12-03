@@ -1013,3 +1013,106 @@ test('auto-commit trajectories have no title eligible for translation', () => {
   assert.equal(extractConversationTitle({ conversation: { metadata: { trajectoryType: 23 }, annotations } }), '');
   assert.equal(extractConversationTitle({ trajectoryType: 22, annotations }), annotations.title);
 });
+
+
+function titleRetitleFixture(translator, { conversations, resolveModelConfig } = {}) {
+  const now = Date.parse('2026-12-03T10:00:00Z');
+  const settings = {
+    enabled: true, language: 'en', betaTranslateTargetLang: 'zh-CN', betaSidebarTitleTranslate: true,
+    betaSidebarTitleTranslateSince: now, betaThinkingEngine: 'ai', betaAiTranslateModel: 'local::gpt-5-mini',
+    betaSidebarTitlePrompt: 'Use an action verb'
+  };
+  const target = { id: 'target', metadata: { createTime: new Date(now).toISOString() }, annotations: { title: '整理旧标题' } };
+  const rows = new Map((conversations ?? [target]).map(row => [row.id, row]));
+  const updates = [];
+  const renamer = createConversationTitleAutoRenamer({
+    getSettings: () => settings, translator, now: () => now, pollIntervalMs: 0,
+    env: { ANTIGRAVITY_LS_ADDRESS: '127.0.0.1:42000', ANTIGRAVITY_CSRF_TOKEN: 'local-test-token' },
+    resolveModelConfig: resolveModelConfig ?? (() => ({ ok: true, protocol: 'openai', baseUrl: 'https://api.example.com/v1', model: 'gpt-5-mini', apiKey: 'test-key' })),
+    fetcher: async (url, init) => {
+      const { conversationId, annotations } = JSON.parse(init.body);
+      const method = url.split('/').at(-1);
+      const row = rows.get(conversationId);
+      let value;
+      if (method === 'ListConversations') value = { conversations: [...rows.values()] };
+      else if (method === 'GetConversation') value = { annotations: { title: '' }, conversation: row };
+      else {
+        assert.equal(method, 'UpdateConversation');
+        updates.push([conversationId, annotations.title]);
+        Object.assign(row.annotations, annotations);
+        value = {};
+      }
+      return { ok: true, json: async () => structuredClone(value) };
+    }
+  });
+  return { settings, target, rows, updates, renamer };
+}
+
+test('custom AI title rules rewrite same-language titles once using the independent target and reasoning budget', async () => {
+  const payloads = [];
+  const translator = createThinkingTranslator({ dataDir: null, fetcher: async (_url, init) => {
+    payloads.push(JSON.parse(init.body));
+    return { ok: true, status: 200, text: async () => JSON.stringify({ choices: [{ message: { content: '更新限额统计' }, finish_reason: 'stop' }] }) };
+  } });
+  const { settings, target, rows, updates, renamer } = titleRetitleFixture(translator);
+  const sameMetadata = target.metadata;
+  for (const [id, title] of [['url', 'https://example.com'], ['path', 'src/settings.mjs'], ['folder', 'src/components'], ['acronym', 'HTTP'], ['placeholder', 'New Conversation']]) {
+    rows.set(id, { id, metadata: sameMetadata, annotations: { title } });
+  }
+  rows.set('pinned', { id: 'pinned', metadata: sameMetadata, conversation: { annotations: { title: '保留这段旧标题', pinned: true } } });
+  assert.equal(extractConversationTitle({ annotations: { title: '   ' }, conversation: { annotations: { title: '内层标题' } } }), '内层标题');
+  assert.deepEqual(await renamer.pollOnce(), { ok: true, renamed: 1 });
+  assert.deepEqual(updates, [['target', '更新限额统计']]);
+  assert.equal(payloads.length, 1);
+  assert.match(payloads[0].messages[0].content, /zh-CN/);
+  assert.match(payloads[0].messages[0].content, /Use an action verb/);
+  assert.equal(payloads[0].max_tokens, 2048);
+  settings.betaSidebarTitlePrompt = 'Use a noun';
+  assert.deepEqual(await renamer.pollOnce(), { ok: true, renamed: 0 });
+  assert.equal(payloads.length, 1);
+  settings.betaSidebarTitlePrompt = '';
+  rows.set('fresh', { id: 'fresh', metadata: sameMetadata, annotations: { title: '另一个中文标题' } });
+  assert.deepEqual(await renamer.pollOnce(), { ok: true, renamed: 0 });
+  assert.equal(payloads.length, 1);
+});
+
+test('manual title inference holds its own lock while polling finishes and stops', async () => {
+  const started = Promise.withResolvers();
+  const completion = Promise.withResolvers();
+  const { renamer, settings, updates } = titleRetitleFixture({ translate: input => { started.resolve(input); return completion.promise; } });
+  assert.deepEqual(await renamer.retitleConversation(''), { ok: false, code: 'no-conversation' });
+  const manual = renamer.retitleConversation('target');
+  const input = await started.promise;
+  assert.equal(input.targetLang, 'zh-CN');
+  assert.equal(input.text, '整理旧标题');
+  assert.deepEqual(await renamer.pollOnce(), { ok: true, renamed: 0 });
+  assert.deepEqual(await renamer.retitleConversation('target'), { ok: false, code: 'busy' });
+  settings.betaSidebarTitleTranslate = false;
+  renamer.sync();
+  settings.betaSidebarTitleTranslate = true;
+  assert.deepEqual(await renamer.retitleConversation('target'), { ok: false, code: 'busy' });
+  completion.resolve({ ok: true, text: '新会话标题' });
+  assert.equal((await manual).title, '新会话标题');
+  assert.deepEqual(updates, [['target', '新会话标题']]);
+});
+
+test('manual retitle skips writing after a concurrent rename, pin, settings edit, or identical model result', async () => {
+  for (const scenario of ['title-changed', 'pinned', 'settings-changed', 'identical']) {
+    const started = Promise.withResolvers();
+    const completion = Promise.withResolvers();
+    const { renamer, target, settings, updates } = titleRetitleFixture({ translate: () => { started.resolve(); return completion.promise; } });
+    target.state = { summary: 'Original generated conversation summary' };
+    const manual = renamer.retitleConversation('target');
+    await started.promise;
+    if (scenario === 'title-changed') target.annotations.title = '我的手动标题';
+    if (scenario === 'pinned') target.annotations.pinned = true;
+    if (scenario === 'settings-changed') settings.betaTranslateTargetLang = 'ja';
+    completion.resolve({ ok: true, text: scenario === 'identical' ? target.annotations.title : '模型生成的新标题' });
+    const result = await manual;
+    assert.equal(result.ok, true, scenario);
+    assert.equal(result.unchanged, true, scenario);
+    assert.equal(result.code, scenario === 'identical' ? undefined : scenario);
+    assert.deepEqual(updates, [], scenario);
+    if (scenario === 'title-changed') assert.equal(result.title, '我的手动标题');
+  }
+});

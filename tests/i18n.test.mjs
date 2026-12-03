@@ -3264,3 +3264,82 @@ test('Issue #326 edit feedback resolves in all 13 languages', () => {
     }
   }
 });
+
+
+test('home copy is localized in all supported languages and preserves names, prose, code, and unrelated aria labels', () => {
+  const username = '赵发 软件 $&';
+  assert.notEqual(toZhTw(username), username);
+  const greeting = `wELCOME BACK, ${username}. wHERE SHOULD WE PICK UP?`;
+  const suggestions = ['Brief me on my meetings every morning', 'Catch up on my recent meeting notes', 'Turn a doc into a slide deck', 'Dismiss suggestion'];
+  const simplified = ['每天早上为我汇总会议安排', '帮我补上最近的会议纪要', '把文档转成幻灯片', '忽略此建议'];
+  const makeElement = (selectors, initial = {}) => {
+    const attrs = new Map(Object.entries(initial));
+    return {
+      nodeType: 1, isConnected: true,
+      closest(selector) { return selector.split(',').some(part => selectors.includes(part)) ? this : null; },
+      getAttribute: name => attrs.get(name) ?? null,
+      hasAttribute: name => attrs.has(name),
+      setAttribute: (name, value) => attrs.set(name, value),
+      removeAttribute: name => attrs.delete(name)
+    };
+  };
+  const text = (nodeValue, parentElement) => ({ nodeType: 3, nodeValue, parentElement, isConnected: true });
+  const dismiss = makeElement(['button'], { title: 'DISMISS SUGGESTION', 'aria-label': 'dismiss suggestion' });
+  const plain = makeElement([]);
+  const reply = makeElement(['h1', 'button', '[data-testid="agent-response"]']);
+  const code = makeElement(['h1', 'button', 'code'], { title: suggestions[3], 'aria-label': suggestions[3] });
+  const edit = makeElement(['button', '[contenteditable]'], { 'aria-label': suggestions[3] });
+  const arbitraryAria = makeElement(['button'], { 'aria-label': 'Settings' });
+  const heading = text(greeting, makeElement(['h1']));
+  const suggestionNodes = suggestions.map(source => text(source.toUpperCase(), dismiss));
+  const excludedNodes = [text(greeting, plain), text(greeting, reply), text(greeting, code), text(suggestions[0], plain), text(suggestions[3], reply)];
+  const nodes = [heading, ...suggestionNodes, ...excludedNodes];
+  const originals = nodes.map(node => node.nodeValue);
+  const elements = [dismiss, code, edit, arbitraryAria];
+  let observer;
+  const document = {
+    nodeType: 9,
+    createTreeWalker() { let i = 0; return { nextNode: () => nodes[i++] || null }; },
+    querySelectorAll(selector) { assert.match(selector, /aria-label/); return elements; }
+  };
+  const ctx = vm.createContext({
+    document, NodeFilter: { SHOW_TEXT: 4 }, __agyToZhTw: toZhTw,
+    MutationObserver: class {
+      constructor(callback) { observer = callback; }
+      observe(_, options) { assert.ok(options.attributeFilter.includes('aria-label')); }
+      disconnect() {}
+    }
+  });
+  vm.runInContext(readFileSync('lib/native-i18n.js', 'utf8'), ctx);
+  assert.equal(SUPPORTED_LANGUAGES.length, 13);
+  assert.equal(SUPPORTED_LANGUAGES.map(getLocalePack).filter(Boolean).length, 10);
+  for (const language of SUPPORTED_LANGUAGES) {
+    const pack = getLocalePack(language);
+    ctx.__agyLocalePack = pack;
+    ctx.__agyLocalization.apply(language, false, true);
+    const labels = pack ? suggestions.map(key => pack.entries[key]) : language === 'zh-TW' ? simplified.map(toZhTw) : simplified;
+    assert.ok(labels.every(label => typeof label === 'string' && label.length > 0), language);
+    const template = '欢迎回来，$1。要从哪里继续？';
+    const expected = pack?.homeGreeting ?? (language === 'zh-TW' ? toZhTw(template) : template);
+    assert.equal(heading.nodeValue, language === 'en' ? greeting : expected.replace('$1', () => username), language);
+    assert.deepEqual(suggestionNodes.map(node => node.nodeValue), language === 'en' ? originals.slice(1,5) : labels, language);
+    assert.equal(dismiss.getAttribute('title'), language === 'en' ? 'DISMISS SUGGESTION' : labels[3], language);
+    assert.equal(dismiss.getAttribute('aria-label'), language === 'en' ? 'dismiss suggestion' : labels[3], language);
+    assert.equal(code.getAttribute('title'), suggestions[3]);
+    assert.equal(code.getAttribute('aria-label'), suggestions[3]);
+    assert.equal(edit.getAttribute('aria-label'), suggestions[3]);
+    assert.equal(arbitraryAria.getAttribute('aria-label'), 'Settings');
+    assert.deepEqual(excludedNodes.map(node => node.nodeValue), originals.slice(5), language);
+    for (const key of ['Custom title prompt', 'Retitle current conversation', 'Retitle with AI', 'Title prompt saved', 'Could not save title prompt', 'Conversation title unchanged', 'Conversation retitled', 'Could not retitle conversation', 'Retitling…']) {
+      if (pack) assert.ok(pack.uiEntries[key] && pack.uiEntries[key] !== key, `${language}: ${key}`);
+    }
+  }
+  ctx.__agyLocalization.apply('zh-TW', false);
+  dismiss.setAttribute('aria-label', 'Dismiss suggestion');
+  observer([{ type: 'attributes', target: dismiss, attributeName: 'aria-label' }]);
+  assert.equal(dismiss.getAttribute('aria-label'), toZhTw(simplified[3]));
+  ctx.__agyLocalization.dispose();
+  assert.deepEqual(nodes.map(node => node.nodeValue), originals);
+  assert.equal(dismiss.getAttribute('aria-label'), 'Dismiss suggestion');
+  assert.equal(dismiss.hasAttribute('data-agy-original-aria-label'), false);
+});

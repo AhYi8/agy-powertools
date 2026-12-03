@@ -2089,3 +2089,20 @@ test('sidebarRunningGroupKeepRead defaults off for existing settings and exports
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+
+test('sidebar title prompt is optional, bounded, trimmed, and non-portable', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'agy-sidebar-title-prompt-'));
+  try {
+    const store = createSettingsStore(dir);
+    assert.equal(store.get().betaSidebarTitlePrompt, '');
+    assert.equal(store.set({ betaSidebarTitlePrompt: '  Keep identifiers\nUse a verb  ' }).betaSidebarTitlePrompt, 'Keep identifiers\nUse a verb');
+    assert.equal(store.set({ betaSidebarTitlePrompt: 'a'.repeat(600) }).betaSidebarTitlePrompt.length, 600);
+    assert.throws(() => store.set({ betaSidebarTitlePrompt: 'a'.repeat(601) }));
+    assert.throws(() => store.set({ betaSidebarTitlePrompt: 'a\0b' }));
+    assert.ok(NON_PORTABLE_SETTING_KEYS.has('betaSidebarTitlePrompt'));
+    assert.equal(store.reset().betaSidebarTitlePrompt, '');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
