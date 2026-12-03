@@ -379,6 +379,18 @@ test('PR #164 package manifest includes all 4 Office Preview modules and validat
 });
 
 
+test('WebDAV runtime and locale modules are required in release archives', () => {
+  const required = [
+    'lib/locales/webdav.mjs',
+    ...['client', 'keyring', 'local', 'snapshot', 'sync'].map(name => `lib/webdav-${name}.mjs`)
+  ];
+  for (const path of required) {
+    assert(bundle.files.some(file => file.path === path));
+    const files = bundle.files.filter(file => file.path !== path);
+    assert.throws(() => validatePackage({ ...bundle, files }), error => error.message.includes(path));
+  }
+});
+
 const optionalPaths = [
   ['mcp_config.json', 'externalSubagents'],
   ['skills/external-subagent/SKILL.md', 'externalSubagents'],

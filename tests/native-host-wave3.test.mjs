@@ -1004,7 +1004,7 @@ test('betaTranslateTargetLang resolves host RPC fallbacks and aborts in-flight r
   }
 });
 
-test('animation frame rate changes propagate between local and SSH windows', async () => {
+test('local and SSH windows share animation settings but WebDAV RPCs require local beta', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'agy-motion-windows-'));
   const portFile = join(dir, 'port');
   writeFileSync(portFile, '12349\n');
@@ -1030,6 +1030,14 @@ test('animation frame rate changes propagate between local and SSH windows', asy
     await Promise.all([local.attachContext(), ssh.attachContext()]);
     assert.equal((await local.rpc(1, { method: 'settings.set', settings: { animationFps: 45 } })).animationFps, 45);
     assert.equal((await ssh.rpc(2, { method: 'settings.set', settings: { animationFps: 15 } })).animationFps, 15);
+    assert.deepEqual(await local.rpc(3, { method: 'webdav.status' }), { enabled: false, passwordSaved: false });
+    const configuration = { method: 'webdav.configure', settings: { webdavEnabled: true } };
+    assert.equal((await local.rpc(4, configuration)).errorCode, 'webdavDisabled');
+    await local.rpc(5, { method: 'settings.set', settings: { updateChannel: 'beta' } });
+    assert.equal((await ssh.rpc(3, configuration)).errorCode, 'webdavSsh');
+    assert.equal((await local.rpc(6, configuration)).settings.webdavEnabled, true);
+    assert.deepEqual(await local.rpc(7, { method: 'webdav.status' }), { enabled: true, passwordSaved: false });
+    assert.equal((await ssh.rpc(4, { method: 'webdav.status' })).errorCode, 'webdavSsh');
     for (const window of [local, ssh]) {
       assert.ok(window.client.evals.includes('globalThis.__agyPowertools?.setAnimationFps?.(45)'));
       assert.ok(window.client.evals.includes('globalThis.__agyPowertools?.setAnimationFps?.(15)'));
