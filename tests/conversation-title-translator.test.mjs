@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import {
   callConversationService,
   createConversationTitleAutoRenamer,
+  extractConversationTitle,
   isConversationTitlePlaceholder,
   resolveConversationServiceConfig,
   sanitizeTranslatedTitle,
@@ -1003,4 +1004,12 @@ test('Issue #304: falls back to state.summary when annotations.title is empty, s
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+
+test('auto-commit trajectories have no title eligible for translation', () => {
+  const annotations = { title: 'Write a commit message' };
+  assert.equal(extractConversationTitle({ trajectoryType: 23, annotations }), '');
+  assert.equal(extractConversationTitle({ conversation: { metadata: { trajectoryType: 23 }, annotations } }), '');
+  assert.equal(extractConversationTitle({ trajectoryType: 22, annotations }), annotations.title);
 });

@@ -7295,7 +7295,8 @@ test('Settings Advanced 6th category tab renders inline Beta tags, dropdowns, cu
     betaComposerPredict: false,
     betaAiModel: '',
     betaAiTranslateModel: '',
-    betaAiPredictModel: ''
+    betaAiPredictModel: '',
+    bundledRules: true
   };
   const React = {
     createElement: (type, props, ...children) => ({ type, props: props || {}, children: children.flat() }),
@@ -7589,6 +7590,8 @@ test('Settings Advanced 6th category tab renders inline Beta tags, dropdowns, cu
     ['ghost', 'agy-setting-row-betaComposerPredict'],
     ['预测', 'agy-setting-row-betaComposerPredict'],
     ['辅助', 'agy-setting-row-betaComposerPredict'],
+    ['内置规则', 'agy-setting-row-bundledRules'],
+    ['AGENTS.md', 'agy-setting-row-bundledRules'],
     ['Assistance', 'agy-setting-row-externalSubagents'],
     ['codex', 'agy-setting-row-externalSubagents'],
     ['anthropic', 'agy-ai-providers-section'],
@@ -7598,6 +7601,14 @@ test('Settings Advanced 6th category tab renders inline Beta tags, dropdowns, cu
     const filtered = renderTree(React.createElement(panels.Settings));
     assert.ok(findById(filtered, expectedId), `Expected query "${q}" to match ${expectedId}`);
   }
+  searchInput.props.onChange({ target: { value: 'AGENTS.md' } });
+  tree = renderTree(React.createElement(panels.Settings));
+  const rules = findById(tree, 'agy-setting-bundledRules');
+  assert.equal(rules.props.checked, true);
+  assert.match(collectText(findById(tree, 'agy-setting-row-bundledRules')), /重启 Antigravity 后打开新会话/);
+  rules.props.onCheckedChange(false);
+  assert.equal(changes.at(-1).bundledRules, false);
+  assert.equal(findById(renderTree(React.createElement(panels.Settings)), 'agy-setting-bundledRules').props.checked, false);
   panels.dispose();
 });
 
