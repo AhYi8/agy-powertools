@@ -2065,3 +2065,27 @@ test('Issue #292: normalizePromptEnhanceHotkey and betaPromptEnhanceHotkey setti
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+
+test('sidebarRunningGroupKeepRead defaults off for existing settings and exports independently of keep unread', () => {
+  const key = 'sidebarRunningGroupKeepRead';
+  assert.equal(DEFAULT_SETTINGS[key], false);
+  assert.equal(NON_PORTABLE_SETTING_KEYS.has(key), false);
+  const dir = mkdtempSync(join(tmpdir(), 'agy-settings-keep-read-'));
+  try {
+    createSettingsStore(dir).set({ sidebarRunningGroup: true, sidebarRunningGroupKeepUnread: false });
+    const store = createSettingsStore(dir);
+    assert.equal(store.get()[key], false);
+    for (const value of ['on', 1, null]) assert.throws(() => store.set({ [key]: value }), /设置/);
+    assert.equal(store.set({ [key]: true })[key], true);
+    assert.equal(createSettingsStore(dir).get()[key], true);
+    const exported = exportSettingsPayload(store.get(), { pluginVersion: '2.20.0-beta.11' });
+    assert.equal(exported.settings[key], true);
+    assert.equal(exported.settings.sidebarRunningGroupKeepUnread, false);
+    assert.equal(sanitizeImportedSettings(exported).patch[key], true);
+    exported.settings[key] = 'yes';
+    assert.ok(sanitizeImportedSettings(exported).skippedKeys.includes(key));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

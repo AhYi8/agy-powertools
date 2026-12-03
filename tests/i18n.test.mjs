@@ -3060,3 +3060,70 @@ test('all ten non-Chinese and non-English locale packs translate both Codex quot
     }
   }
 });
+
+
+test('project and link menus localize across all packs without changing response prose, links, or code', async () => {
+  const { JSDOM } = await import('jsdom');
+  const dom = new JSDOM('<body><div id="project-menu" role="menu"></div><article data-testid="planner-response-text"><div data-markdown-root></div></article></body>', { runScripts: 'outside-only' });
+  const { window } = dom;
+  const { document } = window;
+  const projectLabels = ['Copy Project Name', 'Project Settings', 'Reveal in Finder', 'Show in File Explorer', 'Show in File Manager', 'Delete Project'];
+  const linkLabels = ['Open In', 'Copy Link', 'Built-in Browser (Default)', 'External Browser', 'External Browser (Default)', 'Side Panel (Default)', 'New Tab (Default)', 'Link Settings', 'Open in Side Panel'];
+  const addItem = (parent, label, role, tag = 'span') => {
+    const node = document.createElement(tag);
+    if (role) node.setAttribute('role', role);
+    node.textContent = label;
+    node.title = label;
+    parent.append(node);
+    return node;
+  };
+  const project = document.querySelector('#project-menu');
+  const response = document.querySelector('[data-markdown-root]');
+  const projectItems = projectLabels.map(label => addItem(project, label, 'menuitem'));
+  const prose = [...projectLabels, ...linkLabels].map(label => addItem(response, label, null, 'p'));
+  const link = addItem(response, 'Copy Link', null, 'a');
+  link.href = 'https://example.com';
+  const authoredRole = addItem(response, 'Open In', 'menuitem');
+  window.__agyToZhTw = toZhTw;
+  window.eval(readFileSync('lib/native-i18n.js', 'utf8'));
+
+  const popup = document.createElement('div');
+  popup.dataset.testid = 'context-menu-popup';
+  popup.setAttribute('role', 'menu');
+  response.append(popup);
+  const linkItems = linkLabels.map((label, index) => addItem(popup, label, ['menuitem', 'menuitemradio', 'menuitemcheckbox'][index % 3]));
+  const code = addItem(popup, 'Delete Project', 'menuitem', 'code');
+  const unrelated = addItem(popup, 'Delete Task', 'menuitem');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(linkItems[0].textContent, '打开方式');
+  assert.equal(linkItems[2].textContent, '内置浏览器（默认）');
+  assert.equal(linkItems.at(-1).textContent, '在侧栏中打开');
+  assert.equal(getLocalePack('de').entries['Open in Side Panel'], 'Im Seitenpanel öffnen');
+
+  for (const language of SUPPORTED_LANGUAGES) {
+    window.__agyLocalePack = getLocalePack(language);
+    window.__agyLocalization.apply(language, false, true);
+    for (const [index, node] of [...projectItems, ...linkItems].entries()) {
+      const label = [...projectLabels, ...linkLabels][index];
+      const expected = window.__agyI18n.t(label, language);
+      if (language !== 'en') assert.notEqual(expected, label, label + ' in ' + language);
+      assert.equal(node.textContent, expected);
+      assert.equal(node.title, expected);
+      assert.equal(window.__agyLocalization.originalText(node), label);
+    }
+    assert.deepEqual(prose.map(node => node.textContent), [...projectLabels, ...linkLabels]);
+    assert.equal(link.textContent, 'Copy Link');
+    assert.equal(link.title, 'Copy Link');
+    assert.equal(authoredRole.textContent, 'Open In');
+    assert.equal(code.textContent, 'Delete Project');
+    assert.equal(unrelated.textContent, 'Delete Task');
+  }
+  window.__agyLocalePack = getLocalePack('fr');
+  window.__agyLocalization.apply('fr', false);
+  linkItems[0].firstChild.nodeValue = 'Copy Link';
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(linkItems[0].textContent, 'Copier le lien');
+  window.__agyLocalization.dispose();
+  assert.equal(linkItems[0].textContent, 'Copy Link');
+  dom.window.close();
+});
