@@ -1484,7 +1484,7 @@ test('customCssTheme defaults to default, validates safe theme IDs, migrates leg
     const store = createSettingsStore(dir);
     assert.equal(store.get().customCssTheme, 'default');
 
-    for (const themeId of ['warm-paper', 'morandi', 'default', 'ocean-dark', 'theme_01', 'a'.repeat(48)]) {
+    for (const themeId of ['warm-paper', 'morandi', 'pixel-mascots', 'default', 'ocean-dark', 'theme_01', 'a'.repeat(48)]) {
       assert.equal(store.set({ customCssTheme: themeId }).customCssTheme, themeId);
       assert.equal(createSettingsStore(dir).get().customCssTheme, themeId);
     }

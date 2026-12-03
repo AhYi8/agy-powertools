@@ -226,7 +226,7 @@ test('loadCustomCss and saveCustomCss persist default custom.css safely, enforce
 test('BUILTIN_CSS_THEMES satisfy strict safety invariants, lazily materialize on disk, track modified, and reset cleanly', async () => {
   const tmp = makeTempDir();
   try {
-    assert.deepEqual(BUILTIN_CSS_THEME_IDS, ['default', 'warm-paper', 'morandi']);
+    assert.deepEqual(BUILTIN_CSS_THEME_IDS, ['default', 'warm-paper', 'morandi', 'pixel-mascots']);
     assert.equal(BUILTIN_CSS_THEMES.default.css, '');
     for (const presetId of ['warm-paper', 'morandi']) {
       const css = BUILTIN_CSS_THEMES[presetId].css;
@@ -260,7 +260,7 @@ test('BUILTIN_CSS_THEMES satisfy strict safety invariants, lazily materialize on
 
     // Listing themes is read-only and does NOT prematurely materialize built-in files
     const listed = listCustomCssThemes(tmp.dir);
-    assert.deepEqual(listed.map(t => t.id), ['default', 'warm-paper', 'morandi']);
+    assert.deepEqual(listed.map(t => t.id), ['default', 'warm-paper', 'morandi', 'pixel-mascots']);
     assert.equal(existsSync(join(tmp.dir, 'themes')), false);
     assert.equal(listed.every(t => t.modified === false), true);
 
@@ -304,12 +304,52 @@ test('BUILTIN_CSS_THEMES satisfy strict safety invariants, lazily materialize on
     assert.equal(listCustomCssThemes(tmp.dir).find(t => t.id === 'warm-paper').modified, false);
 
     // Built-in themes cannot be deleted
-    for (const id of ['default', 'warm-paper', 'morandi']) {
+    for (const id of ['default', 'warm-paper', 'morandi', 'pixel-mascots']) {
       assert.throws(() => deleteCustomCssTheme(tmp.dir, id), /Built-in/);
     }
   } finally {
     tmp.clean();
   }
+});
+
+test('Pixel Mascots loads and resets as a built-in preset with static sprites in reduced-motion mode', t => {
+  const tmp = makeTempDir();
+  t.after(tmp.clean);
+  const themeId = 'pixel-mascots';
+  const path = join(tmp.dir, 'themes', 'pixel-mascots.css');
+  const listedTheme = () => listCustomCssThemes(tmp.dir).find(theme => theme.id === themeId);
+  assert.deepEqual(listedTheme(), { id: themeId, name: '', builtin: true, isDefault: false, path, modified: false });
+
+  const { css } = loadThemeCss(tmp.dir, themeId);
+  assert.equal(existsSync(path), false);
+  assert.match(css, /@FantasticSkyBaby/);
+  const imageUrls = [...css.matchAll(/url\("([^"]+)"\)/g)].map(match => match[1]);
+  assert.equal(imageUrls.length, 3);
+  for (const url of imageUrls) assert.match(url, /^data:image\/svg\+xml,%3Csvg/);
+  assert.doesNotMatch(css, /@import|[\u00b7\u2022\u2027\u30fb]/);
+  const [normal, reduced] = css.split('@media (prefers-reduced-motion: reduce)');
+  assert.match(normal, /animation: op-idle-bob .* infinite/);
+  assert.match(normal, /op-claude-glow 2.4s linear infinite/);
+  assert.match(normal, /op-duo-glow 2.8s linear infinite/);
+  for (const selector of [
+    '.surface-composer-card::before',
+    '.surface-composer-card::after',
+    '.surface-composer-card:has([data-testid="input-cancel-button"])::before',
+    '.surface-composer-card:has([data-testid="input-cancel-button"])::after'
+  ]) assert.ok(reduced.includes(selector), selector);
+  assert.match(reduced, /animation: none;\s+will-change: auto;\s+\}\s+\}\s*$/);
+
+  assert.equal(loadThemeCss(tmp.dir, themeId, { materialize: true }).css, css);
+  assert.equal(readFileSync(path, 'utf8'), css);
+  const editedCss = '.surface-composer-card { color: red; }';
+  assert.equal(saveThemeCss(tmp.dir, themeId, editedCss).modified, true);
+  assert.equal(loadThemeCss(tmp.dir, themeId).css, editedCss);
+  assert.equal(listedTheme().modified, true);
+  const reset = resetBuiltinThemeCss(tmp.dir, themeId);
+  assert.equal(reset.css, css);
+  assert.equal(reset.modified, false);
+  assert.equal(readFileSync(path, 'utf8'), css);
+  assert.equal(listedTheme().modified, false);
 });
 
 test('custom user themes support create, save, list, delete, missing-theme fallback, validation, and 50-theme cap', () => {
@@ -753,7 +793,7 @@ test('native-host single-layer theme RPCs (get/set/createTheme/deleteTheme/reset
     assert.equal(initReply.themeId, 'default');
     assert.equal(initReply.css, '');
     assert.equal(initReply.path, join(tmp.dir, 'custom.css'));
-    assert.deepEqual(initReply.themes.map(t => t.id), ['default', 'warm-paper', 'morandi']);
+    assert.deepEqual(initReply.themes.map(t => t.id), ['default', 'warm-paper', 'morandi', 'pixel-mascots']);
 
     const rule1 = 'body { background: magenta !important; }';
     const setReply = await invokeRpc(2, { method: 'customCss.set', css: rule1 });
@@ -952,7 +992,7 @@ test('CustomCssSetting supports WYSIWYG theme switching, per-theme unsaved draft
     });
 
     try {
-      // 1. Initial render: default FIRST, then warm-paper, morandi
+      // 1. Initial render: default first, followed by the built-in presets
       let tree = h.render();
       const trigger = h.findNodes(tree, n => n.props?.['data-testid'] === 'agy-custom-css-theme-select')[0];
       assert.ok(trigger);
@@ -963,14 +1003,23 @@ test('CustomCssSetting supports WYSIWYG theme switching, per-theme unsaved draft
         [
           ['agy-custom-css-theme-select-default', '默认'],
           ['agy-custom-css-theme-select-warm-paper', '暖纸书卷'],
-          ['agy-custom-css-theme-select-morandi', '莫兰迪矿物']
+          ['agy-custom-css-theme-select-morandi', '莫兰迪矿物'],
+          ['agy-custom-css-theme-select-pixel-mascots', '像素三玩偶']
         ]
       );
       assert.equal(h.findNodes(tree, n => n.props?.['data-testid'] === 'agy-custom-css-reset-theme').length, 0);
       assert.equal(h.findNodes(tree, n => n.props?.['data-testid'] === 'agy-custom-css-delete-theme').length, 0);
 
+      const pixelOption = themeOpts.find(o => o.props['data-testid'] === 'agy-custom-css-theme-select-pixel-mascots');
+      pixelOption.props.onClick();
+      await new Promise(r => setImmediate(r));
+      tree = h.render();
+      assert.equal(h.collectText(h.findNodes(tree, n => n.props?.['data-testid'] === 'agy-custom-css-theme-select')[0]), '像素三玩偶');
+      assert.equal(h.findNodes(tree, n => n.props?.['data-testid'] === 'agy-custom-css-textarea')[0].props.value, BUILTIN_CSS_THEMES['pixel-mascots'].css);
+      assert.equal(h.findNodes(tree, n => n.props?.['data-testid'] === 'agy-custom-css-delete-theme').length, 0);
+
       // 2. Switch to warm-paper: WYSIWYG textarea immediately loads warm-paper CSS
-      themeOpts[1].props.onClick();
+      h.findNodes(tree, n => n.props?.['data-testid'] === 'agy-custom-css-theme-select-warm-paper')[0].props.onClick();
       await new Promise(r => setImmediate(r));
       tree = h.render();
       assert.equal(h.collectText(h.findNodes(tree, n => n.props?.['data-testid'] === 'agy-custom-css-theme-select')[0]), '暖纸书卷');
@@ -1048,6 +1097,27 @@ test('CustomCssSetting supports WYSIWYG theme switching, per-theme unsaved draft
     }
   } finally {
     tmp.clean();
+  }
+});
+
+test('Settings search finds the Pixel Mascots theme by label and ID', () => {
+  for (const [lang, name, queries] of [
+    ['zh-CN', '像素三玩偶', ['像素三玩偶']],
+    ['zh-TW', '像素三玩偶', ['像素三玩偶']],
+    ['en', 'Pixel Mascots', ['Pixel Mascots', 'pixel-mascots']]
+  ]) {
+    const h = makePanelsHarness({ lang });
+    try {
+      for (const query of queries) {
+        const search = h.findNodes(h.render(), n => n.props?.['data-testid'] === 'agy-settings-search')[0];
+        search.props.onChange({ target: { value: query } });
+        const option = h.findNodes(h.render(), n => n.props?.['data-testid'] === 'agy-custom-css-theme-select-pixel-mascots')[0];
+        assert.ok(option, lang + ': ' + query);
+        assert.equal(h.collectText(option), name);
+      }
+    } finally {
+      h.panels.dispose();
+    }
   }
 });
 

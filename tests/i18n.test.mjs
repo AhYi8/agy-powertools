@@ -1798,7 +1798,7 @@ test('Issue #205 progressOrb toggle strings localize cleanly across all 12 langu
   }
 });
 
-test('Custom CSS preset template labels and feedback localize cleanly across all 12 languages without forbidden dots', () => {
+test('Custom CSS preset template labels and feedback localize cleanly across all 13 languages without forbidden dots', () => {
   const source = readFileSync('lib/native-i18n.js', 'utf8');
   const doc = { nodeType: 9, createTreeWalker: () => ({ nextNode: () => null }), querySelectorAll: () => [] };
   const ctx = vm.createContext({
@@ -1816,6 +1816,7 @@ test('Custom CSS preset template labels and feedback localize cleanly across all
     ['默认', '預設', 'Default'],
     ['暖纸书卷', '暖紙書卷', 'Warm paper'],
     ['莫兰迪矿物', '莫蘭迪礦物', 'Morandi mineral'],
+    ['像素三玩偶', '像素三玩偶', 'Pixel Mascots'],
     ['复制路径', '複製路徑', 'Copy path'],
     ['复制 Agent 提示词', '複製 Agent 提示詞', 'Copy Agent prompt'],
     ['+ 新建', '+ 新增', '+ New'],
