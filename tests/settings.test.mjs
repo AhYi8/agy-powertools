@@ -1039,7 +1039,7 @@ test('PR #155 native-host proxy.detect RPC returns detected proxies locally and 
 });
 
 test('External subagent settings default safely, validate externalCodexEffort and externalCodexServiceTier, strip legacy collab/effort/review keys, and stay non-portable', () => {
-  assert.deepEqual([...EXTERNAL_PERMISSIONS], ['read-only', 'workspace-write', 'workspace-exec']);
+  assert.deepEqual([...EXTERNAL_PERMISSIONS], ['read-only', 'workspace-write', 'workspace-exec', 'full-access']);
   assert.equal(DEFAULT_SETTINGS.externalSubagents, false);
   assert.equal(DEFAULT_SETTINGS.externalWorkerTarget, '');
   assert.equal(DEFAULT_SETTINGS.externalPermission, 'read-only');

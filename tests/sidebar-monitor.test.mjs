@@ -1100,6 +1100,10 @@ test('sidebar monitor decorates running rows with flowing beam, hides only 4-dot
   assert.match(css, /data-agy-sb-palette="quota"\]\[data-agy-sb-quota-tone="warning"\]/);
   assert.match(css, /data-agy-sb-palette="quota"\]\[data-agy-sb-quota-tone="critical"\]/);
   assert.match(css, /\.pt-run-list\{[^}]*padding:1px 0 2px;/);
+  for (const [part, size] of Object.entries({ title: 14, meta: 12, toggle: 13, count: 11, badge: 11 })) {
+    assert.match(css, new RegExp(`\\.pt-run-${part}\\{[^}]*font-size:${size}px;`));
+  }
+  assert.match(css, /\.pt-run-title\{[^}]*text-overflow:ellipsis;[^}]*white-space:nowrap;/);
   assert.match(css, /\.pt-run-item\{[^}]*padding:6px 8px;/);
   // Must NEVER override position on native sidebar children (breaks Antigravity's absolute inset-0 row link)
   assert.doesNotMatch(css, /:not\(\.agy-sb-beam-layer\)\{[^}]*position:relative/);

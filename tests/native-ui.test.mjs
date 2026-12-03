@@ -10887,7 +10887,7 @@ test('per-session external subagents: docked aux pane hides on empty session B, 
   assert.ok(statusCalls.some(c => c.conversationId === 'conv-b'));
   assert.ok(statusCalls.some(c => c.conversationId === 'conv-c'));
 
-  // 7. GPT P1.2: filterWorkersForConv in native-ui strictly excludes legacy unscoped records even if payload carries conversationId
+  // 7. Scoped panel caches retain unattributed sessions without admitting other conversations.
   workersByConv['conv-a'] = {
     ok: true,
     conversationId: 'conv-a',
@@ -10901,7 +10901,9 @@ test('per-session external subagents: docked aux pane hides on empty session B, 
   await new Promise(r => setImmediate(r));
   const convASeed = env.externalWorkersForConversation('conv-a');
   assert.deepEqual(convASeed.active.map(w => w.sessionId), ['sub_a1']);
-  assert.deepEqual(convASeed.recent, [], 'Scoped conversation cache must not implicitly include legacy unscoped records');
+  assert.deepEqual(Array.from(convASeed.recent, w => w.sessionId), ['sub_legacy_1']);
+  assert.equal(convASeed.recent[0].parentConversationId, undefined);
+  assert.ok(statusCalls.some(c => c.conversationId === 'conv-a' && c.includeUnscoped === true));
 
   p.context.__agyPowertools.dispose();
 });

@@ -3031,3 +3031,20 @@ test('bundled conversation rules label and restart note are localized in every c
     }
   }
 });
+
+test('Full-access and unattributed-worker labels translate in all locale packs', () => {
+  assert.equal(packLanguages.length, 10);
+  for (const language of packLanguages) {
+    const { uiEntries } = getLocalePack(language);
+    for (const key of [
+      'Full access',
+      'An explicit request can let local Codex run without a sandbox, access host files and the network, and execute host commands.',
+      'Unattributed'
+    ]) {
+      const translated = uiEntries[key];
+      assert.ok(translated?.trim(), `${language}: ${key}`);
+      assert.notEqual(translated, key);
+      assert.doesNotMatch(translated, /[\u00b7\u2022\u2027\u30fb]/u);
+    }
+  }
+});

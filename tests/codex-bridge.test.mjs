@@ -1939,6 +1939,7 @@ test('Issue #307: runCodexExec forwards --image and --ephemeral, disables rollou
     binPath: '/usr/local/bin/codex',
     prompt: 'inspect screenshots',
     cwd: tmp.dir,
+    permission: 'full-access',
     images: ['design.png', imgB, imgA],
     ephemeral: true,
     platform: 'darwin',
@@ -1949,6 +1950,7 @@ test('Issue #307: runCodexExec forwards --image and --ephemeral, disables rollou
   assert.equal(res1.resumable, false);
   assert.equal(res1.resumeCommand, '');
   assert.equal(seenArgv[0].includes('--ephemeral'), true);
+  assert.equal(seenArgv[0][seenArgv[0].indexOf('-s') + 1], 'danger-full-access');
   const imgFlags = [];
   for (let i = 0; i < seenArgv[0].length; i++) {
     if (seenArgv[0][i] === '--image') imgFlags.push(seenArgv[0][i + 1]);
@@ -1961,6 +1963,7 @@ test('Issue #307: runCodexExec forwards --image and --ephemeral, disables rollou
     prompt: 'follow-up image',
     cwd: tmp.dir,
     sessionId: 'thread_resume_307',
+    permission: 'full-access',
     images: [imgA],
     ephemeral: false,
     platform: 'darwin',
@@ -1969,6 +1972,7 @@ test('Issue #307: runCodexExec forwards --image and --ephemeral, disables rollou
   assert.equal(res2.ok, true);
   assert.equal(seenArgv[1].includes('--ephemeral'), false);
   assert.equal(seenArgv[1].includes('--image'), true);
+  assert.ok(seenArgv[1].includes('sandbox_mode="danger-full-access"'));
   assert.match(res2.resumeCommand, /thread_ephem_307|thread_resume_307/);
 
   // Validation errors
