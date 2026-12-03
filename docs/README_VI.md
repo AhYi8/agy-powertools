@@ -229,6 +229,17 @@ Mọi thiết lập áp dụng trực tiếp trong **Powertools -> Cài đặt**
 <a id="lich-su-phien-ban"></a>
 ## Lịch sử phiên bản
 
+### v2.20.0-beta.11
+
+**Cải thiện trải nghiệm và sửa lỗi**
+- `accounts` Tích hợp PR #300 (@yulong-ge): xác minh tài khoản đang hoạt động mà không dùng `accounts[0]` làm phương án dự phòng, giới hạn hạn mức trực tiếp và tự động chuyển đổi theo tài khoản của từng cửa sổ, cho phép áp dụng lại thông tin xác thực bằng một lần bấm khi bị lệch. Trên macOS, việc chuyển đổi diễn ra sau khi thoát, với kiểm tra UID, tiến trình zombie và APFS chặt chẽ hơn
+- `ui` Tích hợp PR #302 (@openai0229): dùng menu chuột phải gốc cho nhóm theo dõi ở thanh bên để đổi tên, ghim, đánh dấu đã đọc hoặc chưa đọc, lưu trữ hoặc khôi phục, dừng và xóa, kèm phương án xuất Markdown dự phòng
+- `translator` Ưu tiên `annotations.title` khi tự động dịch tiêu đề, bỏ qua cuộc trò chuyện đã ghim và tăng ngân sách token cho mô hình suy luận (#304)
+- `lifecycle` Cho chuỗi commit tự động tạm thời có `trajectoryType === 23` đi qua mà không thay đổi (#305)
+- `intent` Giữ phần đầu và cuối khi cắt ngắn phản hồi và ràng buộc prompt chặt hơn vào ngữ cảnh cuộc trò chuyện (#306)
+- `external-agent` Hỗ trợ `--image` (tối đa 16 tệp) và `--ephemeral` cho tác nhân con Codex bên ngoài (#307)
+- `plugins` Đồng bộ MCP và Skills đi kèm với `externalSubagents` và `responseBranch`, thêm `bundledRules` cho `rules/AGENTS.md` và giữ các thiết lập khi cập nhật (#308)
+
 ### v2.20.0-beta.10
 
 **Sua loi va quan sat chi doc**

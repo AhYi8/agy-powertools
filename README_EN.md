@@ -282,6 +282,17 @@ The extensions listed below are maintained and distributed independently by comm
 
 ## Changelog
 
+### v2.20.0-beta.11
+
+**UX Enhancements & Bug Fixes**
+- `accounts` Integrate PR #300 (@yulong-ge): verify the active account without falling back to `accounts[0]`, scope live quota and auto-switch ownership to the current window, and add one-click Reapply for credential mismatches. On macOS, defer switching until after exit and harden UID, zombie process, and APFS checks
+- `ui` Integrate PR #302 (@openai0229): use the native context-menu contract in the sidebar monitoring group for rename, pin, mark read or unread, archive or restore, stop, and delete, with a Markdown export fallback
+- `translator` Prefer `annotations.title` for automatic title translation, skip pinned conversations, and raise the token budget for reasoning models (#304)
+- `lifecycle` Add a defensive pass-through guard for ephemeral auto-commit cascades with `trajectoryType === 23` (#305)
+- `intent` Keep both ends of truncated replies in the intent predictor and ground its prompt more strictly in the conversation (#306)
+- `external-agent` Support `--image` (up to 16 files) and `--ephemeral` in external Codex subagents (#307)
+- `plugins` Sync bundled MCP and Skills with the `externalSubagents` and `responseBranch` toggles, add `bundledRules` for `rules/AGENTS.md`, and retain these settings across updates (#308)
+
 ### v2.20.0-beta.10
 
 **Bug Fixes & Read-Only Observability**

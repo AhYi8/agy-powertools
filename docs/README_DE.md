@@ -224,6 +224,17 @@ Alle Einstellungen greifen sofort unter **Powertools -> Einstellungen** und werd
 
 ## Changelog
 
+### v2.20.0-beta.11
+
+**Bedienungsverbesserungen und Fehlerbehebungen**
+- `accounts` Übernimmt PR #300 (@yulong-ge): prüft das aktive Konto ohne Rückgriff auf `accounts[0]`, bindet Live-Kontingent und automatische Kontowechsel an das jeweilige Fenster und erlaubt bei abweichenden Zugangsdaten erneutes Anwenden per Klick. Unter macOS erfolgt der Wechsel nach dem Beenden, mit strengeren UID-, Zombieprozess- und APFS-Prüfungen
+- `ui` Übernimmt PR #302 (@openai0229): natives Kontextmenü in der Überwachungsgruppe der Seitenleiste zum Umbenennen, Anheften, Markieren als gelesen oder ungelesen, Archivieren oder Wiederherstellen, Stoppen und Löschen, mit Markdown-Export als Ausweichoption
+- `translator` Bevorzugt `annotations.title` bei automatischer Titelübersetzung, überspringt angeheftete Unterhaltungen und erhöht das Tokenbudget für Reasoning-Modelle (#304)
+- `lifecycle` Leitet Kaskaden temporärer automatischer Commits mit `trajectoryType === 23` unverändert weiter (#305)
+- `intent` Behält beim Kürzen den Anfang und das Ende von Antworten und bindet den Prompt enger an den Gesprächsverlauf (#306)
+- `external-agent` Unterstützt `--image` (bis zu 16 Dateien) und `--ephemeral` für externe Codex-Subagenten (#307)
+- `plugins` Koppelt mitgelieferte MCP-Komponenten und Skills an `externalSubagents` und `responseBranch`, ergänzt `bundledRules` für `rules/AGENTS.md` und erhält die Einstellungen bei Updates (#308)
+
 ### v2.20.0-beta.10
 
 **Fehlerbehebungen und Nur-Lese-Beobachtbarkeit**

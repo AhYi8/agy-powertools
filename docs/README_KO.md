@@ -224,6 +224,17 @@ sh ./install.sh
 
 ## 변경 이력
 
+### v2.20.0-beta.11
+
+**사용성 개선 및 버그 수정**
+- `accounts` PR #300(@yulong-ge) 반영. `accounts[0]`으로 대체하지 않고 활성 계정을 검증하며, 실시간 할당량과 자동 전환을 해당 창의 계정으로 제한하고 자격 증명이 불일치하면 클릭 한 번으로 다시 적용. macOS에서는 종료 후 전환하고 UID, 좀비 프로세스 및 APFS 검사 강화
+- `ui` PR #302(@openai0229) 반영. 사이드바 모니터링 그룹에 네이티브 우클릭 메뉴를 적용해 이름 변경, 고정, 읽음 또는 읽지 않음 표시, 보관 또는 복원, 중지, 삭제를 지원하고 대체 수단으로 Markdown 내보내기 제공
+- `translator` 제목 자동 번역 시 `annotations.title`을 우선 사용하고 고정된 대화는 건너뛰며 추론 모델의 토큰 예산 확대(#304)
+- `lifecycle` `trajectoryType === 23`인 임시 자동 커밋 연쇄를 변경 없이 통과시키는 보호 로직 추가(#305)
+- `intent` 의도 예측에서 긴 답변의 앞뒤를 보존하고 프롬프트가 대화 내용에 더 충실하도록 제약 강화(#306)
+- `external-agent` 외부 Codex 서브에이전트에 `--image`(최대 16개 파일) 및 `--ephemeral` 지원 추가(#307)
+- `plugins` 번들 MCP 및 Skills를 `externalSubagents`와 `responseBranch`에 연동하고 `rules/AGENTS.md`용 `bundledRules`를 추가하며 업데이트 후에도 설정 유지(#308)
+
 ### v2.20.0-beta.10
 
 **버그 수정 및 읽기 전용 관측성**

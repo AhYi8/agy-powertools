@@ -224,6 +224,17 @@ Cada ajuste se aplica al instante en **Powertools -> Configuración** y se guard
 
 ## Registro de cambios
 
+### v2.20.0-beta.11
+
+**Mejoras de uso y correcciones**
+- `accounts` Integra la PR #300 (@yulong-ge): verifica la cuenta activa sin recurrir a `accounts[0]`, vincula la cuota en vivo y el cambio automático a la cuenta de cada ventana y permite volver a aplicar las credenciales con un clic cuando no coinciden. En macOS difiere el cambio hasta la salida y refuerza las comprobaciones de UID, procesos zombis y APFS
+- `ui` Integra la PR #302 (@openai0229): usa el menú contextual nativo en el grupo de seguimiento de la barra lateral para renombrar, fijar, marcar como leído o no leído, archivar o restaurar, detener y eliminar, con exportación alternativa a Markdown
+- `translator` Prioriza `annotations.title` al traducir títulos automáticamente, omite las conversaciones fijadas y amplía el presupuesto de tokens para modelos de razonamiento (#304)
+- `lifecycle` Deja pasar sin cambios las cascadas de confirmaciones automáticas efímeras con `trajectoryType === 23` (#305)
+- `intent` Conserva el inicio y el final al recortar respuestas y ciñe más el prompt al contexto de la conversación (#306)
+- `external-agent` Admite `--image` (hasta 16 archivos) y `--ephemeral` en subagentes externos de Codex (#307)
+- `plugins` Sincroniza MCP y Skills incluidos con `externalSubagents` y `responseBranch`, añade `bundledRules` para `rules/AGENTS.md` y conserva estos ajustes al actualizar (#308)
+
 ### v2.20.0-beta.10
 
 **Correcciones y observabilidad de solo lectura**

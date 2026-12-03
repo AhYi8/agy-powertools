@@ -224,6 +224,17 @@ Chaque réglage s'applique en temps réel dans **Powertools -> Paramètres** et 
 
 ## Historique des versions
 
+### v2.20.0-beta.11
+
+**Améliorations d’usage et corrections**
+- `accounts` Intègre la PR #300 (@yulong-ge) : vérifie le compte actif sans recourir à `accounts[0]`, limite le quota en direct et le changement automatique au compte de la fenêtre et permet de réappliquer les identifiants en un clic en cas de divergence. Sur macOS, le changement attend la fermeture et les vérifications de l’UID, des processus zombies et d’APFS sont renforcées
+- `ui` Intègre la PR #302 (@openai0229) : menu contextuel natif dans le groupe de suivi de la barre latérale pour renommer, épingler, marquer comme lu ou non lu, archiver ou restaurer, arrêter et supprimer, avec export Markdown de secours
+- `translator` Privilégie `annotations.title` pour la traduction automatique des titres, ignore les conversations épinglées et augmente le budget de tokens des modèles de raisonnement (#304)
+- `lifecycle` Laisse passer sans modification les cascades de commits automatiques éphémères de type `trajectoryType === 23` (#305)
+- `intent` Conserve le début et la fin des réponses tronquées et ancre davantage le prompt dans la conversation (#306)
+- `external-agent` Prend en charge `--image` (jusqu’à 16 fichiers) et `--ephemeral` dans les sous-agents Codex externes (#307)
+- `plugins` Synchronise les MCP et Skills intégrés avec `externalSubagents` et `responseBranch`, ajoute `bundledRules` pour `rules/AGENTS.md` et conserve ces réglages lors des mises à jour (#308)
+
 ### v2.20.0-beta.10
 
 **Corrections et observabilite en lecture seule**

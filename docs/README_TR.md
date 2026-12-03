@@ -215,6 +215,17 @@ Her ayar **Powertools -> Ayarlar** altında canlı olarak uygulanır ve otomatik
 <a id="surum-notlari"></a>
 ## Sürüm Notları
 
+### v2.20.0-beta.11
+
+**Kullanım İyileştirmeleri ve Hata Düzeltmeleri**
+- `accounts` PR #300 (@yulong-ge) eklendi. Etkin hesap `accounts[0]` kullanılmadan doğrulanır, anlık kota ve otomatik geçiş pencerenin hesabıyla sınırlandırılır ve kimlik bilgileri uyuşmadığında tek tıklamayla yeniden uygulanabilir. macOS’ta geçiş çıkış sonrasına ertelenir ve UID, zombi süreç ile APFS kontrolleri güçlendirilir
+- `ui` PR #302 (@openai0229) eklendi. Kenar çubuğundaki izleme grubunun yerel sağ tık menüsü yeniden adlandırma, sabitleme, okundu veya okunmadı işaretleme, arşivleme veya geri yükleme, durdurma ve silmeyi destekler. Alternatif olarak Markdown dışa aktarımı sunulur
+- `translator` Otomatik başlık çevirisi `annotations.title` alanına öncelik verir, sabitlenmiş konuşmaları atlar ve akıl yürütme modellerinin token bütçesini artırır (#304)
+- `lifecycle` `trajectoryType === 23` olan geçici otomatik commit zincirleri değiştirilmeden geçirilir (#305)
+- `intent` Niyet tahmininde uzun yanıtların başı ve sonu korunur, istem konuşma bağlamına daha sıkı bağlanır (#306)
+- `external-agent` Harici Codex alt ajanları `--image` (en fazla 16 dosya) ve `--ephemeral` desteği aldı (#307)
+- `plugins` Paketle gelen MCP ve Skills, `externalSubagents` ve `responseBranch` ayarlarını izler. `rules/AGENTS.md` için `bundledRules` eklendi ve ayarlar güncellemelerde korunur (#308)
+
 ### v2.20.0-beta.10
 
 **Hata Duzeltmeleri ve Salt Okunur Gozlemlenebilirlik**

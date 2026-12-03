@@ -282,6 +282,17 @@ sh ./install.sh
 
 ## 更新日志
 
+### v2.20.0-beta.11
+
+**体验增强与问题修复**
+- `accounts` 合入 PR #300（@yulong-ge）：验证活跃账号身份，移除 `accounts[0]` 位置回退，将实时用量和自动切换限制在当前窗口对应的账号，凭据不匹配时可一键重新应用。macOS 延迟到退出后切换，并加强 UID、僵尸进程和 APFS 检查
+- `ui` 合入 PR #302（@openai0229）：侧栏监控分组接入原生右键菜单，支持重命名、置顶、标记已读或未读、归档或恢复、停止及删除，并提供 Markdown 导出回退
+- `translator` 标题自动翻译优先使用 `annotations.title`，跳过置顶会话，并提高推理模型的令牌预算（#304）
+- `lifecycle` 对 `trajectoryType === 23` 的临时自动提交级联做防御性透传（#305）
+- `intent` 意图预测从首尾截取长回复，保留回复结尾，并加强提示词对对话上下文的约束（#306）
+- `external-agent` 外部 Codex 子代理支持 `--image`（最多 16 个文件）与 `--ephemeral`（#307）
+- `plugins` 内置 MCP 和 Skills 自动跟随 `externalSubagents` 与 `responseBranch` 开关，新增 `bundledRules` 控制 `rules/AGENTS.md`，更新时保留设置（#308）
+
 ### v2.20.0-beta.10
 
 **问题修复与只读可观测性**
