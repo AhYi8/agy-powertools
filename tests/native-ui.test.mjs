@@ -1251,6 +1251,10 @@ test('userBubbleStrength updates CSS variables and readable foreground contrast,
   assert.equal(styleProps.get('--agy-bubble-bg'), '100%');
   assert.equal(styleProps.get('--agy-bubble-border'), '100%');
   assert.equal(styleProps.get('--agy-bubble-fg'), '#ffffff');
+  assert.equal(p.document.documentElement.hasAttribute('data-agy-user-bubble'), true);
+  assert.ok(p.nodes.some(node => String(node?.textContent || '').includes(
+    'html[data-agy-user-bubble] body[data-agy-theme] [data-testid="user-input-step"] [data-testid="user-message-bubble"]{box-shadow:var(--glass-shadow,none)!important}'
+  )));
   assert.equal(p.document.documentElement.hasAttribute('data-agy-bubble-fg'), true);
 
   // Verify Issue #29 in-place merge without duplicate row or middle dots
@@ -1280,6 +1284,7 @@ test('userBubbleStrength updates CSS variables and readable foreground contrast,
   assert.equal(mainSpan.textContent, 'Worked for 8m 28s');
   assert.equal(updSpan.textContent, '\u00b7 4 updates');
   assert.equal(attrs.has('data-tooltip-id'), false);
+  assert.equal(p.document.documentElement.hasAttribute('data-agy-user-bubble'), false);
   assert.equal(styleProps.has('--agy-bubble-bg'), false);
   assert.equal(styleProps.has('--agy-bubble-fg'), false);
 });
@@ -1477,6 +1482,7 @@ test('composerWorkingBeam cross-fades with ComposerQuotaHalo when active and sta
   assert.ok(idleBeam);
   assert.equal(idleBeam.props['data-active'], 'false');
   assert.equal(idleBeam.props['data-palette'], 'aurora');
+  assert.equal(idleQuota.props.preserveAspectRatio, 'none');
 
   // 2. Preview toggle forces beam active and completely hides quota halo even while idle
   assert.equal(source.includes('.agy-quota-halo-svg[data-dimmed=true]{opacity:0}'), true);
@@ -3247,7 +3253,7 @@ test('management Page scrolls within its tab viewport, keeps its header fixed, a
   panels.dispose();
 });
 
-test('state polling passes knownRev and short-circuits unchanged replies, conversation switch avoids .pt-outline flash, and running turn cancels stranded inline edit (Issues #62, #74, #70)', async () => {
+test('state polling passes knownRev and short-circuits unchanged replies, conversation switch avoids .pt-outline flash, and running turn preserves the open inline edit (Issues #62, #74, #326)', async () => {
   const p = page(true);
   p.context.location.pathname = '/c/conv-a';
   const intervals = [];
@@ -3361,14 +3367,13 @@ test('state polling passes knownRev and short-circuits unchanged replies, conver
   assert.equal(resetReqs.length, 1);
   assert.equal(capturedEnv.options().language, 'en');
 
-  // 2. Issue #70: when conv-a enters running state while an unsubmitted pendingEdit is open,
-  // cancelEdit restores composer home AND preserves pre-edit draft/attachments (restoreDraft: true)
+  // A running turn leaves the edit intact so its submit handler can give feedback.
   execState = { conversationId: 'conv-a', status: 2 };
   fakeNow += 7000;
   mainPoll.fn();
   await new Promise(r => setImmediate(r));
-  assert.equal(cancelEditOpts.length, 1);
-  assert.deepEqual(JSON.parse(JSON.stringify(cancelEditOpts[0])), { restoreDraft: true });
+  assert.equal(cancelEditOpts.length, 0);
+  assert.equal(pendingEditObj.cascadeId, 'conv-a');
 
   // 3. Issue #74: switching from conv-a -> conv-b suppresses fallback .pt-outline during the 220ms grace window;
   // when native conversation-navigator mounts within that window, fallback outline is never mounted!
@@ -3387,6 +3392,39 @@ test('state polling passes knownRev and short-circuits unchanged replies, conver
   const mountDebounce = timeouts.at(-1);
   if (mountDebounce && !mountDebounce.cleared) mountDebounce.fn();
   assert.equal(outlineRenders, rendersBeforeSwitch, 'native conversation-navigator appeared so fallback outline must stay unmounted');
+
+  // Switching back while approval is pending defers the edit until the target is idle.
+  const adapter = p.context.__agyNativeAdapter;
+  const user = { isConnected: true, querySelector: () => null, closest: () => ({ querySelector: () => ({}) }) };
+  const resumeCalls = [];
+  pendingEditObj = null;
+  p.context.HU = metadata => metadata.index;
+  p.document.querySelectorAll = sel => sel === '[data-testid="user-input-step"]' ? [user] : [];
+  adapter.userMessage = () => ({ cascadeId: 'conv-a', metadata: { index: 7 } });
+  adapter.getSuspendedEdit = id => id === 'conv-a' && !resumeCalls.length ? { stepIndex: 7 } : null;
+  adapter.isMessageEditBusy = id => id === execState.conversationId && execState.status === 4;
+  adapter.resumeEdit = element => { resumeCalls.push(element); };
+  p.context.location.pathname = '/c/conv-a';
+  execState = { conversationId: 'conv-a', status: 4 };
+  const flushMount = () => {
+    for (const timer of timeouts.filter(timer => timer.ms <= 80 && !timer.cleared)) {
+      timer.cleared = true;
+      timer.fn();
+    }
+  };
+  const timerIndex = timeouts.length;
+  mainPoll.fn();
+  await new Promise(r => setImmediate(r));
+  flushMount();
+  assert.equal(timeouts.slice(timerIndex).some(timer => timer.ms === 40), false);
+  execState = { conversationId: 'conv-a', status: 1 };
+  mainPoll.fn();
+  flushMount();
+  const resumeTimer = timeouts.slice(timerIndex).find(timer => timer.ms === 40 && !timer.cleared);
+  assert.ok(resumeTimer);
+  resumeTimer.fn();
+  assert.deepEqual(resumeCalls, [user]);
+  await new Promise(r => setImmediate(r));
 
   p.context.__agyPowertools.dispose();
 });
@@ -10416,6 +10454,11 @@ test('ComposerWorkingBeam avoids document.body mutations in accent palette and f
   assert.equal(prevented, true);
   assert.equal(rafQueue.size, 0);
   assert.equal(fallbackTriggered, true);
+  refIdx = 0;
+  stateIdx = 0;
+  const fallbackSvg = beamEl.type(beamEl.props);
+  assert.equal(fallbackSvg.type, 'svg');
+  assert.equal(fallbackSvg.props.preserveAspectRatio, 'none');
 
   for (const fn of cleanups) fn();
   p.context.__agyPowertools.dispose();
