@@ -30,7 +30,7 @@
 > Attaches to Antigravity 2.0 over the local debugging interface and reads local SQLite and JSONL session files in read-only mode. It does not patch client installation files or open external web pages.
 
 > [!IMPORTANT]
-> **Update Notice**: **Stage updates** are now **off by default**, and existing installations are automatically toggled off once on upgrade. You can re-enable **Stage updates** anytime in **Powertools -> Settings -> Stats & Chat -> Conversation enhancements**.
+> **Update Notice**: **Stage updates** are now **off by default** for new installations (existing saved user settings are preserved). You can toggle **Stage updates** anytime in **Powertools -> Settings -> Stats & Chat -> Conversation enhancements**.
 
 ---
 
