@@ -651,6 +651,26 @@ import { getLocalePack, SUPPORTED_LANGUAGES } from '../lib/locales/index.mjs';
 import { nativeSource, swarmI18nSource } from '../lib/native-host.mjs';
 
 const packLanguages = SUPPORTED_LANGUAGES.filter(language => getLocalePack(language));
+
+test('Request Events safety model toggle and paused recovery label are localized', () => {
+  const label = 'Show safety-check model usage in Request Events (Beta)';
+  const panels = readFileSync('lib/native-panels.js', 'utf8');
+  assert.equal(panels.split(label).length - 1, 2);
+  assert.match(panels, /在请求事件中显示检查模型消耗 \(Beta\)/);
+  assert.equal(toZhTw('在请求事件中显示检查模型消耗 (Beta)'), '在請求事件中顯示檢查模型消耗 (Beta)');
+  for (const language of SUPPORTED_LANGUAGES) {
+    const pack = getLocalePack(language);
+    if (pack) {
+      const translated = pack.uiEntries[label];
+      assert.ok(translated && translated !== label, language);
+      assert.doesNotMatch(translated, /[\u00b7\u2022\u2027\u30fb]/u);
+    }
+    const html = renderAuxPaneHtml({ language });
+    const action = pack?.sidecar.reenable ?? { 'zh-CN': '重新启用 Powertools', 'zh-TW': '重新啟用 Powertools', en: 'Re-enable Powertools' }[language];
+    assert.ok(action && html.includes(action), language);
+    assert.doesNotMatch(action, /[\u00b7\u2022\u2027\u30fb]/u);
+  }
+});
 test('local HTML preview copy is available in all nine locale packs', () => {
   const keys = [
     "Local HTML preview in built-in browser",

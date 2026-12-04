@@ -470,6 +470,116 @@ test('Powertools sidebar entry repositions after /customizations once /customiza
   assert.equal(children.find(c => c.dataset?.agyPowertoolsRoot === 'management')?.isConnected, false);
 });
 
+test('Powertools sidebar entry and running group mount into sidebar-navigation-items when /customizations is wrapped in a plugin row (Issue #338)', () => {
+  const p = page(true);
+  const children = [];
+  const rowChildren = [];
+  const syncSiblings = list => {
+    for (let i = 0; i < list.length; i++) list[i].nextSibling = list[i + 1] || null;
+  };
+  let insertCount = 0;
+  let rowInsertCount = 0;
+  const navContainer = {
+    id: 'sidebar-nav',
+    isConnected: true,
+    insertBefore(node, before) {
+      insertCount++;
+      const existingIdx = children.indexOf(node);
+      if (existingIdx >= 0) children.splice(existingIdx, 1);
+      node.isConnected = true;
+      node.parentElement = navContainer;
+      if (before && children.includes(before)) children.splice(children.indexOf(before), 0, node);
+      else children.push(node);
+      syncSiblings(children);
+    }
+  };
+  const pluginRow = {
+    id: 'plugin-row',
+    className: 'relative flex items-center',
+    isConnected: true,
+    parentElement: navContainer,
+    nextSibling: null,
+    closest(sel) { return sel === '[data-testid="sidebar-navigation-items"]' ? navContainer : null; },
+    insertBefore(node, before) {
+      rowInsertCount++;
+      const existingIdx = rowChildren.indexOf(node);
+      if (existingIdx >= 0) rowChildren.splice(existingIdx, 1);
+      node.isConnected = true;
+      node.parentElement = pluginRow;
+      if (before && rowChildren.includes(before)) rowChildren.splice(rowChildren.indexOf(before), 0, node);
+      else rowChildren.push(node);
+      syncSiblings(rowChildren);
+    }
+  };
+  const newChat = { id: 'new-chat', isConnected: true, parentElement: navContainer, nextSibling: null };
+  children.push(newChat);
+  syncSiblings(children);
+  let navIdentified = true;
+  let custLink = null;
+  let observerCb = null;
+  let scheduled = null;
+  p.context.MutationObserver = class {
+    constructor(cb) { observerCb = cb; }
+    observe() {}
+    disconnect() {}
+  };
+  p.context.setTimeout = cb => { scheduled = cb; return 1; };
+  p.context.ReactDOM = { createRoot() { return { render() {}, unmount() {} }; } };
+  p.context.__agyNativeAdapter.installPage = () => true;
+  p.context.__agyPanels = () => ({ Page: () => null, Sidebar: () => null, dispose() {} });
+  p.context.__agySidebarMonitor = () => ({
+    sync() {},
+    RunningGroup() { return null; },
+    dispose() {}
+  });
+  p.document.querySelector = sel => {
+    if (sel === 'a[href="/customizations"]') return custLink;
+    if (sel === '[data-testid="sidebar-navigation-items"]' && navIdentified) return navContainer;
+    return null;
+  };
+  p.context.__agyInitialSettings = { enabled: true, sidebarRunningGroup: true };
+  vm.runInContext(source, p.context);
+  assert.deepEqual(
+    children.map(c => c.id || c.dataset?.agyPowertoolsRoot),
+    ['new-chat', 'management', 'sidebar-running-group']
+  );
+
+  // Antigravity 2.38.0 wraps a[href="/customizations"] inside a horizontal div.group/plugin-row
+  custLink = {
+    id: 'cust',
+    isConnected: true,
+    parentElement: pluginRow,
+    nextSibling: null,
+    closest(sel) { return sel === '[data-testid="sidebar-navigation-items"]' && navIdentified ? navContainer : null; }
+  };
+  const trailingAction = { id: 'plugin-extra-btn', isConnected: true, parentElement: pluginRow, nextSibling: null };
+  rowChildren.push(custLink, trailingAction);
+  syncSiblings(rowChildren);
+  children.push(pluginRow);
+  syncSiblings(children);
+
+  observerCb?.([{ target: { closest: () => null } }]);
+  scheduled?.();
+
+  assert.equal(rowInsertCount, 0);
+  assert.deepEqual(rowChildren.map(c => c.id), ['cust', 'plugin-extra-btn']);
+  assert.deepEqual(
+    children.map(c => c.id || c.dataset?.agyPowertoolsRoot),
+    ['new-chat', 'plugin-row', 'management', 'sidebar-running-group']
+  );
+
+  navIdentified = false;
+  const stableInserts = insertCount;
+  observerCb?.([{ target: { closest: () => null } }]);
+  scheduled?.();
+  assert.equal(insertCount, stableInserts);
+  assert.equal(rowInsertCount, 0);
+
+  p.context.__agyPowertools.dispose();
+  assert.equal(children.find(c => c.dataset?.agyPowertoolsRoot === 'management')?.isConnected, false);
+  assert.equal(children.find(c => c.dataset?.agyPowertoolsRoot === 'sidebar-running-group')?.isConnected, false);
+});
+
 test('cold-start proxy prompt banner appears on mismatch, handles unreachable port, dismisses, and cleans up on dispose', async () => {
   const p = page(true);
   const bodyChildren = [];
@@ -7661,7 +7771,8 @@ test('Settings Advanced 6th category tab renders inline Beta tags, dropdowns, cu
     ['默认模型', 'agy-setting-row-betaAiModel'],
     ['意图预测模型', 'agy-setting-row-betaAiPredictModel'],
     ['提示词增强模型', 'agy-setting-row-betaAiEnhanceModel'],
-    ['安全预检', 'agy-setting-row-includeSafetyMonitor'],
+    ['检查模型消耗', 'agy-setting-row-includeSafetyMonitor'],
+    ['Safety-check model usage', 'agy-setting-row-includeSafetyMonitor'],
     ['翻译', 'agy-setting-row-betaThinkingTranslate'],
     ['目标语言', 'agy-setting-row-betaThinkingTranslate'],
     ['target language', 'agy-setting-row-betaSidebarTitleTranslate'],
@@ -11143,10 +11254,13 @@ test('Requests table formats timestamps as 19-char YYYY-MM-DD HH:mm:ss across lo
   assert.match(styles.map(s => s.textContent).join('\n'), /\.pt-requests \.pt-date\{[^}]*overflow:hidden[^}]*text-overflow:ellipsis/);
 
   // 2. Timestamps use a fixed 19-char ISO 8601-based local format (YYYY-MM-DD HH:mm:ss) across locales, including zero-padded midnight
-  const renderTableText = () => collectText(findByTestId(expand({ type: panels.EventTable, props: { dashboard: dashboardData }, children: [] }), 'agy-requests-table'));
+  const renderTable = (errors = false) => findByTestId(expand({ type: panels.EventTable, props: { dashboard: dashboardData, errors }, children: [] }), errors ? 'agy-errors-table' : 'agy-requests-table');
+  for (const errors of [false, true]) {
+    assert.equal(renderTable(errors).children.find(child => child?.type === 'colgroup').children[0].props.style.width, 164);
+  }
   for (const language of ['ko', 'en']) {
     opts = { enabled: true, language };
-    const text = renderTableText();
+    const text = collectText(renderTable());
     assert.ok(text.includes('2026-11-30 12:54:36'));
     assert.ok(text.includes('2026-01-05 00:05:09'));
     assert.doesNotMatch(text, /\d+시 \d+분 \d+초/);
