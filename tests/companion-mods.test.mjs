@@ -657,19 +657,27 @@ test('CompanionModsSection renders curated and local mods, supports copy prompt 
 
       const section = ui.find(tree, 'agy-companion-mods-section');
       assert.ok(section, 'CompanionModsSection must render in Advanced tab');
+      assert.match(ui.collectText(section), /插件的插件/);
       assert.ok(ui.find(section, 'agy-mods-guide-link'));
       assert.ok(ui.find(section, 'agy-mods-refresh'));
-      assert.match(ui.collectText(ui.find(section, 'agy-mods-banner')), /agy-powertools-mods-<name>/);
+      assert.equal(ui.find(section, 'agy-mods-banner'), null, 'naming banner must not clutter main UI');
 
-      // Curated installed mod card
+      // Curated installed mod row renders compactly with icon tile, status dot/version, and click popover for actions
       const supplierCard = ui.find(section, 'agy-mod-card-agy-supplier-models');
       assert.ok(supplierCard);
-      assert.match(ui.collectText(ui.find(supplierCard, 'agy-mod-status-agy-supplier-models')), /已安装 v0\.5\.0/);
-      assert.ok(ui.find(supplierCard, 'agy-mod-legacy-agy-supplier-models'));
-      assert.equal(ui.find(supplierCard, 'agy-mod-open-agy-supplier-models').props.href, 'https://github.com/holoiallo/agy-supplier-models');
+      assert.match(ui.collectText(ui.find(supplierCard, 'agy-mod-status-agy-supplier-models')), /v0\.5\.0/);
+      assert.equal(ui.find(supplierCard, 'agy-mod-popover-agy-supplier-models'), null);
+
+      // Click action button opens sleek popover with copy prompt + repo link + concise third-party note
+      ui.find(supplierCard, 'agy-mod-action-agy-supplier-models').props.onClick({ stopPropagation() {} });
+      tree = ui.renderSettings();
+      const supplierPop = ui.find(tree, 'agy-mod-popover-agy-supplier-models');
+      assert.ok(supplierPop);
+      assert.match(ui.collectText(ui.find(supplierPop, 'agy-mod-pop-status-agy-supplier-models')), /已安装 v0\.5\.0/);
+      assert.equal(ui.find(supplierPop, 'agy-mod-open-agy-supplier-models').props.href, 'https://github.com/holoiallo/agy-supplier-models');
 
       // Copy Agent install prompt button writes zh-CN prompt and shows copied state, resetting after 2000ms
-      const copyBtn = ui.find(supplierCard, 'agy-mod-copy-prompt-agy-supplier-models');
+      const copyBtn = ui.find(supplierPop, 'agy-mod-copy-prompt-agy-supplier-models');
       assert.ok(copyBtn);
       copyBtn.props.onClick();
       await new Promise(r => setImmediate(r));
@@ -682,19 +690,25 @@ test('CompanionModsSection renders curated and local mods, supports copy prompt 
       tree = ui.renderSettings();
       assert.match(ui.collectText(ui.find(tree, 'agy-mod-copy-prompt-agy-supplier-models')), /复制 Agent 安装提示词/);
 
-      // Unlisted local mod card shows Local mod pill and omits repo/copy buttons
+      // Unlisted local mod row shows version/local indicator and popover omits repo/copy buttons
       const localCard = ui.find(tree, 'agy-mod-card-agy-powertools-mods-fastmode');
       assert.ok(localCard);
-      assert.match(ui.collectText(ui.find(localCard, 'agy-mod-status-agy-powertools-mods-fastmode')), /本地扩展 v1\.0\.2/);
-      assert.equal(ui.find(localCard, 'agy-mod-open-agy-powertools-mods-fastmode'), null);
-      assert.equal(ui.find(localCard, 'agy-mod-copy-prompt-agy-powertools-mods-fastmode'), null);
+      assert.match(ui.collectText(ui.find(localCard, 'agy-mod-status-agy-powertools-mods-fastmode')), /v1\.0\.2/);
+      ui.find(localCard, 'agy-mod-action-agy-powertools-mods-fastmode').props.onClick({ stopPropagation() {} });
+      tree = ui.renderSettings();
+      const localPop = ui.find(tree, 'agy-mod-popover-agy-powertools-mods-fastmode');
+      assert.ok(localPop);
+      assert.match(ui.collectText(ui.find(localPop, 'agy-mod-pop-status-agy-powertools-mods-fastmode')), /本地扩展 v1\.0\.2/);
+      assert.equal(ui.find(localPop, 'agy-mod-open-agy-powertools-mods-fastmode'), null);
+      assert.equal(ui.find(localPop, 'agy-mod-copy-prompt-agy-powertools-mods-fastmode'), null);
 
       // Refresh button triggers another lazy RPC
       ui.find(tree, 'agy-mods-refresh').props.onClick();
       await new Promise(r => setImmediate(r));
       assert.equal(rpcCount, 2);
 
-      // zh-TW copies Traditional Chinese prompt & en copies English prompt
+      // Re-open supplier popover to test zh-TW and en copy prompts
+      ui.find(ui.renderSettings(), 'agy-mod-action-agy-supplier-models').props.onClick({ stopPropagation() {} });
       ui.setLanguage('zh-TW');
       tree = ui.renderSettings();
       ui.find(tree, 'agy-mod-copy-prompt-agy-supplier-models').props.onClick();
@@ -713,7 +727,7 @@ test('CompanionModsSection renders curated and local mods, supports copy prompt 
       ui.find(tree, 'agy-settings-cat-general').props.onClick();
       tree = ui.renderSettings();
       const searchInput = ui.find(tree, 'agy-settings-search');
-      for (const q of ['伴生插件', 'agy-powertools-mods', 'agy-supplier-models', 'Companion mods']) {
+      for (const q of ['插件的插件', '伴生插件', 'agy-powertools-mods', 'agy-supplier-models', 'Plugins for Powertools']) {
         searchInput.props.onChange({ target: { value: q } });
         const filtered = ui.renderSettings();
         assert.ok(ui.find(filtered, 'agy-companion-mods-section'), `Search "${q}" must find CompanionModsSection`);

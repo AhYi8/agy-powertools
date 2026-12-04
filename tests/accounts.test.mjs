@@ -392,7 +392,7 @@ function createPanelHarness(accountsData, opts = {}, hooks = {}) {
     motion: hooks.motion,
     bindings: hooks.bindings || undefined,
     t: v => v,
-    defaults: currentOpts,
+    defaults: hooks.defaults || currentOpts,
     options: () => currentOpts,
     fxRate: () => (typeof hooks.fxRate === 'function' ? hooks.fxRate() : hooks.fxRate),
     fxRates: () => (typeof hooks.fxRates === 'function' ? hooks.fxRates() : hooks.fxRates),
@@ -516,7 +516,7 @@ function createPanelHarness(accountsData, opts = {}, hooks = {}) {
     if (typeof node === 'object') {
       if (typeof node.type === 'function') return collectText(renderChild(node));
       const children = Array.isArray(node.children) ? node.children : [node.children];
-      return [collectText(children), collectText(node.props?.label), collectText(node.props?.rightElement), collectText(node.props?.extraContent)].filter(Boolean).join(' ');
+      return [collectText(children), collectText(node.props?.label), collectText(node.props?.rightElement), collectText(node.props?.headerRight), collectText(node.props?.extraContent)].filter(Boolean).join(' ');
     }
     return '';
   }
@@ -525,7 +525,7 @@ function createPanelHarness(accountsData, opts = {}, hooks = {}) {
     if (Array.isArray(node)) { for (const item of node) { const r = find(item, id); if (r) return r; } return null; }
     if (node.props?.['data-testid'] === id) return node;
     if (typeof node.type === 'function') return find(renderChild(node), id);
-    for (const value of [...(Array.isArray(node.children) ? node.children : [node.children]), node.props?.label, node.props?.rightElement, node.props?.extraContent]) {
+    for (const value of [...(Array.isArray(node.children) ? node.children : [node.children]), node.props?.label, node.props?.rightElement, node.props?.headerRight, node.props?.extraContent]) {
       const r = find(value, id);
       if (r) return r;
     }
@@ -536,7 +536,7 @@ function createPanelHarness(accountsData, opts = {}, hooks = {}) {
     if (Array.isArray(node)) { for (const item of node) findAll(item, pred, out); return out; }
     if (pred(node)) out.push(node);
     if (typeof node.type === 'function') return findAll(renderChild(node), pred, out);
-    for (const value of [...(Array.isArray(node.children) ? node.children : [node.children]), node.props?.label, node.props?.rightElement, node.props?.extraContent]) {
+    for (const value of [...(Array.isArray(node.children) ? node.children : [node.children]), node.props?.label, node.props?.rightElement, node.props?.headerRight, node.props?.extraContent]) {
       findAll(value, pred, out);
     }
     return out;
@@ -6507,6 +6507,51 @@ test('Search inputs match native pill styling without inner focus outlines', () 
   assert.match(src, /\.pt-search\{[^}]*border-radius:9999px/);
   assert.match(src, /\.pt-search input,\.pt-search input:focus,\.pt-search input:focus-visible,\.pt-search input:active[^{]*\{[^}]*outline:0 none!important[^}]*box-shadow:none!important/);
   assert.match(src, /@layer theme\s*\{[^}]*\.pt-search input:focus-visible[^}]*outline:0 none!important/);
+});
+
+test('Settings section heading shows compact reset icon only when modified and resets only that section', () => {
+  const changes = [];
+  const ui = createPanelHarness(null, {
+    enabled: true,
+    language: 'zh-CN',
+    betaThinkingTranslate: false,
+    betaActivityTranslate: false,
+    composerWorkingBeam: false
+  }, {
+    onChange: patch => changes.push(patch)
+  });
+  let tree = ui.renderSettings();
+  ui.find(tree, 'agy-settings-cat-beta').props.onClick();
+  tree = ui.renderSettings();
+  // Clean default section hides the reset icon button
+  assert.equal(ui.find(tree, 'agy-section-reset-beta-translate'), null);
+
+  // Modify a setting in Translation AND an unrelated setting in Beams
+  const uiDirty = createPanelHarness(null, {
+    enabled: true,
+    language: 'zh-CN',
+    betaThinkingTranslate: true,
+    composerWorkingBeam: true
+  }, {
+    defaults: {
+      enabled: true,
+      language: 'zh-CN',
+      betaThinkingTranslate: false,
+      betaActivityTranslate: false,
+      composerWorkingBeam: false
+    },
+    onChange: patch => changes.push(patch)
+  });
+  tree = uiDirty.renderSettings();
+  uiDirty.find(tree, 'agy-settings-cat-beta').props.onClick();
+  tree = uiDirty.renderSettings();
+  const resetBtn = uiDirty.find(tree, 'agy-section-reset-beta-translate');
+  assert.ok(resetBtn, 'modified section must expose compact reset icon button in VP headerRight');
+  assert.equal(uiDirty.collectText(resetBtn).trim(), '', 'reset control must be icon-only without text');
+  resetBtn.props.onClick();
+  assert.equal(changes.length, 1);
+  assert.equal(changes[0].betaThinkingTranslate, false);
+  assert.equal(Object.hasOwn(changes[0], 'composerWorkingBeam'), false, 'must NOT reset settings from other sections');
 });
 
 test('AddAccountModal supports manual OAuth authorization code fallback login, Enter guard, retry errors, and capability gating (#195)', async () => {
