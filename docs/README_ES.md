@@ -224,6 +224,24 @@ Cada ajuste se aplica al instante en **Powertools -> Configuración** y se guard
 
 ## Registro de cambios
 
+### v2.20.0-beta.14
+
+**Valores predeterminados y cambios importantes**
+- `settings` Los **informes por fases** (junto con las reglas de búsqueda paralela y el límite de contexto) ahora vienen desactivados por defecto en nuevas instalaciones y restablecimientos, manteniendo sin cambios la configuración guardada de usuarios existentes. Se eliminó el archivo heredado `rules/AGENTS.md` y su interruptor.
+
+**Compatibilidad y correcciones**
+- `i18n` Traducción en 13 idiomas de los nuevos ajustes, menús y descripciones de Antigravity v2.37 y v2.38 (#349, PR #350, #365), corrección de marcadores `<input>` / `<textarea>` (#384) y eliminación de la lentitud en Ajustes.
+- `composer` Unificación del manejo de archivos >20 MB y permisos OAuth de dictado (PR #343), restauración de la fila inferior en línea, alineación de iconos laterales (PR #376) y mejoras en la predicción de intención y niveles GPT / Gemini 4 `xhigh` (#374, #358, PR #357, #359).
+- `lifecycle` Soporte para enlaces simbólicos en `.gemini` y `antigravity` con respaldo y reversión `EXDEV` (#336, PR #353) y guía para eliminar el lanzador de macOS (#378).
+- `accounts` Respaldo de correo JWT y recuperación manual en 13 idiomas desde la pantalla de inicio de sesión (#367, PR #368); corrección de TPS y contexto en SSH (#373).
+- `ui` Botones de restablecimiento por sección, tabla de precios filtrada por modelos activos sin conmutadores promocionales vencidos, eliminación del doble borde azul en buscadores, ocultación de subagentes sin atribuir finalizados, copia de ruta de sesión (#361) y exportación a Markdown (#282, PR #363).
+
+**Funciones Beta**
+- `subagents` Nuevo backend local **Claude Code CLI** para subagentes externos (PR #372).
+- `git` Barra Git nativa opcional sobre el editor (PR #380, desactivada por defecto) con apertura de carpeta, buscador de ramas, rutas de worktrees ocupados y `git switch` seguro.
+- `usage` Fuentes de uso externas con T3 Code Antigravity ACP (PR #335, desactivado por defecto), instantáneas locales sin conexión de cuota, notas de cuenta y curva de consumo (#375).
+- `plugins` Directorio **Plugins para Powertools** con `agy-supplier-models` (@holoiallo) y `agy-colab-panel` (@cyscjl).
+
 ### v2.20.0-beta.13
 
 **Compatibilidad y correcciones**

@@ -229,6 +229,24 @@ Mọi thiết lập áp dụng trực tiếp trong **Powertools -> Cài đặt**
 <a id="lich-su-phien-ban"></a>
 ## Lịch sử phiên bản
 
+### v2.20.0-beta.14
+
+**Mặc định và thay đổi quan trọng**
+- `settings` **Báo cáo theo giai đoạn** (cùng quy tắc tìm kiếm song song và giới hạn ngữ cảnh) hiện mặc định tắt khi cài mới hoặc đặt lại, giữ nguyên thiết lập đã lưu của người dùng cũ. Gỡ bỏ tệp `rules/AGENTS.md` tích hợp cũ và công tắc tương ứng.
+
+**Tương thích và sửa lỗi**
+- `i18n` Bổ sung bản dịch 13 ngôn ngữ cho cài đặt và gợi ý mới của Antigravity v2.37 và v2.38 (#349, PR #350, #365), sửa lỗi bỏ sót placeholder `<input>` / `<textarea>` (#384) và khắc phục độ trễ trang Cài đặt.
+- `composer` Đồng nhất xử lý tệp >20 MB và bổ sung quyền OAuth đọc chính tả (PR #343), khôi phục hàng trạng thái nội tuyến, căn chỉnh biểu tượng thanh bên (PR #376), cải thiện dự đoán ý định hội thoại dài và mức suy luận GPT / Gemini 4 `xhigh` (#374, #358, PR #357, #359).
+- `lifecycle` Hỗ trợ symlink `.gemini` và `antigravity` cùng sao lưu/hoàn tác an toàn `EXDEV` (#336, PR #353); bổ sung hướng dẫn gỡ biểu tượng khởi chạy macOS (#378).
+- `accounts` Nhận diện email JWT dự phòng và khôi phục thủ công 13 ngôn ngữ trên màn hình đăng nhập (#367, PR #368); sửa TPS và ngữ cảnh qua SSH (#373).
+- `ui` Nút đặt lại từng mục, lọc bảng giá động theo mô hình thực tế và ẩn nút khuyến mãi hết hạn, bỏ khung xanh kép ở ô tìm kiếm, ẩn tác nhân phụ chưa gán đã xong, thêm sao chép đường dẫn hội thoại (#361) và xuất Markdown (#282, PR #363).
+
+**Tính năng Beta**
+- `subagents` Thêm backend cục bộ **Claude Code CLI** cho tác nhân phụ ngoài (PR #372).
+- `git` Thanh Git tùy chọn kiểu gốc phía trên ô nhập (PR #380, mặc định tắt) hỗ trợ mở thư mục, tìm nhánh cục bộ, hiển thị đường dẫn worktree đang dùng và chuyển nhánh an toàn `git switch`.
+- `usage` Nguồn sử dụng ngoài với T3 Code Antigravity ACP (PR #335, mặc định tắt), bản ghi hạn mức ngoại tuyến cục bộ, ghi chú tài khoản và biểu đồ tiêu hao (#375).
+- `plugins` Danh mục **Plugin cho Powertools** với `agy-supplier-models` (@holoiallo) và `agy-colab-panel` (@cyscjl).
+
 ### v2.20.0-beta.13
 
 **Tương thích và sửa lỗi**

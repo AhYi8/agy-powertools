@@ -215,6 +215,24 @@ Her ayar **Powertools -> Ayarlar** altında canlı olarak uygulanır ve otomatik
 <a id="surum-notlari"></a>
 ## Sürüm Notları
 
+### v2.20.0-beta.14
+
+**Varsayılanlar ve önemli değişiklikler**
+- `settings` **Aşama raporları** (paralel arama kuralları ve bağlam hedefi geçersiz kılmasıyla birlikte) yeni kurulumlar ve sıfırlamalarda artık varsayılan olarak kapalıdır; mevcut kullanıcıların kayıtlı ayarları korunur. Eski yerleşik `rules/AGENTS.md` dosyası ve anahtarı kaldırıldı.
+
+**Uyumluluk ve hata düzeltmeleri**
+- `i18n` Antigravity v2.37 ve v2.38 yeni ayarları, bağlam menüleri ve ipuçları için 13 dil desteği (#349, PR #350, #365), `<input>` / `<textarea>` yer tutucu çevirisi düzeltmesi (#384) ve Ayarlar gecikmesinin giderilmesi.
+- `composer` >20 MB dosya bırakma/yapıştırma yönlendirmesinin birleştirilmesi ve dikte OAuth izinleri (PR #343), tek satırlı durum çubuğunun geri getirilmesi, kenar çubuğu simge hizalaması (PR #376) ve uzun sohbet niyet tahmini ile GPT / Gemini 4 `xhigh` düzeyleri (#374, #358, PR #357, #359).
+- `lifecycle` `.gemini` ve `antigravity` sembolik bağlantıları ile `EXDEV` uyumlu yedekleme/geri alma desteği (#336, PR #353) ve macOS doğrudan başlatıcı kaldırma rehberi (#378).
+- `accounts` JWT e-posta yedeği ve giriş ekranında 13 dilde elle kurtarma (#367, PR #368); SSH uzak TPS/bağlam ve dar yazım kutusu düzeltmesi (#373).
+- `ui` Bölüm başına varsayılana sıfırlama düğmesi, canlı modellere göre dinamik fiyat tablosu ve süresi dolan promosyon geçişinin gizlenmesi, arama çubuğu çift mavi odak çerçevesinin kaldırılması, bitmiş atanmamış alt ajanların gizlenmesi, sohbet dosya yolu kopyalama (#361) ve Markdown dışa aktarma (#282, PR #363).
+
+**Beta özellikleri**
+- `subagents` Dış alt ajanlara yerel **Claude Code CLI** arka ucu eklendi (PR #372).
+- `git` Yazım kutusu üstünde isteğe bağlı yerel tepsi tarzı Git çubuğu (PR #380, varsayılan kapalı): klasör açma, dal arama, meşgul worktree yolları ve güvenli `git switch`.
+- `usage` T3 Code Antigravity ACP ile birleşik ek kullanım kaynakları (PR #335, varsayılan kapalı), yerel çevrimdışı kota anlık görüntüleri, hesap notları ve tüketim eğrisi açılır penceresi (#375).
+- `plugins` `agy-supplier-models` (@holoiallo) ve `agy-colab-panel` (@cyscjl) içeren **Powertools için Eklentiler** dizini eklendi.
+
 ### v2.20.0-beta.13
 
 **Uyumluluk ve hata düzeltmeleri**

@@ -279,6 +279,24 @@ The extensions listed below are maintained and distributed independently by comm
 
 ## Changelog
 
+### v2.20.0-beta.14
+
+**Defaults & Important Changes**
+- `settings` **Stage updates** (along with parallel search rules and context target override) are now off by default for new installs and resets while preserving existing saved user settings. Removed the legacy bundled `rules/AGENTS.md` file and toggle.
+
+**Compatibility & Fixes**
+- `i18n` Complete 13-language coverage for Antigravity v2.37 and v2.38 Settings, context menus, and tooltips (#349, PR #350 and #365), fix TreeWalker pruning that skipped `<input>` and `<textarea>` placeholders (#384), and fast-path skip Powertools roots to eliminate Settings lag.
+- `composer` Unify >20 MB file drop/paste routing and restore dictation OAuth scopes (PR #343), restore the inline footer status row, align v2.38 sidebar icons (PR #376), and improve long-chat intent prediction plus GPT/Gemini 4 `xhigh` effort presets (#374, #358, PR #357 and #359).
+- `lifecycle` Support symlinked `.gemini` and `antigravity` roots with `EXDEV`-safe backup and rollback (#336, PR #353), and document macOS direct-launch icon removal (#378).
+- `accounts` Add JWT email fallback recognition and 13-language login-screen manual recovery (#367, PR #368); fix SSH remote TPS/context telemetry fallbacks and narrow composer wrapping (#373).
+- `ui` Add per-section reset icons in Settings, filter Pricing dynamically by live models and hide expired promo toggles, remove inner blue focus rings on pill search bars, hide finished unattributed subagents in Overview, and add sidebar conversation **Copy file path** (#361) and **Export as Markdown** (#282, PR #363).
+
+**Beta Features**
+- `subagents` Add local **Claude Code CLI** backend to External Subagents (PR #372) with on-demand discovery in the unified picker.
+- `git` Add optional native-tray Composer Git bar (PR #380, off by default) with click-to-open workspace folder, searchable branch picker, worktree checkout paths, and safe `git switch`.
+- `usage` Add unified **Extra usage sources** with local T3 Code Antigravity ACP discovery (PR #335, off by default); add local offline quota snapshots, account notes, and click burn-curve popovers (#375).
+- `plugins` Add **Plugins for Powertools** curated directory and local detector featuring `agy-supplier-models` (@holoiallo) and `agy-colab-panel` (@cyscjl).
+
 ### v2.20.0-beta.13
 
 **Compatibility & Fixes**

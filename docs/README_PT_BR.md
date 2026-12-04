@@ -224,6 +224,24 @@ Cada opção entra em vigor imediatamente em **Powertools -> Configurações** e
 
 ## Registro de alterações
 
+### v2.20.0-beta.14
+
+**Padrões e mudanças importantes**
+- `settings` **Relatórios por etapa** (junto com busca paralela e limite de contexto) agora vêm desativados por padrão em novas instalações e redefinições, preservando as configurações salvas de usuários existentes. Removido o arquivo legado `rules/AGENTS.md` e sua opção.
+
+**Compatibilidade e correções**
+- `i18n` Tradução em 13 idiomas para novas configurações e dicas do Antigravity v2.37 e v2.38 (#349, PR #350, #365), correção de placeholders `<input>` / `<textarea>` (#384) e eliminação de travamentos em Configurações.
+- `composer` Unificação do roteamento de arquivos >20 MB e escopos OAuth de ditado (PR #343), restauração da linha de status em linha, alinhamento de ícones da barra lateral (PR #376) e melhorias na previsão de intenção e níveis GPT / Gemini 4 `xhigh` (#374, #358, PR #357, #359).
+- `lifecycle` Suporte a links simbólicos `.gemini` e `antigravity` com backup/reversão `EXDEV` (#336, PR #353) e documentação de remoção do iniciador macOS (#378).
+- `accounts` Fallback de e-mail JWT e recuperação manual em 13 idiomas na tela de login (#367, PR #368); correção de TPS e contexto em SSH (#373).
+- `ui` Botões de redefinição por seção, filtro dinâmico de preços por modelos ativos sem alternador promocional expirado, remoção do anel azul duplo nas buscas, ocultação de subagentes não atribuídos concluídos, copiar caminho da conversa (#361) e exportar em Markdown (#282, PR #363).
+
+**Recursos Beta**
+- `subagents` Backend local **Claude Code CLI** para subagentes externos (PR #372).
+- `git` Barra Git nativa opcional acima do editor (PR #380, desativada por padrão) com abertura da pasta, busca de branches, caminhos de worktrees em uso e `git switch` seguro.
+- `usage` Fontes extras de uso com T3 Code Antigravity ACP (PR #335, desativado por padrão), instantâneos offline locais de cota, notas de conta e curva de consumo (#375).
+- `plugins` Diretório **Plugins para Powertools** com `agy-supplier-models` (@holoiallo) e `agy-colab-panel` (@cyscjl).
+
 ### v2.20.0-beta.13
 
 **Compatibilidade e correções**
