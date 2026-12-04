@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
@@ -13,8 +14,11 @@ import {
   enrichWorkspaceGit,
   gitContextSignature,
   inspectWorkspaceGit,
+  isSafeBranchName,
+  listWorkspaceBranches,
   MAX_GIT_FILE_BYTES,
-  readBoundedText
+  readBoundedText,
+  switchWorkspaceBranch
 } from '../lib/git-context.mjs';
 import { startNativeIntegration } from '../lib/native-host.mjs';
 import { collectPackage, validatePackage } from '../lib/package.mjs';
@@ -503,8 +507,10 @@ test('ComposerGitPill mounts cleanly above composer, deduplicates when native ne
   assert.ok(gitRoot, 'ComposerGitPill root should mount above composer card');
   assert.equal(gitRoot.mount.parentElement, on.wrapper, 'Should mount cleanly as sibling before composer card in column container');
   const pillText = on.textOf(gitRoot.rendered);
+  assert.match(pillText, /本机/);
   assert.match(pillText, /beta/);
   assert.match(pillText, /工作树/);
+  assert.equal(pillText.includes('复制分支'), false, 'Confusing copy-branch hover button must be removed');
   assert.equal(FORBIDDEN_DOTS.test(pillText), false);
   // Dispose removes git pill cleanly
   on.context.__agyPowertools.dispose();
@@ -530,6 +536,84 @@ test('ComposerGitPill mounts cleanly above composer, deduplicates when native ne
   await new Promise(r => setImmediate(r));
   assert.equal([...side.mountedRoots.values()].some(e => e.mount.dataset?.agyPowertoolsRoot === 'composer-git'), false);
   side.context.__agyPowertools.dispose();
+});
+
+test('listWorkspaceBranches and switchWorkspaceBranch list worktree occupancy, switch safely, and reject dirty conflicts and unsafe names', async t => {
+  const root = mkdtempSync(join(tmpdir(), 'agy-w3-git-switch-'));
+  t.after(() => {
+    clearGitContextCache();
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  // Strict branch name validation prevents option injection & invalid refs
+  assert.equal(isSafeBranchName('beta'), true);
+  assert.equal(isSafeBranchName('feat/multi-account'), true);
+  assert.equal(isSafeBranchName('-f'), false);
+  assert.equal(isSafeBranchName('--force'), false);
+  assert.equal(isSafeBranchName('a..b'), false);
+  assert.equal(isSafeBranchName('bad space'), false);
+  assert.equal(isSafeBranchName(''), false);
+
+  const repoDir = join(root, 'repo');
+  const wtDir = join(root, 'wt-occupied');
+  mkdirSync(repoDir, { recursive: true });
+  const runGit = (cwd, args) => execFileSync('git', args, { cwd, windowsHide: true, encoding: 'utf8' });
+  runGit(repoDir, ['init', '-b', 'main']);
+  runGit(repoDir, ['config', 'core.autocrlf', 'false']);
+  runGit(repoDir, ['config', 'user.email', 'test@example.com']);
+  runGit(repoDir, ['config', 'user.name', 'Test User']);
+  writeFileSync(join(repoDir, 'file.txt'), 'main-v1\n');
+  runGit(repoDir, ['add', '.']);
+  runGit(repoDir, ['commit', '-m', 'init']);
+
+  // Create beta branch with different file content + another branch checked out in a linked worktree
+  runGit(repoDir, ['checkout', '-b', 'beta']);
+  writeFileSync(join(repoDir, 'file.txt'), 'beta-v1\n');
+  runGit(repoDir, ['add', '.']);
+  runGit(repoDir, ['commit', '-m', 'beta commit']);
+  runGit(repoDir, ['worktree', 'add', '-b', 't3/wt-branch', wtDir, 'main']);
+
+  const listed = await listWorkspaceBranches(repoDir);
+  assert.equal(listed.ok, true);
+  assert.equal(listed.currentBranch, 'beta');
+  assert.deepEqual(listed.branches.map(b => b.name), ['beta', 'main', 't3/wt-branch']);
+  assert.equal(listed.branches[0].current, true);
+  assert.equal(listed.branches[0].checkedOutPath, '');
+  assert.equal(listed.branches[1].current, false);
+  assert.equal(listed.branches[1].checkedOutPath, '');
+  assert.ok(listed.branches[2].checkedOutPath.endsWith('wt-occupied'), 'Occupied worktree branch must report checkout path and sort below available branches');
+
+  // Attempting to switch to a branch checked out in another worktree is rejected cleanly
+  const occupiedRes = await switchWorkspaceBranch(repoDir, 't3/wt-branch');
+  assert.equal(occupiedRes.ok, false);
+  assert.equal(occupiedRes.code, 'CHECKED_OUT_IN_WORKTREE');
+
+  // Dirty conflicting change is aborted safely without losing user edits
+  writeFileSync(join(repoDir, 'file.txt'), 'dirty-uncommitted-edit\n');
+  const conflictRes = await switchWorkspaceBranch(repoDir, 'main');
+  assert.equal(conflictRes.ok, false);
+  assert.equal(conflictRes.code, 'CHECKOUT_CONFLICT');
+  assert.equal(readFileSync(join(repoDir, 'file.txt'), 'utf8').trim(), 'dirty-uncommitted-edit');
+
+  // Restoring clean file allows safe switch to main and back to beta
+  writeFileSync(join(repoDir, 'file.txt'), 'beta-v1\n');
+  const switched = await switchWorkspaceBranch(repoDir, 'main');
+  assert.equal(switched.ok, true);
+  assert.equal(switched.unchanged, false);
+  assert.equal(switched.branch, 'main');
+  assert.equal(switched.git?.branch, 'main');
+  assert.equal(readFileSync(join(repoDir, 'file.txt'), 'utf8').trim(), 'main-v1');
+
+  // Switching to current branch is a clean no-op
+  const noop = await switchWorkspaceBranch(repoDir, 'main');
+  assert.equal(noop.ok, true);
+  assert.equal(noop.unchanged, true);
+
+  // Active git operation (e.g. rebase) blocks branch switching safely
+  mkdirSync(join(repoDir, '.git', 'rebase-merge'), { recursive: true });
+  const opBlocked = await switchWorkspaceBranch(repoDir, 'beta');
+  assert.equal(opBlocked.ok, false);
+  assert.equal(opBlocked.code, 'OPERATION_IN_PROGRESS');
 });
 
 test('Wave 3 runtime modules lib/git-context.mjs and lib/locales/wave3.mjs are packaged and validated as required', () => {
