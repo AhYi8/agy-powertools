@@ -224,6 +224,22 @@ Chaque réglage s'applique en temps réel dans **Powertools -> Paramètres** et 
 
 ## Historique des versions
 
+### v2.20.0-beta.13
+
+**Compatibilité et corrections**
+- `sidebar` Détecter le conteneur de `group/plugin-row` dans Antigravity v2.38.0 pour garder l’entrée Powertools et le groupe des sessions en cours l’un sous l’autre (#338, #341, #360, PR #340 et #355).
+- `sidecar` Ajouter dans l’interface du Sidecar un bouton qui débloque le redémarrage lorsque Powertools est en pause (#351). Arrêter les Sidecars relancés pendant l’installation et figer l’instantané du paquet natif utilisé au démarrage.
+- `accounts` Déplacer `Marshal.Copy` dans la classe auxiliaire C# `AgyWinCred` pour l’ajout de comptes sous Windows avec Electron Node (#369).
+- `composer` Corriger le chevauchement des prédictions d’intention et libérer `Tab` (#366), empêcher l’édition sur place pendant un traitement et rétablir la zone de saisie (#326), corriger le rétrécissement horizontal du halo SVG (PR #330) et rétablir le reflet intérieur supérieur des bulles utilisateur teintées (PR #328).
+- `ui` Lire `transcript_full.jsonl` en entier pour les appels d’outils tronqués (#325), tolérer les métadonnées de mise à jour de GitLens (PR #339), aligner la colonne horaire de `164px` des événements de requête (PR #347) et stabiliser `useScopedData` et `capabilities().models` pour éviter les rendus en boucle.
+
+**Fonctionnalités bêta et performances**
+- `sync` Renforcer la phase 1 de la synchronisation WebDAV des paramètres non sensibles sur `http://` et `https://`, avec un trousseau Windows DPAPI asynchrone et des contrôles dans les paramètres natifs (issu de la PR #331).
+- `models` Unifier le sélecteur multicolonne `UnifiedModelPicker` selon le plan B, avec un modèle global par défaut et une sélection intégrée à chaque fonctionnalité.
+- `usage` L’option `includeSafetyMonitor`, désactivée par défaut, intègre les contrôles `sir_flash_lite` et `severe_internal_risks_agy` à l’utilisation et aux événements de requête (#332).
+- `ui` Ajouter une consigne personnalisable pour les titres de la barre latérale et corriger les conflits lors du renommage manuel (PR #329). Traduire l’accueil et les suggestions en 13 langues en préservant les noms d’utilisateur `zh-TW` (PR #333).
+- `perf` Accélérer le tableau de bord, le filtrage croisé de la vue d’ensemble et la recherche d’événements de requête, dédupliquer les mutations i18n par lot, regrouper les lectures et écritures de la barre latérale et mettre en cache les instantanés des fichiers de session.
+
 ### v2.20.0-beta.12
 
 **Améliorations d’usage et corrections**

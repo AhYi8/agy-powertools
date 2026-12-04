@@ -282,6 +282,22 @@ sh ./install.sh
 
 ## 更新日志
 
+### v2.20.0-beta.13
+
+**兼容性与问题修复**
+- `sidebar` 适配 Antigravity v2.38.0 中被包裹的 `group/plugin-row`，保持 Powertools 导航入口与运行中分组纵向排列（#338、#341、#360，PR #340、#355）。
+- `sidecar` 在 Sidecar 界面加入恢复按钮，解除 Powertools 暂停后的重启死锁（#351）。安装期间清理重新生成的 Sidecar，并固定启动时使用的原生包快照。
+- `accounts` 将 Windows Electron Node 添加账号时的 `Marshal.Copy` 移入 C# 辅助类 `AgyWinCred`（#369）。
+- `composer` 消除意图预测重叠并让出 `Tab`（#366），在忙碌时阻止原位编辑并恢复输入框（#326），修复光晕 SVG 横向收缩（PR #330）和彩色用户气泡顶部的内嵌高光（PR #328）。
+- `ui` 工具调用截断时读取完整的 `transcript_full.jsonl`（#325），兼容 GitLens 更新元数据（PR #339），对齐请求事件的 `164px` 时间列（PR #347），稳定 `useScopedData` 和 `capabilities().models`，修复无限渲染。
+
+**测试版功能与性能**
+- `sync` 加固 WebDAV 第一阶段的非敏感配置同步，支持 `http://` 和 `https://`，提供异步 Windows DPAPI 密钥环及原生设置控件（PR #331 拆分）。
+- `models` 统一多列 `UnifiedModelPicker`（方案 B），使用一个全局默认模型，各功能保留内联选择器。
+- `usage` 默认关闭的 `includeSafetyMonitor` 可将 `sir_flash_lite` 和 `severe_internal_risks_agy` 的安全检查纳入用量与请求事件（#332）。
+- `ui` 新增自定义侧栏标题提示词，消除手动改名的竞态（PR #329）。首页问候语和建议本地化至 13 种语言，并保留 `zh-TW` 用户名（PR #333）。
+- `perf` 优化仪表板、总览交叉筛选和请求事件搜索，对国际化变更批次去重，批量处理侧栏读写，并缓存会话文件快照。
+
 ### v2.20.0-beta.12
 
 **体验增强与问题修复**

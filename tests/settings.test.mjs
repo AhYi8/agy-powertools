@@ -2079,7 +2079,7 @@ test('sidebarRunningGroupKeepRead defaults off for existing settings and exports
     for (const value of ['on', 1, null]) assert.throws(() => store.set({ [key]: value }), /设置/);
     assert.equal(store.set({ [key]: true })[key], true);
     assert.equal(createSettingsStore(dir).get()[key], true);
-    const exported = exportSettingsPayload(store.get(), { pluginVersion: '2.20.0-beta.12' });
+    const exported = exportSettingsPayload(store.get(), { pluginVersion: '2.20.0-beta.13' });
     assert.equal(exported.settings[key], true);
     assert.equal(exported.settings.sidebarRunningGroupKeepUnread, false);
     assert.equal(sanitizeImportedSettings(exported).patch[key], true);

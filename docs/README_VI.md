@@ -229,6 +229,22 @@ Mọi thiết lập áp dụng trực tiếp trong **Powertools -> Cài đặt**
 <a id="lich-su-phien-ban"></a>
 ## Lịch sử phiên bản
 
+### v2.20.0-beta.13
+
+**Tương thích và sửa lỗi**
+- `sidebar` Nhận diện `group/plugin-row` bên trong phần tử bao của Antigravity v2.38.0 để mục Powertools và nhóm Đang chạy luôn xếp dọc (#338, #341, #360, PR #340 và #355).
+- `sidecar` Thêm nút khôi phục trong giao diện Sidecar để gỡ tình trạng khóa khi khởi động lại Powertools đang tạm dừng (#351). Dừng các tiến trình Sidecar tự khởi động lại giữa lúc cài đặt và cố định ảnh chụp gói gốc dùng khi khởi động.
+- `accounts` Chuyển `Marshal.Copy` vào lớp trợ giúp C# `AgyWinCred` khi thêm tài khoản trong Electron Node trên Windows (#369).
+- `composer` Sửa phần dự đoán ý định bị chồng lấp và nhường phím `Tab` (#366), chặn sửa tại chỗ khi đang xử lý và khôi phục ô nhập (#326), sửa quầng sáng SVG bị co ngang (PR #330) và khôi phục điểm nhấn phía trong mép trên của bong bóng tin nhắn người dùng có màu (PR #328).
+- `ui` Đọc toàn bộ `transcript_full.jsonl` khi lệnh gọi công cụ bị cắt (#325), hỗ trợ siêu dữ liệu của trình cập nhật GitLens (PR #339), căn chỉnh cột thời gian `164px` trong Sự kiện yêu cầu (PR #347) và ổn định `useScopedData` cùng `capabilities().models` để ngăn kết xuất vô hạn.
+
+**Tính năng beta và hiệu năng**
+- `sync` Tăng cường bảo vệ cho giai đoạn 1 của đồng bộ cài đặt không chứa bí mật qua WebDAV, hỗ trợ `http://` và `https://`, kho khóa Windows DPAPI bất đồng bộ và các tùy chọn trong Cài đặt gốc (tách từ PR #331).
+- `models` Hợp nhất bộ chọn nhiều cột `UnifiedModelPicker` theo phương án B, với một mô hình mặc định toàn cục và bộ chọn ngay trong từng tính năng.
+- `usage` Tùy chọn `includeSafetyMonitor` mặc định tắt, cho phép đưa các kiểm tra `sir_flash_lite` và `severe_internal_risks_agy` vào Mức sử dụng và Sự kiện yêu cầu (#332).
+- `ui` Thêm lời nhắc tùy chỉnh để đặt tiêu đề thanh bên và xử lý xung đột khi đổi tên thủ công (PR #329). Bản địa hóa lời chào và gợi ý trên trang chủ sang 13 ngôn ngữ, giữ nguyên tên người dùng `zh-TW` (PR #333).
+- `perf` Tăng tốc bảng điều khiển, lọc chéo ở Tổng quan và tìm kiếm Sự kiện yêu cầu, loại bỏ thay đổi i18n trùng lặp theo lô, gom thao tác đọc và ghi thanh bên, và lưu đệm ảnh chụp tệp phiên.
+
 ### v2.20.0-beta.12
 
 **Cải thiện trải nghiệm và sửa lỗi**

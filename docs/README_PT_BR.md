@@ -224,6 +224,22 @@ Cada opção entra em vigor imediatamente em **Powertools -> Configurações** e
 
 ## Registro de alterações
 
+### v2.20.0-beta.13
+
+**Compatibilidade e correções**
+- `sidebar` Detectar o contêiner de `group/plugin-row` no Antigravity v2.38.0 para manter a entrada do Powertools e o grupo Em execução empilhados verticalmente (#338, #341, #360, PR #340 e #355).
+- `sidecar` Adicionar um botão na interface do Sidecar para desbloquear o reinício quando o Powertools estiver pausado (#351). Encerrar Sidecars reiniciados durante a instalação e fixar o instantâneo do pacote nativo usado na inicialização.
+- `accounts` Mover `Marshal.Copy` para a classe auxiliar C# `AgyWinCred` ao adicionar contas no Windows com Electron Node (#369).
+- `composer` Corrigir a sobreposição da previsão de intenção e liberar `Tab` (#366), impedir edições no próprio local durante o processamento e restaurar o campo de texto (#326), corrigir o encolhimento horizontal do halo SVG (PR #330) e restaurar o destaque interno superior dos balões coloridos do usuário (PR #328).
+- `ui` Ler todo o `transcript_full.jsonl` em chamadas de ferramentas truncadas (#325), aceitar metadados do atualizador do GitLens (PR #339), alinhar a coluna de horário de `164px` nos Eventos de solicitação (PR #347) e estabilizar `useScopedData` e `capabilities().models` para corrigir a renderização infinita.
+
+**Recursos beta e desempenho**
+- `sync` Reforçar a fase 1 da sincronização WebDAV de configurações não sigilosas via `http://` e `https://`, com armazenamento assíncrono de chaves via DPAPI do Windows e controles nativos de Configurações (separado do PR #331).
+- `models` Unificar o seletor de várias colunas `UnifiedModelPicker` no plano B, com um único modelo padrão global e seletores integrados a cada recurso.
+- `usage` A opção `includeSafetyMonitor`, desativada por padrão, inclui as verificações `sir_flash_lite` e `severe_internal_risks_agy` no Uso e nos Eventos de solicitação (#332).
+- `ui` Adicionar um prompt personalizado para títulos da barra lateral e corrigir condições de corrida ao renomear manualmente (PR #329). Traduzir a saudação e as sugestões da tela inicial para 13 idiomas, preservando nomes de usuário `zh-TW` (PR #333).
+- `perf` Acelerar o painel, a filtragem cruzada da Visão geral e a busca de Eventos de solicitação, eliminar duplicatas em lotes de mutações de i18n, agrupar leituras e gravações da barra lateral e armazenar em cache instantâneos dos arquivos de sessão.
+
 ### v2.20.0-beta.12
 
 **Melhorias de uso e correções**

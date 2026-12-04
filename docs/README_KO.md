@@ -224,6 +224,22 @@ sh ./install.sh
 
 ## 변경 이력
 
+### v2.20.0-beta.13
+
+**호환성 및 버그 수정**
+- `sidebar` Antigravity v2.38.0에서 컨테이너 안의 `group/plugin-row`를 찾아 Powertools 탐색 항목과 실행 중 그룹을 세로로 배치 (#338, #341, #360, PR #340 및 #355).
+- `sidecar` Powertools가 일시 중지되었을 때 다시 시작이 교착되는 문제를 해결하는 복구 버튼을 Sidecar 화면에 추가 (#351). 설치 중 다시 생성된 Sidecar를 종료하고 시작 시 사용하는 네이티브 번들 스냅샷을 고정.
+- `accounts` Windows의 Electron Node에서 계정을 추가할 때 사용하는 `Marshal.Copy`를 C# 도우미 `AgyWinCred`로 이동 (#369).
+- `composer` 의도 예측 표시 겹침을 수정하고 `Tab` 키를 양보 (#366). 처리 중 제자리 편집을 막고 입력창을 복구 (#326). SVG 후광이 가로로 줄어드는 문제 (PR #330)와 색상이 적용된 사용자 말풍선 위쪽 안쪽 강조 효과를 수정 (PR #328).
+- `ui` 도구 호출이 잘렸을 때 전체 `transcript_full.jsonl`을 읽도록 수정 (#325). GitLens 업데이트 메타데이터 호환성 개선 (PR #339), 요청 이벤트의 `164px` 시간 열 정렬 (PR #347), `useScopedData`와 `capabilities().models`를 안정화해 무한 렌더링 해결.
+
+**베타 기능 및 성능**
+- `sync` 비밀 정보가 없는 설정을 `http://` 및 `https://`로 동기화하는 WebDAV 1단계를 강화. 비동기 Windows DPAPI 키링과 기본 설정 화면의 제어 항목 지원 (PR #331에서 분리).
+- `models` 여러 열을 사용하는 `UnifiedModelPicker`를 플랜 B로 통합. 전역 기본 모델 하나와 기능별 인라인 선택기를 사용.
+- `usage` 기본값이 꺼짐인 `includeSafetyMonitor`로 `sir_flash_lite`와 `severe_internal_risks_agy` 안전 검사를 사용량과 요청 이벤트에 포함 (#332).
+- `ui` 사이드바 제목의 사용자 지정 프롬프트를 추가하고 수동 제목 변경의 경쟁 상태를 해결 (PR #329). 홈 인사말과 제안을 13개 언어로 현지화하며 `zh-TW` 사용자 이름을 보존 (PR #333).
+- `perf` 대시보드, 개요 교차 필터, 요청 이벤트 검색 속도 개선. i18n 변경 배치 중복 제거, 사이드바 읽기 및 쓰기 일괄 처리, 세션 파일 스냅샷 캐시 적용.
+
 ### v2.20.0-beta.12
 
 **사용성 개선 및 버그 수정**

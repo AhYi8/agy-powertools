@@ -282,6 +282,22 @@ The extensions listed below are maintained and distributed independently by comm
 
 ## Changelog
 
+### v2.20.0-beta.13
+
+**Compatibility & Fixes**
+- `sidebar` Resolve the wrapped `group/plugin-row` in Antigravity v2.38.0 to keep Powertools navigation and the Running group stacked vertically (#338, #341, #360, PR #340 and #355).
+- `sidecar` Add a Sidecar UI recovery button for the restart deadlock when Powertools is paused (#351). Clean up sidecars that respawn mid-install and pin the native bundle snapshot used at boot.
+- `accounts` Move `Marshal.Copy` into the `AgyWinCred` C# helper for Windows account addition under Electron Node (#369).
+- `composer` Fix intent prediction overlap and yield `Tab` (#366), guard in-place edits while busy and recover the composer (#326), fix horizontal SVG halo shrinkage (PR #330), and restore the top inset highlight on tinted user bubbles (PR #328).
+- `ui` Read the full `transcript_full.jsonl` for truncated tool calls (#325), tolerate GitLens updater metadata (PR #339), align the `164px` Request Events time column (PR #347), and stabilize `useScopedData` and `capabilities().models` to stop infinite renders.
+
+**Beta Features & Performance**
+- `sync` Harden Phase 1 WebDAV sync for non-secret settings over `http://` and `https://`, with an async Windows DPAPI keyring and native Settings controls (split from PR #331).
+- `models` Unify the multi-column `UnifiedModelPicker` under Plan B, with one global default model and per-feature inline pickers.
+- `usage` Add the default-off `includeSafetyMonitor` option to include `sir_flash_lite` and `severe_internal_risks_agy` safety checks in Usage and Request Events (#332).
+- `ui` Add a custom sidebar title prompt and eliminate races in manual retitling (PR #329). Localize the home greeting and suggestions in 13 languages while preserving `zh-TW` usernames (PR #333).
+- `perf` Speed up Dashboard, Overview cross-filtering, and Request Events search, deduplicate i18n mutation batches, batch sidebar reads and writes, and cache session file snapshots.
+
 ### v2.20.0-beta.12
 
 **UX Enhancements & Bug Fixes**

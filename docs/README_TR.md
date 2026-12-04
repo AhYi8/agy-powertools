@@ -215,6 +215,22 @@ Her ayar **Powertools -> Ayarlar** altında canlı olarak uygulanır ve otomatik
 <a id="surum-notlari"></a>
 ## Sürüm Notları
 
+### v2.20.0-beta.13
+
+**Uyumluluk ve hata düzeltmeleri**
+- `sidebar` Antigravity v2.38.0 sürümünde kapsayıcı içindeki `group/plugin-row` öğesini bularak Powertools girişi ile Çalışanlar grubunu alt alta tutmak (#338, #341, #360, PR #340 ve #355).
+- `sidecar` Powertools duraklatıldığında yeniden başlatma kilidini açmak için Sidecar arayüzüne kurtarma düğmesi eklemek (#351). Kurulum sırasında yeniden başlayan Sidecar süreçlerini kapatmak ve açılışta kullanılan yerel paket anlık görüntüsünü sabitlemek.
+- `accounts` Windows üzerinde Electron Node ile hesap eklerken kullanılan `Marshal.Copy` çağrısını C# yardımcı sınıfı `AgyWinCred` içine taşımak (#369).
+- `composer` Niyet tahminindeki çakışmayı gidermek ve `Tab` tuşunu serbest bırakmak (#366), işlem sürerken yerinde düzenlemeyi engelleyip giriş alanını kurtarmak (#326), SVG ışık halkasının yatay daralmasını (PR #330) ve renkli kullanıcı balonlarının üst iç vurgusunu düzeltmek (PR #328).
+- `ui` Kesilmiş araç çağrılarında `transcript_full.jsonl` dosyasının tamamını okumak (#325), GitLens güncelleyici üst verilerini desteklemek (PR #339), İstek Olayları ekranındaki `164px` zaman sütununu hizalamak (PR #347) ve `useScopedData` ile `capabilities().models` kararlılığını artırarak sonsuz render döngüsünü düzeltmek.
+
+**Beta özellikleri ve performans**
+- `sync` Gizli olmayan ayarları `http://` ve `https://` üzerinden eşitleyen WebDAV 1. aşamasını güçlendirmek. Eşzamansız Windows DPAPI anahtar deposu ve yerel Ayarlar denetimleri eklemek (PR #331 içinden ayrıldı).
+- `models` Çok sütunlu `UnifiedModelPicker` seçicisini B planına göre birleştirmek. Tek bir genel varsayılan model ve özellik başına satır içi seçici kullanmak.
+- `usage` Varsayılan olarak kapalı olan `includeSafetyMonitor` seçeneğiyle `sir_flash_lite` ve `severe_internal_risks_agy` güvenlik kontrollerini Kullanım ve İstek Olayları’na dahil etmek (#332).
+- `ui` Kenar çubuğu başlıkları için özel istem eklemek ve elle yeniden adlandırmadaki yarış durumlarını gidermek (PR #329). Ana ekran selamlamasını ve önerileri 13 dile uyarlamak, `zh-TW` kullanıcı adlarını korumak (PR #333).
+- `perf` Kontrol panelini, Genel Bakış çapraz filtrelemeyi ve İstek Olayları aramasını hızlandırmak, i18n değişiklik gruplarında yinelenen kayıtları kaldırmak, kenar çubuğu okuma ve yazma işlemlerini gruplamak ve oturum dosyası anlık görüntülerini önbelleğe almak.
+
 ### v2.20.0-beta.12
 
 **Kullanım İyileştirmeleri ve Hata Düzeltmeleri**
