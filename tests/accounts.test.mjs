@@ -357,6 +357,7 @@ function createPanelHarness(accountsData, opts = {}, hooks = {}) {
     __agyToZhTw: toZhTw,
     ...(hooks.i18n ? { __agyI18n: hooks.i18n } : {}),
     window: hooks.window || { addEventListener() {}, removeEventListener() {} },
+    ...hooks.browserGlobals,
     location: { pathname: '/' },
     ...(hooks.localStorage ? { localStorage: hooks.localStorage } : {}),
     document: hooks.document || { createElement: () => ({ dataset: {}, remove() {} }), head: { append() {} }, querySelector: hooks.querySelector || (() => null) },
@@ -552,7 +553,7 @@ function createPanelHarness(accountsData, opts = {}, hooks = {}) {
     renderPricing: dashboard => { activeComponent = 'pricing'; hookIdx = 0; return panels.Pricing({ dashboard }); },
     renderSettings: () => { activeComponent = 'settings'; hookIdx = 0; return panels.Settings(); },
     setOptions: patch => Object.assign(currentOpts, patch),
-    renderSidebar: () => { activeComponent = 'sidebar'; hookIdx = 0; return panels.Sidebar(); },
+    renderSidebar: props => { activeComponent = 'sidebar'; hookIdx = 0; return panels.Sidebar(props); },
     renderProgress: () => { activeComponent = 'progress'; hookIdx = 0; return panels.Progress(); },
     renderAbout: () => { activeComponent = 'about'; hookIdx = 0; return panels.About(); },
     unmountComponent: name => { for (const k of [...componentStates.keys()]) if (k === name || k.startsWith(`${name}>`)) componentStates.delete(k); },
@@ -3251,16 +3252,13 @@ test('Advanced tab, inline (Beta) tags, uniform Select dropdowns, Custom Provide
   ui.find(tree, 'agy-model-assign-search-translate').props.onKeyDown({ key: 'Enter', preventDefault() {} });
   assert.deepEqual({ ...changes.at(-1) }, { betaAiTranslateModel: 'prov-1::gpt-4.1' });
   tree = ui.renderSettings();
-  ui.find(tree, 'agy-model-assign-trigger-translate').props.onClick();
-  tree = ui.renderSettings();
+  assert.ok(ui.find(tree, 'agy-model-assign-picker-translate'));
   ui.find(tree, 'agy-ext-picker-rail-auto').props.onClick();
   tree = ui.renderSettings();
   ui.find(tree, 'agy-model-assign-follow-translate').props.onClick();
   tree = ui.renderSettings();
   assert.equal(changes.at(-1).betaAiTranslateModel, '');
   assert.match(ui.collectText(ui.find(tree, 'agy-model-assign-trigger-translate')), /跟随默认模型.*gpt-4o-mini/);
-  ui.find(tree, 'agy-model-assign-trigger-translate').props.onClick();
-  tree = ui.renderSettings();
   const shell = ui.findAll(tree, n => n.props?.['data-agy-powertools-root'] === 'unified-model-picker')[0];
   let stopped = false;
   shell.props.onKeyDown({ key: 'Escape', preventDefault() {}, stopPropagation() { stopped = true; } });
@@ -5130,16 +5128,15 @@ test('Issue #228 follow-up: custom provider thinking levels match model capabili
   tree = ui.renderSettings();
   assert.equal(ui.collectText(ui.find(tree, 'agy-setting-externalWorkerTarget-effort-badge')).trim(), 'High');
 
-  // Switch to gemini-4-neon -> preserves high, exposes default/low/medium/high, hides none and xhigh
+  // Gemini 4 Neon keeps High selected and exposes XHigh.
   ui.find(tree, 'agy-setting-externalWorkerTarget-option-prov-cpa::gemini-4-neon').props.onClick();
   assert.deepEqual({ ...changes.at(-1) }, { externalWorkerTarget: 'prov-cpa::gemini-4-neon' });
   tree = ui.renderSettings();
   pane = ui.find(tree, 'agy-external-effort-pane');
-  for (const lvl of ['default', 'low', 'medium', 'high']) {
+  for (const lvl of ['default', 'low', 'medium', 'high', 'xhigh']) {
     assert.ok(ui.find(pane, `agy-setting-externalWorkerEffort-${lvl}`), `gemini-4-neon should expose ${lvl}`);
   }
   assert.equal(ui.find(pane, 'agy-setting-externalWorkerEffort-none'), null);
-  assert.equal(ui.find(pane, 'agy-setting-externalWorkerEffort-xhigh'), null);
 
   // Switch to fixed-effort alias gemini-3.8-flash-high -> clears effort and shows unsupported notice
   ui.find(tree, 'agy-setting-externalWorkerTarget-option-prov-cpa::gemini-3.8-flash-high').props.onClick();
@@ -6824,8 +6821,7 @@ test('Issue #208 CLI source badges/filters/search & includeCliUsage toggle and h
   enhModelItem.props.onClick();
   assert.deepEqual({ ...changes.at(-1) }, { betaAiEnhanceModel: 'prov_enh::gpt-5.4-mini' });
   settingsTree = ui.renderSettings();
-  ui.find(settingsTree, 'agy-model-assign-trigger-enhance').props.onClick();
-  settingsTree = ui.renderSettings();
+  assert.ok(ui.find(settingsTree, 'agy-model-assign-picker-enhance'));
   ui.find(settingsTree, 'agy-ext-picker-rail-auto').props.onClick();
   settingsTree = ui.renderSettings();
   ui.find(settingsTree, 'agy-model-assign-follow-enhance').props.onClick();
@@ -8286,4 +8282,94 @@ test('async account sync reuses a matching slot and passes identity and hash gua
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+
+test('the sidebar remeasures native alignment after resize, font readiness, and anchor replacement', async () => {
+  let mount;
+  let resize;
+  let mutation;
+  let resizeDisconnected = false;
+  let mutationDisconnected = false;
+  const observed = new Set();
+  const { promise: ready, resolve: fontsReady } = Promise.withResolvers();
+  const box = { left: 18, right: 36, width: 18, height: 18 };
+  const icon = { getBoundingClientRect: () => box, contains: () => false };
+  const makeAnchor = height => ({
+    isConnected: true, matches: () => true, querySelector: () => icon,
+    getBoundingClientRect: () => ({ width: 180, height })
+  });
+  const source = makeAnchor(32);
+  let anchor = source;
+  const container = { querySelector: () => anchor };
+  const ui = createPanelHarness(null, {}, {
+    useEffect: fn => { mount = fn; },
+    document: {
+      createElement: () => ({ dataset: {}, remove() {} }), head: { append() {} }, fonts: { ready },
+      createTreeWalker() { let node = { nodeValue: 'Automations' }; return { nextNode() { const current = node; node = null; return current; } }; },
+      createRange: () => ({ selectNodeContents() {}, getBoundingClientRect: () => ({ width: 85, left: box.right + 7 }) })
+    },
+    browserGlobals: {
+      NodeFilter: { SHOW_TEXT: 4 }, getComputedStyle: () => ({ fontSize: '13px', lineHeight: '20px' }),
+      requestAnimationFrame: () => 1, cancelAnimationFrame() {},
+      ResizeObserver: class {
+        constructor(callback) { resize = callback; }
+        observe(target) { observed.add(target); }
+        unobserve(target) { observed.delete(target); }
+        disconnect() { resizeDisconnected = true; }
+      },
+      MutationObserver: class {
+        constructor(callback) { mutation = callback; }
+        observe() {}
+        disconnect() { mutationDisconnected = true; }
+      }
+    }
+  });
+  const render = () => ui.renderSidebar({ source, container });
+  render().props.ref.current = { isConnected: true, getBoundingClientRect: () => ({ width: 180, left: 10 }) };
+  const dispose = mount();
+  assert.deepEqual([...observed], [container, source]);
+  assert.deepEqual({ ...render().props.style }, { paddingLeft: 8, gap: 7, height: 32, fontSize: '13px', lineHeight: '20px' });
+  Object.assign(box, { left: 22, right: 42, width: 20, height: 20 });
+  resize();
+  assert.equal(render().props.style.paddingLeft, 12);
+  assert.equal(render().children[0].props.style.width, 20);
+  box.left += 1;
+  fontsReady();
+  await ready;
+  assert.equal(render().props.style.paddingLeft, 13);
+  source.isConnected = false;
+  anchor = makeAnchor(38);
+  mutation();
+  assert.deepEqual([...observed], [container, anchor]);
+  assert.equal(render().props.style.height, 38);
+  dispose();
+  assert.equal(resizeDisconnected && mutationDisconnected, true);
+});
+
+test('pricing and error tables apply fixed height styles to all of their data rows', () => {
+  const styles = [];
+  const ui = createPanelHarness(null, { language: 'en' }, {
+    document: { createElement: () => ({ dataset: {}, remove() {} }), head: { append: item => styles.push(item.textContent) } },
+    capabilities: { models: [
+      { modelId: 'gemini-4-neon-high' }, { modelId: 'gemini-4-neon-low' }, { modelId: 'gemini-4-argon' }, { modelId: 'Orchestrator (Neon)' }
+    ] }
+  });
+  const priceTree = ui.renderPricing({ pricing: { rates: [{ model: 'gemini-4-argon', input: 1, output: 2 }] } });
+  const prices = ui.find(priceTree, 'agy-price-table');
+  assert.match(prices.props.className, /\bpt-pricing\b/);
+  assert.equal(ui.findAll(prices, row => row.type === 'tr' && row.props['data-model']).length, 3);
+  assert.equal(ui.findAll(prices, item => item.props?.className === 'pt-effort').length, 2);
+  assert.ok(ui.findAll(prices, cell => cell.props?.colSpan === 5).length);
+  const errors = ['context canceled', 'request failed: Post https://example.com/v1/chat/completions after multiple attempts'];
+  const errorTree = ui.renderEventTable({ requests: [], errors: errors.map((error, index) => ({ id: index + 1, timestampMs: Date.now(), model: 'Model', error })) }, true);
+  const table = ui.find(errorTree, 'agy-errors-table');
+  assert.match(table.props.className, /\bpt-errors\b/);
+  assert.equal(ui.findAll(table, item => item.props?.['data-testid'] === 'agy-copy-error').length, 2);
+  assert.deepEqual(ui.findAll(table, item => errors.includes(item.props?.title)).map(item => item.props.title).sort(), errors);
+  const css = styles.join('\n');
+  assert.match(css, /\.pt-pricing tbody tr,\.pt-pricing tbody td\{height:60px;box-sizing:border-box\}/);
+  assert.match(css, /\.pt-errors tbody tr,\.pt-errors tbody td\{height:58px;box-sizing:border-box\}/);
+  assert.match(css, /\.pt-error-text\{[^}]*-webkit-line-clamp:2/);
+  assert.match(css, /\.pt-table-wrap\{overflow:auto;max-width:100%\}/);
 });

@@ -3381,3 +3381,64 @@ test('safety event and inline model picker strings are localized across the dash
     }
   }
 });
+
+
+test('native labels added for versions 2.37 and 2.38 have entries in all thirteen languages', () => {
+  const source = readFileSync('lib/native-i18n.js', 'utf8').replace(
+    '  pairs.push(...linkMenuPairs, ...recentNativePairs, ...v238Pairs);',
+    '  globalThis.releasePairs = [recentNativePairs, [...v238Pairs, ...linkMenuPairs.filter(([key]) => key === "Side Panel Preview (Default)")]];\n  pairs.push(...linkMenuPairs, ...recentNativePairs, ...v238Pairs);'
+  );
+  const context = vm.createContext({
+    document: { nodeType: 9, createTreeWalker: () => ({ nextNode: () => null }), querySelectorAll: () => [] },
+    NodeFilter: { SHOW_TEXT: 4 }, __agyToZhTw: toZhTw,
+    MutationObserver: class { observe() {} disconnect() {} }
+  });
+  vm.runInContext(source, context);
+  const { t, uiText } = context.__agyI18n;
+  assert.deepEqual(Array.from(context.releasePairs, pairs => pairs.length), [222, 21]);
+  for (const language of SUPPORTED_LANGUAGES) {
+    const pack = getLocalePack(language);
+    context.__agyLocalePack = pack;
+    for (const [key, zh] of context.releasePairs.flat()) {
+      const expected = pack ? pack.entries[key] : language === 'zh-CN' ? zh : language === 'zh-TW' ? toZhTw(zh) : key;
+      assert.ok(expected, `${language}: missing ${key}`);
+      assert.equal(t(key, language), expected, `${language}: ${key}`);
+    }
+    for (const dynamic of ['Select Sidebar Item 3', 'Move to Group: Backend', 'All changes since main', '4 tasks running']) {
+      if (language !== 'en') assert.notEqual(t(dynamic, language), dynamic, `${language}: ${dynamic}`);
+    }
+    const pathLabel = uiText('\u590d\u5236\u5bf9\u8bdd\u8def\u5f84', 'Copy conversation path', language);
+    if (pack) assert.equal(pathLabel, pack.uiEntries['Copy conversation path']);
+    if (language === 'zh-TW') assert.equal(pathLabel, '\u8907\u88fd\u5c0d\u8a71\u8def\u5f91');
+  }
+});
+
+test('a reused native text node restores its original title when moved into a sidebar conversation link', () => {
+  let conversationLink = false;
+  let observe;
+  const link = { closest: selector => selector.includes('[role="navigation"]') ? {} : null };
+  const label = { closest: selector => conversationLink && selector === 'a[href^="/c/"]' ? link : null };
+  const original = 'Move to Group: Backend';
+  const text = { nodeType: 3, nodeValue: original, parentElement: label, isConnected: true };
+  const context = vm.createContext({
+    document: {
+      nodeType: 9,
+      createTreeWalker() { let next = text; return { nextNode() { const current = next; next = null; return current; } }; },
+      querySelectorAll: () => []
+    },
+    NodeFilter: { SHOW_TEXT: 4 },
+    MutationObserver: class { constructor(callback) { observe = callback; } observe() {} disconnect() {} }
+  });
+  vm.runInContext(readFileSync('lib/native-i18n.js', 'utf8'), context);
+  assert.notEqual(text.nodeValue, original);
+  conversationLink = true;
+  observe([{ type: 'childList', target: label, addedNodes: [text] }]);
+  assert.equal(text.nodeValue, original);
+  conversationLink = false;
+  observe([{ type: 'childList', target: label, addedNodes: [text] }]);
+  assert.notEqual(text.nodeValue, original);
+  conversationLink = true;
+  text.nodeValue = 'New user title';
+  observe([{ type: 'childList', target: label, addedNodes: [text] }]);
+  assert.equal(text.nodeValue, 'New user title');
+});

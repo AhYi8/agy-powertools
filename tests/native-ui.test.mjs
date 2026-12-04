@@ -15387,7 +15387,7 @@ test('Issue #282 Conversation context menu Markdown export modal: menu entry, op
   p.context.dq = props => ({ type: 'dq', props, children: [] });
   p.context.lHc = () => [
     { id: 'rename', label: 'Rename' },
-    { id: 'copy', label: 'Copy' },
+    { id: 'copy-cascade-id', label: 'Copy Conversation ID' },
     { id: 'split', label: 'Split' },
     { id: 'archive', label: 'Archive' }
   ];
@@ -15461,6 +15461,8 @@ test('Issue #282 Conversation context menu Markdown export modal: menu entry, op
       } else if (req.method === 'beta.retitleConversation') {
         retitleRequests.push(req.conversationId);
         p.context.__agyPowertoolsReceive(req.id, { ok: true, title: 'Updated title' });
+      } else if (req.method === 'session.conversationPath') {
+        p.context.__agyPowertoolsReceive(req.id, { ok: true, path: '/home/test/brain/conv-282/transcript.jsonl' });
       } else if (req.method === 'session.exportMarkdown') {
         exportRequests.push(req);
         if (exportReplyMode === 'empty') {
@@ -15528,8 +15530,13 @@ test('Issue #282 Conversation context menu Markdown export modal: menu entry, op
   const menuItems = p.context.lHc('conv-282', {});
   assert.deepEqual(
     Array.from(menuItems, item => item.id),
-    ['rename', 'copy', 'agy-native-fork', 'agy-native-export-md', 'split', 'archive']
+    ['rename', 'copy-cascade-id', 'agy-copy-conversation-path', 'agy-native-fork', 'agy-native-export-md', 'split', 'archive']
   );
+  const pathItem = menuItems.find(item => item.id === 'agy-copy-conversation-path');
+  assert.equal(pathItem.label, '复制对话路径');
+  assert.equal(pathItem.testId, 'agy-copy-conversation-path-menu-item');
+  await pathItem.onClick();
+  assert.equal(clipboardWrites.shift(), '/home/test/brain/conv-282/transcript.jsonl');
   const exportItem = menuItems.find(item => item.id === 'agy-native-export-md');
   assert.equal(exportItem.label, '导出 Markdown');
   assert.equal(exportItem.testId, 'agy-export-markdown-menu-item');
@@ -15539,7 +15546,7 @@ test('Issue #282 Conversation context menu Markdown export modal: menu entry, op
   const archivedItems = p.context.lHc('conv-282', { isArchived: true });
   assert.deepEqual(
     Array.from(archivedItems, item => item.id),
-    ['rename', 'copy', 'agy-native-export-md', 'split', 'archive']
+    ['rename', 'copy-cascade-id', 'agy-copy-conversation-path', 'agy-native-export-md', 'split', 'archive']
   );
 
   // Still available when responseBranch is off
@@ -15547,7 +15554,7 @@ test('Issue #282 Conversation context menu Markdown export modal: menu entry, op
   await new Promise(r => setImmediate(r));
   assert.deepEqual(
     Array.from(p.context.lHc('conv-282', {}), item => item.id),
-    ['rename', 'copy', 'agy-native-export-md', 'split', 'archive']
+    ['rename', 'copy-cascade-id', 'agy-copy-conversation-path', 'agy-native-export-md', 'split', 'archive']
   );
 
   const getRetitle = (id, options = {}) => p.context.lHc(id, options).find(item => item.id === 'agy-native-retitle');

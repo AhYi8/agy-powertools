@@ -2106,3 +2106,36 @@ test('sidebar title prompt is optional, bounded, trimmed, and non-portable', () 
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+
+test('stage updates keep the legacy default only for an existing settings object', t => {
+  const directory = mkdtempSync(join(tmpdir(), 'agy-stage-settings-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const file = join(directory, 'settings.json');
+  const store = createSettingsStore(directory);
+  assert.equal(store.get().stageUpdates, false);
+  for (const [raw, expected] of [[{}, true], [{ stageUpdates: false }, false], [{ stageUpdates: true }, true], [null, false], [[], false]]) {
+    writeFileSync(file, JSON.stringify(raw));
+    assert.equal(store.get().stageUpdates, expected);
+  }
+  writeFileSync(file, '{}');
+  const { patch } = sanitizeImportedSettings({ format: SETTINGS_EXPORT_FORMAT, schemaVersion: 1, settings: { compact: false } });
+  assert.equal(store.set(patch).stageUpdates, true);
+  assert.equal(store.reset().stageUpdates, false);
+  assert.equal(createSettingsStore(directory).get().stageUpdates, false);
+});
+
+test('AI feature effort settings validate separately and reset to auto', t => {
+  const directory = mkdtempSync(join(tmpdir(), 'agy-effort-settings-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const store = createSettingsStore(directory);
+  for (const key of ['betaAiTranslateEffort', 'betaAiPredictEffort', 'betaAiEnhanceEffort']) {
+    assert.equal(store.get()[key], '');
+    for (const effort of ['none', 'low', 'xhigh', '']) assert.equal(store.set({ [key]: effort })[key], effort);
+    for (const effort of ['bad', true, null, {}]) assert.throws(() => store.set({ [key]: effort }));
+    store.set({ [key]: 'medium' });
+  }
+  assert.throws(() => store.set({ betaAiEffort: 'low' }));
+  const reset = store.reset();
+  for (const key of ['betaAiTranslateEffort', 'betaAiPredictEffort', 'betaAiEnhanceEffort']) assert.equal(reset[key], '');
+});

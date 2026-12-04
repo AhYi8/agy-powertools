@@ -3720,7 +3720,9 @@ test('native-host Beta AI RPCs manage providers, model discovery, tests, transla
       betaComposerPredict: true,
       betaAiModel: `${antId}::claude-3-5-haiku-latest`,
       betaAiTranslateModel: `${antId}::claude-3-5-haiku-latest`,
-      betaAiPredictModel: `${respId}::gpt-4.1-mini`
+      betaAiPredictModel: `${respId}::gpt-4.1-mini`,
+      betaAiTranslateEffort: 'high',
+      betaAiPredictEffort: 'low'
     });
 
     const trRes = await rpc({
@@ -3737,6 +3739,8 @@ test('native-host Beta AI RPCs manage providers, model discovery, tests, transla
       provider: 'anthropic',
       baseUrl: 'https://api.anthropic.com/v1',
       model: 'claude-3-5-haiku-latest',
+      modelMeta: undefined,
+      reasoningEffort: 'high',
       apiKey: 'sk-ant-live'
     });
 
@@ -3755,6 +3759,8 @@ test('native-host Beta AI RPCs manage providers, model discovery, tests, transla
       provider: 'openai-responses',
       baseUrl: 'https://api.openai.com/v1',
       model: 'gpt-4.1-mini',
+      modelMeta: undefined,
+      reasoningEffort: 'low',
       apiKey: 'sk-resp-live'
     });
 
@@ -3771,6 +3777,8 @@ test('native-host Beta AI RPCs manage providers, model discovery, tests, transla
     assert.equal(delRes.providers[0].id, respId);
     assert.equal(delRes.settings.betaAiModel, '');
     assert.equal(delRes.settings.betaAiTranslateModel, '');
+    assert.equal(delRes.settings.betaAiTranslateEffort, '');
+    assert.equal(delRes.settings.betaAiPredictEffort, 'low');
     assert.equal(delRes.settings.betaAiPredictModel, `${respId}::gpt-4.1-mini`);
 
     // 7. Legacy secret-vault RPCs are removed
@@ -5582,7 +5590,8 @@ test('PR #196 end-to-end native-host + real createPromptEnhancer wires native-be
         betaPromptEnhance: true,
         betaPromptEnhanceContext: true,
         betaPromptEnhanceHistory: false,
-        betaAiModel: `${prov.provider.id}::gpt-4.1-mini`
+        betaAiModel: `${prov.provider.id}::gpt-4.1-mini`,
+        betaAiEnhanceEffort: 'high'
       }
     });
 
@@ -5601,6 +5610,7 @@ test('PR #196 end-to-end native-host + real createPromptEnhancer wires native-be
     assert.equal(res.ok, true, res.error);
     assert.equal(res.enhanced, 'Fix auth bug and run unit tests per AGENTS.md.');
     assert.deepEqual(res.contextUsed?.projectRules, ['AGENTS.md']);
+    assert.equal(capturedBody.reasoning_effort, 'high');
     const serializedPrompt = JSON.stringify(capturedBody);
     assert.ok(serializedPrompt.includes('Always run unit tests.'));
     assert.equal(serializedPrompt.includes('secret history turn'), false, 'History must be excluded when betaPromptEnhanceHistory is false');
@@ -5714,7 +5724,7 @@ test('Issue #228: 4-protocol reasoningEffort mapping omits fields on empty/defau
     }).init.body);
     assert.deepEqual(gNone.generationConfig.thinkingConfig, { thinkingBudget: 0 });
 
-    for (const [effort, expectedLevel] of [['low', 'LOW'], ['medium', 'MEDIUM'], ['high', 'HIGH'], ['xhigh', 'HIGH']]) {
+    for (const [effort, expectedLevel] of [['low', 'LOW'], ['medium', 'MEDIUM'], ['high', 'HIGH'], ['xhigh', model === 'gemini-4-neon' ? 'XHIGH' : 'HIGH']]) {
       const gBody = JSON.parse(buildAgentTurnRequest({
         endpoint: endpoints.gemini,
         model,
@@ -6169,4 +6179,71 @@ test('Issue #306: Intent predictor preserves both head and tail of long assistan
   assert.equal(res.ok, true);
   assert.equal(res.suggestion, 'Go with Plan A');
   assert.ok(/never invent unmentioned errors/i.test(capturedSystem));
+});
+
+
+test('intent prediction honors explicit effort and negotiates GPT 6 auto effort with sufficient visible output', async () => {
+  const predict = async ({ model = 'gpt-6', effort = '', reject = [] } = {}) => {
+    const bodies = [];
+    const result = await createIntentPredictor().predict({
+      conversationId: 'effort-fixture', turnId: '1', language: 'en',
+      turns: [{ user: 'Run unit tests', assistant: 'The unit tests passed.' }],
+      aiConfig: { provider: 'openai', baseUrl: 'https://relay.example.com/v1', model, reasoningEffort: effort, apiKey: 'test-key' },
+      fetcher: async (_url, init) => {
+        bodies.push(JSON.parse(init.body));
+        const error = reject[bodies.length - 1];
+        return error ? makeJsonResponse({ error }, { status: 400 })
+          : makeJsonResponse({ choices: [{ message: { content: 'Run the integration suite' } }] });
+      }
+    });
+    return { bodies, result };
+  };
+  const requested = await predict({ effort: 'high' });
+  assert.equal(requested.result.ok, true);
+  assert.equal(requested.bodies[0].reasoning_effort, 'high');
+  assert.equal(requested.bodies[0].temperature, undefined);
+
+  const auto = await predict({ model: 'relay/gpt-6.2-sol' });
+  assert.equal(auto.result.ok, true);
+  assert.equal(auto.bodies[0].reasoning_effort, 'low');
+  assert.equal(auto.bodies[0].temperature, undefined);
+
+  const unsupported = await predict({ reject: [
+    { param: 'reasoning_effort', code: 'unsupported_value', message: 'Effort none is unsupported' },
+    { param: 'reasoning_effort', code: 'unsupported_parameter', message: 'Effort parameter is unsupported' }
+  ] });
+  assert.equal(unsupported.result.ok, true);
+  assert.deepEqual(unsupported.bodies.map(body => body.reasoning_effort), ['none', 'low', undefined]);
+  assert.deepEqual(unsupported.bodies.map(body => body.max_completion_tokens ?? body.max_tokens), [256, 1024, 2048]);
+  assert.equal(unsupported.bodies[1].temperature, undefined);
+
+  const unrelated = await predict({ reject: [{ param: 'messages', code: 'invalid_value', message: 'Message about thinking is invalid' }] });
+  assert.equal(unrelated.result.ok, false);
+  assert.equal(unrelated.bodies.length, 1);
+});
+
+test('thinking translation keeps cached output separate for each effort', async () => {
+  const bodies = [];
+  const translator = createThinkingTranslator({ dataDir: null });
+  const translate = reasoningEffort => translator.translate({
+    text: 'Check the translation for this sentence.', targetLang: 'zh-CN', engine: 'ai',
+    aiConfig: {
+      provider: 'openai', baseUrl: 'https://relay.example.com/v1', model: 'gpt-6', apiKey: 'test-key', reasoningEffort,
+      fetcher: async (_url, init) => {
+        bodies.push(JSON.parse(init.body));
+        return makeJsonResponse({ choices: [{ message: { content: `Translation ${bodies.length}` } }] });
+      }
+    }
+  });
+  assert.equal((await translate('')).text, 'Translation 1');
+  assert.equal((await translate('high')).text, 'Translation 2');
+  assert.equal((await translate('high')).text, 'Translation 2');
+  assert.deepEqual(bodies.map(body => body.reasoning_effort), ['none', 'high']);
+});
+
+test('Gemini aliases preserve capability metadata when calibrating thinking levels', () => {
+  assert.deepEqual(resolveProtocolReasoningParams('gemini', 'models/gemini-argon', 'xhigh'), { thinkingConfig: { thinkingLevel: 'XHIGH' } });
+  assert.equal(resolveProtocolReasoningParams('gemini', 'gemini-4-argon', 'xhigh', { reasoningEfforts: ['high'] }), null);
+  assert.equal(resolveProtocolReasoningParams('gemini', 'gemini-4-hydrogen', 'none'), null);
+  assert.deepEqual(resolveProtocolReasoningParams('gemini', 'gemini-4-hydrogen', 'none', { reasoningEfforts: ['none'] }), { thinkingConfig: { thinkingBudget: 0 } });
 });
