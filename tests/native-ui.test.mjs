@@ -5977,22 +5977,26 @@ test('Issues #115/#116: muted & icon-only composer indicators (main + subagent),
     ...extra
   });
 
+  const sidebarFooter = makeBox({});
   const mainCard = makeBox({ cid: 'conv-115-116' });
+  const mainFooter = makeBox({});
   const flexRow = makeBox({});
+  mainCard.insertBefore(mainFooter);
+  mainFooter.insertBefore(flexRow);
   const model = makeBox({
     textContent: 'Gemini 4 Carbon',
     parentElement: flexRow,
-    closest: sel => sel === '.surface-composer-card' ? mainCard : null
+    closest: sel => sel === '.surface-composer-card' ? mainCard : sel === '.agy-composer-footer' ? mainFooter : null
   });
   mainCard.querySelector = sel => sel === '[data-testid="model-selector-trigger"]' ? model : null;
 
-  const subLeftRow = makeBox({});
+  const subFooter = makeBox({});
   const subCard = makeBox({
     cid: 'sub-115',
-    querySelector: sel => sel.includes('agy-composer-footer') ? subLeftRow : null
+    querySelector: sel => sel === '.agy-composer-footer' ? subFooter : null
   });
+  subCard.insertBefore(subFooter);
 
-  const sidebarFooter = makeBox({});
   const settingsBtn = makeBox({ parentElement: sidebarFooter });
   sidebarFooter.children.push(settingsBtn);
   sidebarFooter.firstChild = settingsBtn;
@@ -6193,6 +6197,12 @@ test('Issues #115/#116: muted & icon-only composer indicators (main + subagent),
   let mainTree = renderTree(renderedByKind.get('ring'));
   let subTree = renderTree(renderedByKind.get('subagent-composer'));
   let haloTree = renderTree(renderedByKind.get('quota-halo'));
+  assert.equal(mainFooter.nextSibling, rootMounts.get('ring'));
+  assert.equal(subFooter.nextSibling, rootMounts.get('subagent-composer'));
+  assert.match(collectText(findById(mainTree, 'agy-context-ring-trigger')), /88%/);
+  assert.match(collectText(findById(mainTree, 'agy-speed-stats-trigger')), /78 tok\/s/);
+  assert.match(collectText(findById(subTree, 'agy-subagent-context-ring-trigger')), /96%/);
+  assert.match(collectText(findById(subTree, 'agy-subagent-speed-stats-trigger')), /84 tok\/s/);
   assert.equal(findById(mainTree, 'agy-context-ring-trigger').props.style.color, 'var(--warning)');
   assert.equal(findById(mainTree, 'agy-speed-stats-trigger').props.style.color, 'var(--success)');
   const quotaTrigger = findById(mainTree, 'agy-composer-quota-trigger');
@@ -6365,7 +6375,9 @@ test('Issues #115/#116: muted & icon-only composer indicators (main + subagent),
 
   // 3. Responsive @container input-footer CSS rules & OBSERVER_IGNORE_SELECTOR cover unified quota trigger/popover, and NativeEntry has no useRevision() (Issue #89)
   assert.match(source, /@container input-footer \(max-width: 500px\)[\s\S]*agy-composer-quota-trigger/);
-  assert.match(source, /@container input-footer \(max-width: 240px\)[\s\S]*agy-composer-quota-trigger/);
+  assert.match(densityCss, /\.agy-composer-telemetry-row>span\{flex-wrap:wrap;min-width:0\}/);
+  assert.match(densityCss, /:not\(\.agy-composer-telemetry-row\).*agy-speed-stats-trigger.*\.agy-composer-label\{display:none\}/);
+  assert.equal(densityCss.includes('@container input-footer (max-width: 240px)'), false);
   assert.match(source, /OBSERVER_IGNORE_SELECTOR[\s\S]*agy-composer-quota-popover/);
   const nativeEntrySrc = source.slice(source.indexOf('function NativeEntry('), source.indexOf('function ToolDetails('));
   assert.equal(nativeEntrySrc.includes('useRevision'), false, 'NativeEntry must not call useRevision() to preserve Issue #89 IME guard');
@@ -6989,7 +7001,7 @@ test('Issue #114: Settings panel places pinOverview below keepOverviewOpen under
 });
 
 test('Beta AI backend RPCs: zero-byte injection when off, lazy beta.ensureLoaded, local provider CRUD, streaming delta throttle, abort on disconnect, and cache auto-purge', async () => {
-  const { mkdtempSync, writeFileSync, rmSync } = await import('node:fs');
+  const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');
   const { join } = await import('node:path');
   const { nativeSource, startNativeIntegration } = await import('../lib/native-host.mjs');
@@ -7036,12 +7048,14 @@ test('Beta AI backend RPCs: zero-byte injection when off, lazy beta.ensureLoaded
   let clearPredictCount = 0;
   let lastPredictCall = null;
   let lastPredictSignal = null;
+  const predictionStarted = Promise.withResolvers();
   const mockPredictor = {
     clear() { clearPredictCount++; },
     async predict(args) {
       lastPredictCall = args;
       lastPredictSignal = args.signal;
       if (args.turnId === 'HOLD_DISCONNECT') {
+        predictionStarted.resolve();
         return await new Promise(resolve => {
           args.signal?.addEventListener('abort', () => resolve({ ok: false, aborted: true, suggestion: '', error: 'Request aborted' }), { once: true });
         });
@@ -7077,6 +7091,7 @@ test('Beta AI backend RPCs: zero-byte injection when off, lazy beta.ensureLoaded
       discover: async () => [],
       translator: mockTranslator,
       intentPredictor: mockPredictor,
+      env: { ...process.env, ANTIGRAVITY_APP_DATA_DIR: dataDir },
       aiProvider: mockAi,
       connect: async () => ({
         socket: {
@@ -7217,13 +7232,38 @@ test('Beta AI backend RPCs: zero-byte injection when off, lazy beta.ensureLoaded
     assert.equal(lastPredictCall.aiConfig.model, 'gpt-4o-mini');
     assert.equal(lastPredictCall.aiConfig.apiKey, secret);
 
+    assert.deepEqual(lastPredictCall.turns, [{ user: 'fix bug', assistant: 'Fixed.' }]);
+    const logs = join(dataDir, 'brain', 'ctail', '.system_generated', 'logs');
+    mkdirSync(logs, { recursive: true });
+    writeFileSync(join(logs, 'transcript.jsonl'), [
+      { step_index: 1, type: 'USER_INPUT', content: 'Earlier prompt' },
+      { step_index: 2, type: 'PLANNER_RESPONSE', content: 'Earlier reply' },
+      { step_index: 3, type: 'USER_INPUT', content: 'Latest prompt' },
+      { step_index: 4, type: 'PLANNER_RESPONSE', content: 'Latest reply' }
+    ].map(step => JSON.stringify(step)).join('\n'));
+    const tailPred = await rpc('beta.predictIntent', {
+      conversationId: 'ctail', turnId: 't-tail', turns: [{ user: 'Earlier prompt', assistant: 'Earlier reply', stepIndex: 1 }]
+    });
+    assert.equal(tailPred.ok, true);
+    assert.deepEqual(lastPredictCall.turns.at(-1), { user: 'Latest prompt', assistant: 'Latest reply', stepIndex: 3 });
+
+    const earlyId = seq++;
+    const earlyPromise = receiveEvent({
+      method: 'Runtime.bindingCalled',
+      params: { name: '__agyPowertoolsHost', executionContextId: 99, payload: JSON.stringify({ id: earlyId, method: 'beta.predictIntent', reqId: 'p-early', conversationId: 'c1', turnId: 'ABORT_DURING_TAIL' }) }
+    });
+    assert.equal((await rpc('beta.abortPredict', { reqId: 'p-early' })).aborted, true);
+    await earlyPromise;
+    assert.equal(replies.get(earlyId).aborted, true);
+    assert.equal(lastPredictCall.turnId, 't-tail');
+
     // Disconnect aborts in-flight predict request cleanly
     const discId = seq++;
     const discPromise = receiveEvent({
       method: 'Runtime.bindingCalled',
       params: { name: '__agyPowertoolsHost', executionContextId: 99, payload: JSON.stringify({ id: discId, method: 'beta.predictIntent', reqId: 'p-disc', conversationId: 'c1', turnId: 'HOLD_DISCONNECT', turns: [{ user: 'a', assistant: 'b' }] }) }
     });
-    await new Promise(r => setImmediate(r));
+    assert.equal(await Promise.race([predictionStarted.promise.then(() => true), discPromise.then(() => false)]), true);
     assert.equal(lastPredictSignal.aborted, false);
     for (const fn of [...closeListeners]) fn();
     await discPromise;
@@ -12136,6 +12176,7 @@ test('native-client and native-ui wire manual OAuth authorization code fallback 
   const sessionListeners = [];
   const authCalls = [];
   let resolveRedirectLogin = null;
+  let redirectOptions;
   let supportAuthCode = false;
 
   const authSvc = {
@@ -12144,7 +12185,8 @@ test('native-client and native-ui wire manual OAuth authorization code fallback 
       sessionListeners.push(cb);
       return { dispose() { const i = sessionListeners.indexOf(cb); if (i >= 0) sessionListeners.splice(i, 1); } };
     },
-    loginWithRedirect: () => {
+    loginWithRedirect: options => {
+      redirectOptions = JSON.parse(JSON.stringify(options));
       snap = { active: true, authUrl: 'https://accounts.google.com/o/oauth2/v2/auth?redirect_uri=http%3A%2F%2Flocalhost%3A4000%2Fauth%2Fcallback', mode: 'loopback' };
       for (const cb of sessionListeners) cb(snap);
       return new Promise(resolve => { resolveRedirectLogin = resolve; });
@@ -12257,6 +12299,10 @@ test('native-client and native-ui wire manual OAuth authorization code fallback 
   const addPromise = capturedEnv.startAddAccount('WSL2 备用');
   await new Promise(r => setImmediate(r));
   await new Promise(r => setImmediate(r));
+  assert.deepEqual(redirectOptions, {
+    isGcpTos: false, enableBusinessLogin: true,
+    additionalScopes: ['https://www.googleapis.com/auth/aicode']
+  });
   assert.equal(capturedEnv.loginSession().mode, 'loopback');
   assert.equal(capturedEnv.loginSession().canSwitchToAuthCode, true);
   assert.equal(observedSessions.at(-1)?.canSwitchToAuthCode, true);
@@ -16492,4 +16538,48 @@ test('Overview renders the Codex row only with both options and keeps the collap
   assert.ok(codexRow(flatten(panels.OverviewQuota())));
   quota = null;
   assert.equal(panels.OverviewQuota(), null);
+});
+
+
+test('auth route discovers a saved previous account without initiating a switch', async () => {
+  const p = page(true);
+  const requests = [];
+  const account = { id: 'previous', email: 'previous@example.com' };
+  let mounted, panelsEnv;
+  let email = '';
+  p.context.location.pathname = '/onboarding';
+  p.context.__agyInitialSettings = { enabled: true, multiAccount: true };
+  p.context.__agyNativeAdapter.installPage = () => true;
+  p.context.__agyNativeAdapter.wrap = el => el;
+  p.context.__agyNativeAdapter.capabilities = () => ({ email });
+  p.context.React.createElement = (type, props, ...children) => ({ type, props, children });
+  p.context.ReactDOM.createRoot = mount => ({ render(tree) {
+    if (mount.dataset.agyPowertoolsRoot === 'previous-account') mounted = tree;
+  }, unmount() { if (mount.dataset.agyPowertoolsRoot === 'previous-account') mounted = null; } });
+  const Recovery = () => null;
+  p.context.__agyPanels = value => {
+    panelsEnv = value;
+    return { Page: () => null, PreviousAccountRecovery: Recovery, dispose() {} };
+  };
+  p.document.body.insertBefore = child => { child.isConnected = true; child.nextSibling = null; };
+  p.context.__agyPowertoolsHost = raw => {
+    const req = JSON.parse(raw);
+    requests.push(req.method);
+    const result = req.method === 'accounts.previousWorking' ? { account }
+      : req.method === 'accounts.restorePrevious' ? { ok: true } : p.context.__agyInitialSettings;
+    queueMicrotask(() => p.context.__agyPowertoolsReceive(req.id, result));
+  };
+  vm.runInContext(source, p.context);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(mounted?.type, Recovery);
+  assert.equal(mounted.props.account.id, account.id);
+  assert.equal(requests.filter(method => method === 'accounts.previousWorking').length, 1);
+  assert.equal(requests.some(method => ['accounts.switch', 'accounts.restorePrevious'].includes(method)), false);
+  await panelsEnv.switchAccount(account.id, { restorePrevious: true });
+  assert.equal(requests.filter(method => method === 'accounts.restorePrevious').length, 1);
+  assert.equal(requests.includes('accounts.switch'), false);
+  email = account.email;
+  await panelsEnv.change({ language: 'en' });
+  assert.equal(mounted, null);
+  p.context.__agyPowertools.dispose();
 });

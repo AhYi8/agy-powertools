@@ -957,3 +957,44 @@ test('native-ui wires installComposerOversizedDrop respecting options.enabled, S
   ctx.__agyPowertools.dispose();
   assert.equal(capturedOpts.signal.aborted, true);
 });
+
+for (const [type, makeEvent] of [['drop', makeDropEvent], ['paste', makePasteEvent]]) {
+  test(`composer ${type} routes mixed files once and keeps replay bound to its original conversation`, async () => {
+    const env = makeMockEnv();
+    const upload = Promise.withResolvers();
+    const target = env.composerInput;
+    const sourceTarget = type === 'drop' ? env.composerBox : target;
+    const normal = makeTrappedFile({ name: 'note.txt', size: 10 });
+    const archive = makeTrappedFile({ name: 'data.zip', size: LIMIT + 1, path: '/tmp/data.zip' });
+    const video = makeTrappedFile({ name: 'clip.mp4', size: LIMIT + 1, path: '/tmp/clip.mp4' });
+    const calls = [];
+    let native = true;
+    let conversation = 'original';
+    let forwardResult = { ok: true };
+    installComposerOversizedDrop(env.doc, {
+      nativeHandlesNonMediaOversized: source => source === sourceTarget && native,
+      canReplayFiles: () => { const original = conversation; return () => original === conversation; },
+      forwardNormalFiles(files, source) { calls.push(['native', files.map(f => f.name), source]); return forwardResult; },
+      insertReferences(entries, source) { calls.push(['reference', entries.map(f => f.name), source]); }
+    });
+    const unhandled = makeEvent({ target, files: [normal, archive] });
+    await env.fire(type, unhandled);
+    assert.equal(unhandled.defaultPrevented, false);
+    assert.deepEqual(calls, []);
+
+    const mixed = makeEvent({ target, files: [normal, archive, video] });
+    await env.fire(type, mixed);
+    assert.equal(mixed.defaultPrevented, true);
+    assert.deepEqual(calls.splice(0), [['native', ['note.txt', 'data.zip'], sourceTarget], ['reference', ['clip.mp4'], sourceTarget]]);
+
+    native = false;
+    forwardResult = upload.promise;
+    const dispatchedBefore = env.dispatchedOnTarget.length;
+    const handled = env.fire(type, makeEvent({ target, files: [normal, archive, video] }));
+    assert.deepEqual(calls, [['native', ['note.txt'], sourceTarget], ['reference', ['data.zip', 'clip.mp4'], sourceTarget]]);
+    conversation = 'next';
+    upload.resolve({ ok: false });
+    await handled;
+    assert.equal(env.dispatchedOnTarget.length, dispatchedBefore);
+  });
+}
