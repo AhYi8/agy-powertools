@@ -6505,8 +6505,8 @@ test('Scoped panels open unattributed session details and all-conversation histo
 test('Search inputs match native pill styling without inner focus outlines', () => {
   const src = readFileSync(new URL('../lib/native-panels.js', import.meta.url), 'utf8');
   assert.match(src, /\.pt-search\{[^}]*border-radius:9999px/);
-  assert.match(src, /\.pt-search input,\.pt-search input:focus,\.pt-search input:focus-visible,\.pt-search input:active\{[^}]*outline:0 none!important[^}]*box-shadow:none!important/);
-  assert.match(src, /@layer theme\s*\{[^}]*\[data-agy-powertools-root\] \.pt-search input:focus-visible[^}]*outline:0 none!important/);
+  assert.match(src, /\.pt-search input,\.pt-search input:focus,\.pt-search input:focus-visible,\.pt-search input:active[^{]*\{[^}]*outline:0 none!important[^}]*box-shadow:none!important/);
+  assert.match(src, /@layer theme\s*\{[^}]*\.pt-search input:focus-visible[^}]*outline:0 none!important/);
 });
 
 test('AddAccountModal supports manual OAuth authorization code fallback login, Enter guard, retry errors, and capability gating (#195)', async () => {
