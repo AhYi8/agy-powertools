@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "namingConvention": "agy-powertools-mods-<slug>",
+  "legacyAllowlist": [
+    "agy-supplier-models"
+  ],
+  "mods": [
+    {
+      "id": "agy-supplier-models",
+      "name": "agy-supplier-models",
+      "author": "holoiallo",
+      "repoUrl": "https://github.com/holoiallo/agy-supplier-models",
+      "releasesUrl": "https://github.com/holoiallo/agy-supplier-models/releases",
+      "category": "models",
+      "summary": {
+        "zh-CN": "将本地配置的第三方供应商模型接入 Antigravity 2.0 对话与代理流程的社区伴生插件。",
+        "en": "Community companion plugin that bridges locally configured third-party supplier models into Antigravity 2.0 workflows."
+      },
+      "riskNote": {
+        "zh-CN": "第三方独立维护插件。请在安装前审阅仓库源码、运行时权限与上游服务条款，Powertools 不对其代码执行或网络请求负责。",
+        "en": "Independently maintained third-party plugin. Review its repository source, runtime scope, and upstream terms before installing; Powertools does not execute or vouch for its code."
+      },
+      "legacyCompatible": true,
+      "recommendedNaming": "agy-powertools-mods-*"
+    }
+  ]
+}

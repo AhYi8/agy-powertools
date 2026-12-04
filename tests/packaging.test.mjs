@@ -458,3 +458,20 @@ test('safety monitor runtime and locale modules are required in release archives
     assert.throws(() => validatePackage({ ...bundle, files }), error => error.message.includes(path));
   }
 });
+
+test('Wave 4 Claude bridge, companion mods registry/docs, and locale modules are required in release archives and update bootstrap', () => {
+  const wave4Required = [
+    'lib/claude-bridge.mjs',
+    'lib/companion-mods.mjs',
+    'lib/locales/wave4.mjs',
+    'plugins/registry.json',
+    'docs/COMPANION_PLUGINS.md'
+  ];
+  for (const path of wave4Required) {
+    assert(bundle.files.some(file => file.path === path), `bundle must include ${path}`);
+    const files = bundle.files.filter(file => file.path !== path);
+    assert.throws(() => validatePackage({ ...bundle, files }), error => error.message.includes(path));
+  }
+  const updateMgrSrc = readFileSync(join(repoRoot, 'lib', 'update-manager.mjs'), 'utf8');
+  assert.ok(updateMgrSrc.includes("'locales/wave4'"), 'update-manager.mjs must bootstrap locales/wave4');
+});

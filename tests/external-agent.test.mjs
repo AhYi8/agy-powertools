@@ -387,6 +387,7 @@ test('Direct-API worker gates disabled setting, executes parallel read-only tool
       externalPermission: 'read-only',
       externalWorkerEffort: '',
       externalCodexEffort: '',
+      externalClaudeEffort: '',
       externalCodexServiceTier: ''
     });
 
