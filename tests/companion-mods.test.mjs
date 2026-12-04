@@ -259,7 +259,7 @@ test('plugins/registry.json loads cleanly with agy-supplier-models and zero forb
   assert.equal(reg.schemaVersion, 1);
   assert.equal(reg.namingConvention, 'agy-powertools-mods-<slug>');
   assert.equal(reg.rejectedCount, 0);
-  assert.deepEqual(reg.legacyAllowlist, ['agy-supplier-models']);
+  assert.deepEqual(reg.legacyAllowlist, ['agy-supplier-models', 'agy-colab-panel']);
 
   const supplier = reg.mods.find(m => m.id === 'agy-supplier-models');
   assert.ok(supplier, 'Curated registry must seed agy-supplier-models');
@@ -272,6 +272,18 @@ test('plugins/registry.json loads cleanly with agy-supplier-models and zero forb
   assert.equal(supplier.recommendedNaming, 'agy-powertools-mods-*');
   assert.ok(supplier.summary['zh-CN'] && supplier.summary.en);
   assert.ok(supplier.riskNote['zh-CN'] && supplier.riskNote.en);
+
+  const colab = reg.mods.find(m => m.id === 'agy-colab-panel');
+  assert.ok(colab, 'Curated registry must seed agy-colab-panel');
+  assert.equal(colab.name, 'agy-colab-panel');
+  assert.equal(colab.author, 'cyscjl');
+  assert.equal(colab.repoUrl, 'https://github.com/cyscjl/agy-colab-panel');
+  assert.equal(colab.releasesUrl, 'https://github.com/cyscjl/agy-colab-panel/releases');
+  assert.equal(colab.category, 'compute');
+  assert.equal(colab.legacyCompatible, true);
+  assert.equal(colab.recommendedNaming, 'agy-powertools-mods-*');
+  assert.ok(colab.summary['zh-CN'] && colab.summary.en);
+  assert.ok(colab.riskNote['zh-CN'] && colab.riskNote.en);
 });
 
 test('Companion mods slug, ID, GitHub URL, and registry schema validators enforce strict allowlists', () => {
@@ -464,7 +476,7 @@ test('scanInstalledCompanionMods detects agy-powertools-mods-* and legacy agy-su
     const combined = listCompanionMods({ pluginDir: repoRoot, pluginsDir });
     assert.equal(combined.ok, true);
     assert.equal(combined.docsUrl, COMPANION_DOCS_URL);
-    assert.equal(combined.counts.curated, 1);
+    assert.equal(combined.counts.curated, 2);
     assert.equal(combined.counts.installed, 2);
     assert.equal(combined.counts.localUnlisted, 1);
     const curatedEntry = combined.mods.find(m => m.id === 'agy-supplier-models');
@@ -591,9 +603,10 @@ test('startNativeIntegration exposes lazy read-only mods.list RPC with zero star
     });
     const res = replies.get(id);
     assert.equal(res.ok, true);
-    assert.equal(res.counts.curated, 1);
+    assert.equal(res.counts.curated, 2);
     assert.equal(res.counts.localUnlisted, 1);
     assert.ok(res.mods.some(m => m.id === 'agy-supplier-models' && m.source === 'curated' && m.installed === false));
+    assert.ok(res.mods.some(m => m.id === 'agy-colab-panel' && m.source === 'curated' && m.installed === false));
     assert.ok(res.mods.some(m => m.id === 'agy-powertools-mods-demo' && m.source === 'local' && m.installed === true && m.installedVersion === '0.2.0'));
   } finally {
     if (stop) await stop();
@@ -662,6 +675,12 @@ test('CompanionModsSection renders curated and local mods, supports copy prompt 
       assert.ok(ui.find(section, 'agy-mods-refresh'));
       assert.equal(ui.find(section, 'agy-mods-banner'), null, 'naming banner must not clutter main UI');
 
+      // Curated uninstalled mod row renders cleanly with compute icon & action button
+      const colabCard = ui.find(section, 'agy-mod-card-agy-colab-panel');
+      assert.ok(colabCard);
+      assert.equal(ui.find(colabCard, 'agy-mod-status-agy-colab-panel'), null);
+      assert.ok(ui.find(colabCard, 'agy-mod-action-agy-colab-panel'));
+
       // Curated installed mod row renders compactly with icon tile, status dot/version, and click popover for actions
       const supplierCard = ui.find(section, 'agy-mod-card-agy-supplier-models');
       assert.ok(supplierCard);
@@ -727,7 +746,7 @@ test('CompanionModsSection renders curated and local mods, supports copy prompt 
       ui.find(tree, 'agy-settings-cat-general').props.onClick();
       tree = ui.renderSettings();
       const searchInput = ui.find(tree, 'agy-settings-search');
-      for (const q of ['插件的插件', '伴生插件', 'agy-powertools-mods', 'agy-supplier-models', 'Plugins for Powertools']) {
+      for (const q of ['插件的插件', '伴生插件', 'agy-powertools-mods', 'agy-supplier-models', 'agy-colab-panel', 'colab', 'Plugins for Powertools']) {
         searchInput.props.onChange({ target: { value: q } });
         const filtered = ui.renderSettings();
         assert.ok(ui.find(filtered, 'agy-companion-mods-section'), `Search "${q}" must find CompanionModsSection`);

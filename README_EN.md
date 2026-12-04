@@ -29,6 +29,9 @@
 
 > Attaches to Antigravity 2.0 over the local debugging interface and reads local SQLite and JSONL session files in read-only mode. It does not patch client installation files or open external web pages.
 
+> [!IMPORTANT]
+> **Update Notice**: **Stage updates** are now **off by default**, and existing installations are automatically toggled off once on upgrade. You can re-enable **Stage updates** anytime in **Powertools -> Settings -> Stats & Chat -> Conversation enhancements**.
+
 ---
 
 ## Screenshots
@@ -164,15 +167,6 @@ The direct launch app at `~/Applications/Antigravity (Powertools).app` uses `LSU
 
 ### Updates and uninstall
 
-> [!IMPORTANT]
-> **Upgrading from v2.17.3 or earlier**: Because `v2.18.0+` introduced a top-level `mcp_config.json`, older local updaters reject in-app hot updates. Copy and send the prompt below to your Agent for a one-time overwrite upgrade (keeps all settings, accounts, and chat history; see [#193](https://github.com/WhiteBr1ck/agy-powertools/issues/193)). Cross-version validation and banner dismissal are permanently fixed in `v2.19.1+`:
->
-> ```text
-> Please overwrite-upgrade Agy Powertools to the latest version from https://github.com/WhiteBr1ck/agy-powertools . Read README_EN.md and docs/INSTALL_AGENT.md first, run the unified installer without force-closing Antigravity, preserve all existing settings, accounts, and chats, verify the installed version, and remind me to restart.
-> ```
->
-> Prefer a manual upgrade? Run `install.ps1` / `install.sh` above to overwrite-install once.
-
 - **In-app updates**: Go to **Powertools -> Settings -> About -> Check for updates** and click **Install update**. Packages are SHA-256 verified and roll back automatically if startup fails.
 - **Uninstall**: Run `powershell -NoProfile -ExecutionPolicy Bypass -File .\uninstall.ps1` (Windows) or `sh ./uninstall.sh` (macOS / Linux / WSL2). Append `--keep-settings` to keep your preferences. Native chat history, accounts, and other plugins are untouched.
 
@@ -222,7 +216,7 @@ Every option applies live across the 6 categorized tabs in **Powertools -> Setti
 | Composer quota indicator | Off | Displays active model quota beside the context ring (`Auto`, `5h`, `Weekly`, or concentric `5h + Weekly`) |
 | Task progress / Show quota in Overview | On / Off | 3D particle orb (individually toggleable), 20-dot bar, live step checklist, and collapsible quota section in Overview |
 | Subagent stats / Turn duration / Footer | On / On / Off | Per-subagent telemetry, turn duration headers (click for tools), and optional reply footer stats |
-| Stage updates / Parallel search & read | On / Off | Short progress updates folded on completion; optional guidance to batch file searches and reads |
+| Stage updates / Parallel search & read | Off / Off | Short progress updates folded on completion; optional guidance to batch file searches and reads |
 | Auto-expand thinking blocks | Off | Keeps main-chat thinking blocks expanded during and after generation while respecting manual collapse |
 | Auto-collapse finished MCP tool cards | Off | Collapses completed native MCP tool cards without folding running, waiting/approval, errored, or manually expanded cards |
 | Full-text search in native picker | On | Searches message bodies, code blocks, and terminal commands inside the native search modal |
@@ -279,6 +273,7 @@ Every option applies live across the 6 categorized tabs in **Powertools -> Setti
 The extensions listed below are maintained and distributed independently by community authors and are not bundled with official Powertools releases. They coexist with Powertools through documented boundaries (such as marking injected DOM roots with `data-agy-ext-root`); installation, compatibility, and issue tracking belong to each project's repository. Review third-party code and risks before installing.
 
 - **[agy-supplier-models](https://github.com/holoiallo/agy-supplier-models)** (by [`@holoiallo`](https://github.com/holoiallo), [Releases](https://github.com/holoiallo/agy-supplier-models/releases)): Standalone companion plugin that reuses Powertools custom provider configurations to surface third-party models in the native model selector for direct main-chat use, tool calling, and mixed-model workflows.
+- **[agy-colab-panel](https://github.com/cyscjl/agy-colab-panel)** (by [`@cyscjl`](https://github.com/cyscjl), [Releases](https://github.com/cyscjl/agy-colab-panel/releases)): Standalone companion plugin for monitoring Google Colab CU balance, RAM/GPU usage, keep-alive, and auto-queue inside Antigravity.
 
 ---
 

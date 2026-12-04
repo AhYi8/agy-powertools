@@ -2,7 +2,8 @@
   "schemaVersion": 1,
   "namingConvention": "agy-powertools-mods-<slug>",
   "legacyAllowlist": [
-    "agy-supplier-models"
+    "agy-supplier-models",
+    "agy-colab-panel"
   ],
   "mods": [
     {
@@ -19,6 +20,24 @@
       "riskNote": {
         "zh-CN": "第三方独立维护插件。请在安装前审阅仓库源码、运行时权限与上游服务条款，Powertools 不对其代码执行或网络请求负责。",
         "en": "Independently maintained third-party plugin. Review its repository source, runtime scope, and upstream terms before installing; Powertools does not execute or vouch for its code."
+      },
+      "legacyCompatible": true,
+      "recommendedNaming": "agy-powertools-mods-*"
+    },
+    {
+      "id": "agy-colab-panel",
+      "name": "agy-colab-panel",
+      "author": "cyscjl",
+      "repoUrl": "https://github.com/cyscjl/agy-colab-panel",
+      "releasesUrl": "https://github.com/cyscjl/agy-colab-panel/releases",
+      "category": "compute",
+      "summary": {
+        "zh-CN": "查看 Google Colab 剩余 CU 余额、监控 RAM/GPU 占用，支持后台保活与排队抢算力。",
+        "en": "Monitor Google Colab CU balance, RAM/GPU usage, keep-alive, and auto-queue."
+      },
+      "riskNote": {
+        "zh-CN": "第三方独立维护插件。请在安装前审阅仓库源码、OAuth 权限范围与上游服务条款，Powertools 不对其代码执行或网络请求负责。",
+        "en": "Independently maintained third-party plugin. Review its repository source, OAuth scope, and upstream terms before installing; Powertools does not execute or vouch for its code."
       },
       "legacyCompatible": true,
       "recommendedNaming": "agy-powertools-mods-*"

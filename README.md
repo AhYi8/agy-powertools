@@ -29,6 +29,9 @@
 
 > 通过本机调试接口挂载在 Antigravity 2.0 内部，只读解析本地 SQLite 和 JSONL 会话记录，不修改客户端安装文件，也不打开外部网页。
 
+> [!IMPORTANT]
+> **更新通知**：新版本起，**阶段汇报**默认关闭，已安装的老用户在升级后也会自动同步关闭一次。如需继续使用阶段汇报，可随时在 **Powertools -> 设置 -> 统计与增强 -> 会话增强** 中手动重新开启。
+
 ---
 
 ## 界面预览
@@ -164,15 +167,6 @@ sh ./install.sh
 
 ### 更新与卸载
 
-> [!IMPORTANT]
-> **v2.17.3 及更早版本升级提示**：由于 `v2.18.0+` 新增了顶层 `mcp_config.json`，旧版本内置校验器会拦截应用内热更新。请直接复制下方提示词发给 Agent 执行一次覆盖升级（保留全部设置、账号与聊天记录，详见 [#193](https://github.com/WhiteBr1ck/agy-powertools/issues/193)），`v2.19.1+` 已彻底修复跨版本热更新校验与悬浮弹窗关闭体验：
->
-> ```text
-> 请帮我覆盖升级 Agy Powertools 到最新版本：https://github.com/WhiteBr1ck/agy-powertools 。先阅读 README 和 docs/INSTALL_AGENT.md，使用项目统一安装器覆盖安装，保留已有设置、多账号和聊天记录，不要强制退出当前客户端；安装后核对版本号并提醒我重启。
-> ```
->
-> 如需手动升级，也可运行上方 `install.ps1` / `install.sh` 完成覆盖安装。
-
 - **应用内更新**：打开 **Powertools -> 设置 -> 关于 -> 检查更新**，点击 **立即更新** 完成 SHA-256 校验与替换，启动失败会自动回滚旧版。
 - **卸载**：运行 `powershell -NoProfile -ExecutionPolicy Bypass -File .\uninstall.ps1`（Windows）或 `sh ./uninstall.sh`（macOS / Linux / WSL2）。末尾加 `--keep-settings` 可保留个人配置。卸载不会影响原有聊天记录、账号和其他插件。
 
@@ -222,7 +216,7 @@ sh ./install.sh
 | 输入框额度指示器 | 关闭 | 在上下文圆环旁显示当前模型额度，支持 `自动`、`5 小时`、`周限额` 或 `5 小时 + 周限额` 同心双环 |
 | 任务进度 / 概览显示账号额度 | 开启 / 关闭 | 右侧概览显示 3D 粒子球（可单独关闭）、点阵进度条、步骤清单与可折叠账号额度 |
 | 子智能体统计 / 每轮用时 / 底栏统计 | 开启 / 开启 / 关闭 | 展示子智能体用量、已完成回复顶部用时（点击展开工具）及底部单轮统计 |
-| 阶段汇报 / 并行检索与读取 | 开启 / 关闭 | 工作时汇报进展并在完成后折叠；可选引导模型同轮合并搜索和读取文件 |
+| 阶段汇报 / 并行检索与读取 | 关闭 / 关闭 | 工作时汇报进展并在完成后折叠；可选引导模型同轮合并搜索和读取文件 |
 | 主对话思考块默认展开 | 关闭 | 主对话中的思考块在生成期间及完成后保持展开，尊重手动折叠 |
 | MCP 工具卡片完成后自动收起 | 关闭 | 全部原生 MCP 工具卡片完成后自动折叠，不收起运行中、等待审批、出错或手动展开的卡片 |
 | 原生搜索支持全文检索 | 开启 | 在顶部原生搜索弹窗中同步检索对话正文、代码块与终端命令并跳转轮次 |
@@ -279,6 +273,7 @@ sh ./install.sh
 下列扩展由社区作者在独立仓库维护和发布，不包含在 Powertools 官方发行包内。它们通过约定边界（如以 `data-agy-ext-root` 标记自身注入节点）与 Powertools 协同运行；安装方式、兼容范围与问题反馈请以对应仓库说明为准，使用第三方扩展前请自行评估代码与风险。
 
 - **[agy-supplier-models](https://github.com/holoiallo/agy-supplier-models)**（作者 [`@holoiallo`](https://github.com/holoiallo)，[Releases](https://github.com/holoiallo/agy-supplier-models/releases)）：独立安装的伴生插件，复用 Powertools 自定义供应商配置，将第三方模型接入原生模型选择器，用于在主对话中直连、调用工具及与原生模型混用。
+- **[agy-colab-panel](https://github.com/cyscjl/agy-colab-panel)**（作者 [`@cyscjl`](https://github.com/cyscjl)，[Releases](https://github.com/cyscjl/agy-colab-panel/releases)）：独立安装的伴生插件，在原生插件窗口或右侧概览面板查看 Google Colab 剩余 CU 余额、监控实例 RAM/GPU 占用，支持后台保活与排队抢算力。
 
 ---
 

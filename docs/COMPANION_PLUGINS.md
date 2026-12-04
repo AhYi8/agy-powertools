@@ -13,7 +13,7 @@ Agy Powertools 鼓励社区围绕 Antigravity 2.0 生态开发轻量、可独立
 - **官方统一目录与 ID 规范**：`agy-powertools-mods-<slug>`
   - `<slug>` 必须匹配 `/^[a-z0-9][a-z0-9-]{0,47}$/`（例如 `agy-powertools-mods-fastmode`、`agy-powertools-mods-theme-pack`）。
   - 完整 ID 匹配 `/^agy-powertools-mods-[a-z0-9][a-z0-9-]{0,47}$/`。
-- **旧版兼容白名单**：早期社区伴生插件 `agy-supplier-models`（作者 `@holoiallo`）已列入 Powertools 内置兼容白名单，无需改名即可自动识别；**所有新插件请统一采用 `agy-powertools-mods-<slug>`**。
+- **旧版兼容白名单**：早期社区插件 `agy-supplier-models`（作者 `@holoiallo`）与 `agy-colab-panel`（作者 `@cyscjl`）已列入 Powertools 内置兼容白名单，无需改名即可自动识别；**所有新插件请统一采用 `agy-powertools-mods-<slug>`**。
 - **标准 `plugin.json` 示例**（单文件上限 `32 KiB`，必须是普通文件而非符号链接）：
 
 ```json
@@ -70,7 +70,7 @@ Agy Powertools 鼓励社区围绕 Antigravity 2.0 生态开发轻量、可独立
 
 ### 5. 提交到精选目录 (`plugins/registry.json`)
 
-如果你已完成伴生插件并希望出现在 **Powertools -> 设置 -> 高级功能 -> 社区伴生插件** 目录中，请向本仓库发起 Pull Request，在 `plugins/registry.json` 的 `mods` 数组中追加一条符合以下结构的记录：
+如果你已完成伴生插件并希望出现在 **Powertools -> 设置 -> 高级功能 -> 插件的插件** 目录中，请向本仓库发起 Pull Request，在 `plugins/registry.json` 的 `mods` 数组中追加一条符合以下结构的记录：
 
 ```json
 {
@@ -110,7 +110,7 @@ Agy Powertools encourages lightweight, independently maintained **Companion Mods
 - **Standard directory and plugin ID**: `agy-powertools-mods-<slug>`
   - `<slug>` must match `/^[a-z0-9][a-z0-9-]{0,47}$/` (for example `agy-powertools-mods-fastmode`).
   - The full ID matches `/^agy-powertools-mods-[a-z0-9][a-z0-9-]{0,47}$/`.
-- **Legacy compatibility allowlist**: The existing community plugin `agy-supplier-models` (by `@holoiallo`) is recognized automatically via an explicit allowlist so existing users are never broken. **All new companion plugins should adopt `agy-powertools-mods-<slug>`.**
+- **Legacy compatibility allowlist**: Existing community plugins `agy-supplier-models` (by `@holoiallo`) and `agy-colab-panel` (by `@cyscjl`) are recognized automatically via an explicit allowlist so existing users are never broken. **All new companion plugins should adopt `agy-powertools-mods-<slug>`.**
 - **Minimal `plugin.json`** (regular file only, hard 32 KiB limit, symlinks rejected):
 
 ```json
