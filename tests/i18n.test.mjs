@@ -3442,3 +3442,122 @@ test('a reused native text node restores its original title when moved into a si
   observe([{ type: 'childList', target: label, addedNodes: [text] }]);
   assert.equal(text.nodeValue, 'New user title');
 });
+
+test('TreeWalker with SHOW_ELEMENT translates nested input placeholders while skipping Powertools root mutations with zero scan cost', () => {
+  const makeInput = placeholder => {
+    const attrs = new Map([['placeholder', placeholder]]);
+    return {
+      nodeType: 1,
+      tagName: 'INPUT',
+      isConnected: true,
+      matches: sel => sel.split(',').some(s => s.trim() === 'input' || s.trim() === '[placeholder]'),
+      closest: sel => sel.split(',').some(s => s.trim() === 'input') ? {} : null,
+      getAttribute: k => attrs.has(k) ? attrs.get(k) : null,
+      setAttribute: (k, v) => attrs.set(k, String(v)),
+      hasAttribute: k => attrs.has(k),
+      removeAttribute: k => attrs.delete(k)
+    };
+  };
+  const searchSettings = makeInput('Search settings');
+  const searchShortcuts = makeInput('Search shortcuts...');
+  const enterApiKey = makeInput('Enter API key');
+  const ptChild = {
+    nodeType: 1,
+    tagName: 'DIV',
+    isConnected: true,
+    closest: sel => sel.includes('[data-agy-powertools-root]') ? {} : null,
+    contains: () => { throw new Error('must never call contains() on Powertools root mutations'); },
+    matches: () => false,
+    getAttribute: () => null
+  };
+  const modalNodes = [searchSettings, searchShortcuts, enterApiKey];
+  let observerCb = null;
+  let walkCount = 0;
+  const document = {
+    nodeType: 9,
+    body: { nodeType: 1, closest: () => null, getAttribute: () => null, matches: () => false },
+    createTreeWalker: (_root, _mask, filter) => {
+      walkCount += 1;
+      const accepted = modalNodes.filter(n => !filter?.acceptNode || filter.acceptNode(n) === 1);
+      let idx = 0;
+      return { nextNode: () => accepted[idx++] || null };
+    }
+  };
+  const ctx = vm.createContext({
+    document,
+    NodeFilter: { SHOW_ELEMENT: 1, SHOW_TEXT: 4, FILTER_ACCEPT: 1, FILTER_REJECT: 2 },
+    MutationObserver: class { constructor(cb) { observerCb = cb; } observe() {} disconnect() {} },
+    __agyToZhTw: toZhTw,
+    __agyInitialSettings: { language: 'zh-CN' }
+  });
+  vm.runInContext(readFileSync('lib/native-i18n.js', 'utf8'), ctx);
+  assert.equal(searchSettings.getAttribute('placeholder'), '搜索设置');
+  assert.equal(searchShortcuts.getAttribute('placeholder'), '搜索快捷键...');
+  assert.equal(enterApiKey.getAttribute('placeholder'), '输入 API 密钥');
+
+  // Mutations inside [data-agy-powertools-root] must be skipped completely without walking or scanning.
+  const walksBefore = walkCount;
+  observerCb([
+    { type: 'childList', target: ptChild, addedNodes: [ptChild], removedNodes: [] },
+    { type: 'attributes', target: ptChild, attributeName: 'data-testid' },
+    { type: 'characterData', target: { nodeType: 3, parentElement: ptChild, nodeValue: 'Settings' } }
+  ]);
+  assert.equal(walkCount, walksBefore, 'Powertools root mutations must incur zero TreeWalker scans');
+  ctx.__agyLocalization.dispose();
+});
+
+test('Antigravity 2.38.0 Settings additions localize across all 13 languages without forbidden dots', () => {
+  const ctx = vm.createContext({
+    document: { nodeType: 9, createTreeWalker: () => ({ nextNode: () => null }), querySelectorAll: () => [] },
+    NodeFilter: { SHOW_TEXT: 4 },
+    __agyToZhTw: toZhTw,
+    MutationObserver: class { observe() {} disconnect() {} }
+  });
+  vm.runInContext(readFileSync('lib/native-i18n.js', 'utf8'), ctx);
+  const { t } = ctx.__agyI18n;
+  const keys = [
+    'Configure what the agent can do in local and cloud conversations.',
+    'Cloud',
+    'Controls permissions for cloud conversations.',
+    'Seasonal touches',
+    'Small holiday details through Jan 1',
+    'You can upgrade to a higher Google AI Ultra plan to receive the highest rate limits.',
+    'API Keys',
+    'your Google AI Studio API key',
+    'to use Gemini models at API pricing for chats in Antigravity.',
+    'Gemini API Key',
+    'Enter API key',
+    'Configure global network secrets and environment variables for your cloud environments.',
+    'Network secrets',
+    'Never exposed inside your environment. Injected by the proxy only on requests to allowed hosts.',
+    'Add secret',
+    '+ Add secret',
+    'No global network secrets saved yet.',
+    'Environment variables',
+    'Available directly inside your environment. Code running in the environment can read these values.',
+    'Add variable',
+    '+ Add variable',
+    'No global environment variables saved yet.'
+  ];
+  const forbidden = /[\u00b7\u2022\u2027\u30fb]/u;
+  for (const lang of SUPPORTED_LANGUAGES) {
+    const pack = getLocalePack(lang);
+    ctx.__agyLocalePack = pack;
+    for (const key of keys) {
+      const rendered = t(key, lang);
+      assert.ok(rendered && rendered.trim(), `${lang}: empty translation for ${key}`);
+      assert.doesNotMatch(rendered, forbidden, `${lang}: forbidden dot in ${key}`);
+      if (lang !== 'en' && key !== 'Cloud') {
+        assert.notEqual(rendered, key, `${lang}: untranslated ${key}`);
+      }
+    }
+    const dynamicUpgrade = t('You can upgrade to a higher Google AI Ultra Max plan to receive the highest rate limits.', lang);
+    const dynamicApi = t('to use Gemini models at API pricing for chats in Antigravity Desktop.', lang);
+    assert.doesNotMatch(dynamicUpgrade, forbidden);
+    assert.doesNotMatch(dynamicApi, forbidden);
+    if (lang !== 'en') {
+      assert.notEqual(dynamicUpgrade, 'You can upgrade to a higher Google AI Ultra Max plan to receive the highest rate limits.', `${lang}: dynamicUpgrade`);
+      assert.notEqual(dynamicApi, 'to use Gemini models at API pricing for chats in Antigravity Desktop.', `${lang}: dynamicApi`);
+    }
+  }
+});

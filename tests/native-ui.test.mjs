@@ -5993,7 +5993,7 @@ test('Issues #115/#116: muted & icon-only composer indicators (main + subagent),
   const subFooter = makeBox({});
   const subCard = makeBox({
     cid: 'sub-115',
-    querySelector: sel => sel === '.agy-composer-footer' ? subFooter : null
+    querySelector: sel => sel.includes('.agy-composer-footer') ? subFooter : null
   });
   subCard.insertBefore(subFooter);
 
@@ -6197,8 +6197,8 @@ test('Issues #115/#116: muted & icon-only composer indicators (main + subagent),
   let mainTree = renderTree(renderedByKind.get('ring'));
   let subTree = renderTree(renderedByKind.get('subagent-composer'));
   let haloTree = renderTree(renderedByKind.get('quota-halo'));
-  assert.equal(mainFooter.nextSibling, rootMounts.get('ring'));
-  assert.equal(subFooter.nextSibling, rootMounts.get('subagent-composer'));
+  assert.equal(flexRow.children.includes(rootMounts.get('ring')), true, 'main telemetry indicators stay inline inside .agy-composer-footer flex row');
+  assert.equal(subFooter.children.includes(rootMounts.get('subagent-composer')), true, 'subagent telemetry indicators stay inline inside subagent footer');
   assert.match(collectText(findById(mainTree, 'agy-context-ring-trigger')), /88%/);
   assert.match(collectText(findById(mainTree, 'agy-speed-stats-trigger')), /78 tok\/s/);
   assert.match(collectText(findById(subTree, 'agy-subagent-context-ring-trigger')), /96%/);
@@ -6375,9 +6375,9 @@ test('Issues #115/#116: muted & icon-only composer indicators (main + subagent),
 
   // 3. Responsive @container input-footer CSS rules & OBSERVER_IGNORE_SELECTOR cover unified quota trigger/popover, and NativeEntry has no useRevision() (Issue #89)
   assert.match(source, /@container input-footer \(max-width: 500px\)[\s\S]*agy-composer-quota-trigger/);
-  assert.match(densityCss, /\.agy-composer-telemetry-row>span\{flex-wrap:wrap;min-width:0\}/);
-  assert.match(densityCss, /:not\(\.agy-composer-telemetry-row\).*agy-speed-stats-trigger.*\.agy-composer-label\{display:none\}/);
-  assert.equal(densityCss.includes('@container input-footer (max-width: 240px)'), false);
+  assert.match(densityCss, /\.agy-composer-footer:has\(\[data-agy-powertools-root="ring"\],\[data-agy-powertools-root="subagent-composer"\]\) > :first-child\{overflow:hidden\}/);
+  assert.match(densityCss, /@container input-footer \(max-width: 500px\)[\s\S]*agy-speed-stats-trigger.*\.agy-composer-label\{display:none\}/);
+  assert.match(densityCss, /@container input-footer \(max-width: 240px\)/);
   assert.match(source, /OBSERVER_IGNORE_SELECTOR[\s\S]*agy-composer-quota-popover/);
   const nativeEntrySrc = source.slice(source.indexOf('function NativeEntry('), source.indexOf('function ToolDetails('));
   assert.equal(nativeEntrySrc.includes('useRevision'), false, 'NativeEntry must not call useRevision() to preserve Issue #89 IME guard');

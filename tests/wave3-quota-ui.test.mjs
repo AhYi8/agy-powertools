@@ -359,6 +359,23 @@ test('Issue #375 Part C: buildBurnCurveSparkline handles 0, 1, 2, many, same-tim
   assert.equal(many.areaPath.includes('NaN'), false);
   assert.equal(many.polylinePoints.includes('NaN'), false);
 
+  // Reset jump (>= +15% upward spike from cross-cycle mixing) slices to post-reset segment only
+  const crossCycle = buildBurnCurveSparkline([
+    { atMs: base, fraction: 0.0 },
+    { atMs: base + 3 * 86400_000, fraction: 1.0 }
+  ], { width: 200, height: 56 });
+  assert.equal(crossCycle.hasCurve, false, 'cross-cycle 0% -> 100% jump must not draw upward rocket curve');
+  assert.equal(crossCycle.sampleCount, 1);
+
+  const postResetBurn = buildBurnCurveSparkline([
+    { atMs: base, fraction: 0.05 },
+    { atMs: base + 86400_000, fraction: 1.0 },
+    { atMs: base + 86400_000 + 3600_000, fraction: 0.82 }
+  ], { width: 200, height: 56 });
+  assert.equal(postResetBurn.hasCurve, true);
+  assert.equal(postResetBurn.sampleCount, 2);
+  assert.equal(postResetBurn.consumedPercent, 18);
+
   // formatBurnSpan never contains forbidden middle dots
   for (const span of [90_000, 45 * 60_000, 3 * 3600_000 + 20 * 60_000, 2 * 86400_000 + 4 * 3600_000]) {
     assert.equal(FORBIDDEN_DOTS.test(formatBurnSpan(span, 'zh-CN')), false);
@@ -469,10 +486,14 @@ test('Issue #375 UI: card view shows offline likely-reset badge, inline note edi
   await Promise.resolve();
   assert.deepEqual(savedNotes, [['a2', '备用测试号']]);
 
-  // Hovering Alice's quota bar pops up pure-SVG sparkline popover with >= 2 samples.
+  // Burn curve opens ONLY when clicking the chart icon button (no hover auto-popup colliding with tooltips).
   const aliceCard = ui.find(ui.renderQuotas(), 'agy-account-card-a1');
   const aliceBucket = ui.findAll(aliceCard, n => n?.props?.className === 'pt-acct-bucket-item')[0];
-  aliceBucket.props.onMouseEnter({ currentTarget: { getBoundingClientRect: () => ({ left: 200, right: 380, top: 260, bottom: 300, width: 180, height: 40 }) } });
+  assert.equal(aliceBucket.props.onMouseEnter, undefined, 'quota bucket must not auto-pop burn curve on hover');
+  assert.equal(ui.find(ui.renderQuotas(), 'agy-quota-burn-popover'), null);
+  const aliceTrigger = ui.find(aliceCard, 'agy-quota-burn-trigger-a1-gemini-5h');
+  assert.ok(aliceTrigger);
+  aliceTrigger.props.onClick({ stopPropagation() {} });
   tree = ui.renderQuotas();
   const burnPop = ui.find(tree, 'agy-quota-burn-popover');
   assert.ok(burnPop);
@@ -483,15 +504,47 @@ test('Issue #375 UI: card view shows offline likely-reset badge, inline note edi
   assert.match(ui.textOf(ui.find(burnPop, 'agy-quota-burn-footer')), /净消耗 24\.0%/);
   assert.equal(FORBIDDEN_DOTS.test(ui.textOf(burnPop)), false);
 
-  // Hovering Bob's quota bar (< 2 samples) shows clean graceful message without broken SVG.
-  const bobBucket = ui.findAll(ui.find(tree, 'agy-account-card-a2'), n => n?.props?.className === 'pt-acct-bucket-item')[0];
-  bobBucket.props.onMouseEnter({ currentTarget: { getBoundingClientRect: () => ({ left: 200, right: 380, top: 260, bottom: 300, width: 180, height: 40 }) } });
+  // Clicking Bob's chart icon (< 2 samples) switches popover and shows clean empty state without broken SVG.
+  const bobTrigger = ui.find(ui.find(tree, 'agy-account-card-a2'), 'agy-quota-burn-trigger-a2-gemini-5h');
+  assert.ok(bobTrigger);
+  bobTrigger.props.onClick({ stopPropagation() {} });
   tree = ui.renderQuotas();
   const bobPop = ui.find(tree, 'agy-quota-burn-popover');
   assert.ok(bobPop);
   assert.equal(ui.find(bobPop, 'agy-quota-burn-svg'), null);
   assert.ok(ui.find(bobPop, 'agy-quota-burn-empty'));
   assert.ok(ui.find(bobPop, 'agy-burn-likely-reset'));
+
+  // Clicking Bob's trigger again toggles popover closed.
+  ui.find(ui.find(tree, 'agy-account-card-a2'), 'agy-quota-burn-trigger-a2-gemini-5h').props.onClick({ stopPropagation() {} });
+  tree = ui.renderQuotas();
+  assert.equal(ui.find(tree, 'agy-quota-burn-popover'), null);
+
+  // Expired previous cycle history must NOT mix with a freshly reset 100% bucket to form an upward curve.
+  const freshResetUi = createQuotaPanelHarness({
+    accountsData: null,
+    account: { groups: [{ displayName: 'Claude and GPT models', buckets: [{ bucketId: 'claude-weekly', window: 'weekly', remainingFraction: 1.0, resetTimeMs: null }] }] },
+    quotaHistory: {
+      'alice@example.com': {
+        'claude-weekly': {
+          bucketId: 'claude-weekly',
+          window: 'weekly',
+          resetTimeMs: now - 3 * 86400_000,
+          points: [{ atMs: now - 3 * 86400_000 - 3600_000, fraction: 0.0 }]
+        }
+      }
+    },
+    opts: { multiAccount: false }
+  });
+  let freshTree = freshResetUi.renderQuotas();
+  const freshBtn = freshResetUi.find(freshTree, 'agy-quota-burn-trigger-active-0-0');
+  assert.ok(freshBtn);
+  freshBtn.props.onClick({ stopPropagation() {} });
+  freshTree = freshResetUi.renderQuotas();
+  const freshPop = freshResetUi.find(freshTree, 'agy-quota-burn-popover');
+  assert.ok(freshPop);
+  assert.equal(freshResetUi.find(freshPop, 'agy-quota-burn-svg'), null, 'freshly reset 100% bucket must not combine expired cycle into an upward curve');
+  assert.ok(freshResetUi.find(freshPop, 'agy-quota-burn-empty'));
 
   // Standalone offline snapshots render when multiAccount is false.
   const singleUi = createQuotaPanelHarness({

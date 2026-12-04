@@ -2108,19 +2108,42 @@ test('sidebar title prompt is optional, bounded, trimmed, and non-portable', () 
 });
 
 
-test('stage updates keep the legacy default only for an existing settings object', t => {
+test('outbound request-config overrides default off and migrate off once for pre-migration settings files', t => {
   const directory = mkdtempSync(join(tmpdir(), 'agy-stage-settings-'));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
   const file = join(directory, 'settings.json');
   const store = createSettingsStore(directory);
   assert.equal(store.get().stageUpdates, false);
-  for (const [raw, expected] of [[{}, true], [{ stageUpdates: false }, false], [{ stageUpdates: true }, true], [null, false], [[], false]]) {
+  assert.equal(store.get().efficientIO, false);
+  assert.equal(store.get().contextLimit, 0);
+  // Pre-migration settings files (with or without explicit values) reset all three overrides off.
+  for (const raw of [{}, { stageUpdates: true, efficientIO: true, contextLimit: 500000, compact: false }, { stageUpdates: false }, null, []]) {
     writeFileSync(file, JSON.stringify(raw));
-    assert.equal(store.get().stageUpdates, expected);
+    const loaded = store.get();
+    assert.equal(loaded.stageUpdates, false);
+    assert.equal(loaded.efficientIO, false);
+    assert.equal(loaded.contextLimit, 0);
+    assert.equal(Object.hasOwn(loaded, '_migrations'), false);
+    if (raw && typeof raw === 'object' && !Array.isArray(raw) && raw.compact === false) {
+      assert.equal(loaded.compact, false);
+    }
   }
-  writeFileSync(file, '{}');
+  // Unrelated patch on a pre-migration file keeps all three off and marks migration complete.
+  writeFileSync(file, JSON.stringify({ stageUpdates: true, efficientIO: true, contextLimit: 1000000 }));
   const { patch } = sanitizeImportedSettings({ format: SETTINGS_EXPORT_FORMAT, schemaVersion: 1, settings: { compact: false } });
-  assert.equal(store.set(patch).stageUpdates, true);
+  const afterPatch = store.set(patch);
+  assert.equal(afterPatch.stageUpdates, false);
+  assert.equal(afterPatch.efficientIO, false);
+  assert.equal(afterPatch.contextLimit, 0);
+  assert.equal(afterPatch.compact, false);
+  // Explicit post-migration opt-in persists across restarts without exposing internal metadata.
+  store.set({ stageUpdates: true, efficientIO: true, contextLimit: 256000 });
+  const reloaded = createSettingsStore(directory).get();
+  assert.equal(reloaded.stageUpdates, true);
+  assert.equal(reloaded.efficientIO, true);
+  assert.equal(reloaded.contextLimit, 256000);
+  assert.equal(Object.hasOwn(reloaded, '_migrations'), false);
+  assert.equal(Object.hasOwn(exportSettingsPayload(reloaded).settings, '_migrations'), false);
   assert.equal(store.reset().stageUpdates, false);
   assert.equal(createSettingsStore(directory).get().stageUpdates, false);
 });

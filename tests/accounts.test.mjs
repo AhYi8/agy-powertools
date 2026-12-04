@@ -6505,7 +6505,8 @@ test('Scoped panels open unattributed session details and all-conversation histo
 test('Search inputs match native pill styling without inner focus outlines', () => {
   const src = readFileSync(new URL('../lib/native-panels.js', import.meta.url), 'utf8');
   assert.match(src, /\.pt-search\{[^}]*border-radius:9999px/);
-  assert.match(src, /\.pt-search input,\.pt-search input:focus,\.pt-search input:focus-visible\{[^}]*outline:none!important;box-shadow:none!important/);
+  assert.match(src, /\.pt-search input,\.pt-search input:focus,\.pt-search input:focus-visible,\.pt-search input:active\{[^}]*outline:0 none!important[^}]*box-shadow:none!important/);
+  assert.match(src, /@layer theme\s*\{[^}]*\[data-agy-powertools-root\] \.pt-search input:focus-visible[^}]*outline:0 none!important/);
 });
 
 test('AddAccountModal supports manual OAuth authorization code fallback login, Enter guard, retry errors, and capability gating (#195)', async () => {
@@ -8378,10 +8379,15 @@ test('pricing and error tables apply fixed height styles to all of their data ro
       { modelId: 'gemini-4-neon-high' }, { modelId: 'gemini-4-neon-low' }, { modelId: 'gemini-4-argon' }, { modelId: 'Orchestrator (Neon)' }
     ] }
   });
-  const priceTree = ui.renderPricing({ pricing: { rates: [{ model: 'gemini-4-argon', input: 1, output: 2 }] } });
+  const priceTree = ui.renderPricing({ pricing: { rates: [
+    { model: 'gemini-4-argon', input: 1, output: 2 },
+    { model: 'gemini-3.6-flash', input: 0.5, output: 1 }
+  ] } });
   const prices = ui.find(priceTree, 'agy-price-table');
   assert.match(prices.props.className, /\bpt-pricing\b/);
-  assert.equal(ui.findAll(prices, row => row.type === 'tr' && row.props['data-model']).length, 3);
+  const renderedModels = ui.findAll(prices, row => row.type === 'tr' && row.props['data-model']).map(row => row.props['data-model']);
+  assert.equal(renderedModels.length, 3);
+  assert.equal(renderedModels.includes('gemini-3.6-flash'), false, 'retired models absent from live catalog must be filtered out of Pricing table');
   assert.equal(ui.findAll(prices, item => item.props?.className === 'pt-effort').length, 2);
   assert.ok(ui.findAll(prices, cell => cell.props?.colSpan === 5).length);
   const errors = ['context canceled', 'request failed: Post https://example.com/v1/chat/completions after multiple attempts'];
@@ -8395,6 +8401,8 @@ test('pricing and error tables apply fixed height styles to all of their data ro
   assert.match(css, /\.pt-errors tbody tr,\.pt-errors tbody td\{height:58px;box-sizing:border-box\}/);
   assert.match(css, /\.pt-error-text\{[^}]*-webkit-line-clamp:2/);
   assert.match(css, /\.pt-table-wrap\{overflow:auto;max-width:100%\}/);
+  assert.match(css, /\.pt-price-mode\{[^}]*border-radius:9999px/);
+  assert.match(css, /@layer theme\s*\{[^}]*\.pt-search input:focus-visible/);
 });
 
 
