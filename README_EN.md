@@ -316,6 +316,19 @@ The extensions below are maintained and published independently by community aut
 
 ## Changelog
 
+### v2.20.0-beta.17
+
+**Features**
+- **overview** Expandable routing variant comparison sub-rows in the model statistics table with exact variant drill-down to Request Events (#392, PR #402)
+- **composer** Native inline refresh button for composer intent prediction beside Tab when a suggestion is shown, and a subtle corner trigger while empty and idle (PR #404)
+- **plugins** Listed Antigravity Windows Tray in the companion extensions directory (PR #400)
+
+**Bug Fixes & Improvements**
+- **proxy** Fixed Windows standalone no-TUN proxy failing after upgrading to Antigravity v2.38 (#399)
+- **ssh** Fixed sustained high SSH remote traffic during large streaming chats and incomplete remote quota lookback windows (#398, PR #407)
+- **dashboard** Reduced usage dashboard transfer size and improved Request Events filtering speed on large histories (#387, PR #401)
+- **composer** Redacted credentials before truncating intent prediction context and isolated prediction caches per endpoint and API key (PR #404)
+
 ### v2.20.0-beta.16
 
 **Localization & Menu Clarity**
@@ -338,25 +351,10 @@ The extensions below are maintained and published independently by community aut
 - Added compact reset countdowns beneath each bar in the sidebar Quick Account Switcher and aligned offline timestamps to the email row (#393); added a **Hide Claude / GPT quota** toggle and quick icon button so multi-account views show Gemini 5-hour and weekly quotas side by side.
 - Added observation of actual response models and routing variants across session stats, turn metadata, subagent cards, and Request Events in all 13 languages (PR #391).
 
-### v2.20.0-beta.14
-
-**Default Changes**
-- **Stage updates**, parallel search guidance, and context target overrides are now off by default for new installs and resets while keeping existing user configurations unchanged; removed the legacy bundled rules file.
-
-**Beta Features**
-- Added local **Claude Code CLI** as an external subagent backend (PR #372), integrated into the unified model picker.
-- Added an optional composer Git status and branch switcher bar (off by default, PR #380) with folder open, local branch search, worktree visibility, and safe branch switching.
-- Added a unified **Extra usage sources** group supporting local T3 Code Antigravity ACP discovery (off by default, PR #335), plus local offline quota snapshots, account notes, and click-to-open burn curves (#375).
-- Added a **Plugins for Powertools** companion directory with local installation checks featuring `agy-supplier-models` and `agy-colab-panel`.
-- Added **Copy file path** (#361) and **Export as Markdown** (#282, PR #363) to sidebar conversation menus, plus per-section reset icons in Settings.
-
-**Compatibility & Fixes**
-- Completed 13-language coverage for Antigravity v2.37 and v2.38 UI updates and fixed untranslated input placeholders and Settings lag (#349, #365, #384).
-- Added symlink-safe install/upgrade rollback (#336), fixed large-file paste/drop and dictation permissions (PR #343), added login-screen manual account recovery (#367), and fixed SSH remote speed/context stats (#373).
-
 <details>
-<summary>Earlier Beta releases (v2.20.0-beta.1 - v2.20.0-beta.13)</summary>
+<summary>Earlier Beta releases (v2.20.0-beta.1 - v2.20.0-beta.14)</summary>
 
+- **v2.20.0-beta.14**: Turned off stage updates, parallel search guidance, and context target overrides by default for new installs; added local Claude Code CLI subagents (PR #372), composer Git branch bar (PR #380), T3 Code ACP usage tracking (PR #335), offline quota snapshots and burn curves (#375), companion directory, copy file path, and Markdown export; completed Antigravity v2.37/v2.38 13-language coverage and fixed symlink upgrades and large-file paste (#336, PR #343, #367, #373).
 - **v2.20.0-beta.13**: Added Phase 1 WebDAV sync for non-secret settings, themes, dictionaries, and account notes (PR #331), unified multi-column model and reasoning picker, optional safety precheck tracking (#332), custom title translation prompts (PR #329), and 13-language home greetings (PR #333); adapted to Antigravity v2.38.0 sidebar layout and added a Sidecar recovery button (#338, #341, #351, #360).
 - **v2.20.0-beta.12**: Improved Windows hot-update process isolation with automatic rollback on interruption (#319); moved Windows credential probes off the main thread (#318); reduced idle SSH sync traffic (#324); added optional local Codex quota badges in Overview (#316); updated sidebar monitoring with native sizing, keep-read, and `/btw` sub-rows (#315, #317, #321); added built-in `pixel-mascots` CSS theme preset (#322).
 - **v2.20.0-beta.11**: Hardened active-account verification and deferred macOS switching until exit (PR #300); connected the sidebar monitoring group to native context menus (PR #302); added image and ephemeral flags for Codex subagents (#307); improved long-chat prediction (#306) and title translation (#304).

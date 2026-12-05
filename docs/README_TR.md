@@ -316,6 +316,19 @@ Aşağıdaki uzantılar topluluk yazarları tarafından bağımsız olarak geli�
 
 ## Sürüm Notları
 
+### v2.20.0-beta.17
+
+**Yeni Özellikler**
+- **overview** Model istatistikleri tablosunda açılır kapanır yönlendirme varyantı alt satırları ve İstek Olayları ekranına kesin varyant filtresiyle geçiş eklendi (#392, PR #402)
+- **composer** Girdi tahmini için öneri varken Tab yanında, boş bekleme durumunda ise sağ üstte sade yenileme düğmesi eklendi; yazmaya başlayınca gizlenir (PR #404)
+- **plugins** Eşlikçi uzantılar dizinine Antigravity Windows Tray eklendi (PR #400)
+
+**Hata Düzeltmeleri ve İyileştirmeler**
+- **proxy** Windows'ta Antigravity v2.38 güncellemesinden sonra TUN gerektirmeyen bağımsız proxy'nin çalışmaması düzeltildi (#399)
+- **ssh** Büyük sohbetlerde akış sırasında yüksek SSH trafiği ve eksik uzak kota sorgu aralığı düzeltildi (#398, PR #407)
+- **dashboard** Büyük geçmişlerde kullanım paneli aktarım boyutu küçültüldü ve İstek Olayları filtreleme hızı artırıldı (#387, PR #401)
+- **composer** Tahmin bağlamı kırpılmadan önce kimlik bilgileri maskelendi ve önbellek uç nokta ile API anahtarına göre ayrıldı (PR #404)
+
 ### v2.20.0-beta.16
 
 **Yerelleştirme ve Menü Netliği**
@@ -338,25 +351,10 @@ Aşağıdaki uzantılar topluluk yazarları tarafından bağımsız olarak geli�
 - Kenar çubuğu Hızlı Hesap Değiştirici'de her çubuğun altına kompakt sıfırlama geri sayımları eklendi ve çevrimdışı zaman damgaları e-posta satırıyla hizalandı (#393); çoklu hesap görünümlerinin Gemini 5 saatlik ve haftalık kotalarını yan yana gösterebilmesi için **Claude / GPT kotasını gizle** anahtarı ve hızlı simge düğmesi eklendi.
 - Tüm 13 dilde oturum istatistikleri, tur üst verileri, alt ajan kartları ve İstek Olayları genelinde gerçek yanıt modellerinin ve yönlendirme varyantlarının gözlemlenmesi eklendi (PR #391).
 
-### v2.20.0-beta.14
-
-**Varsayılan Değişiklikleri**
-- **Aşama güncellemeleri**, paralel arama yönlendirmesi ve bağlam hedefi geçersiz kılmaları mevcut kullanıcı yapılandırmalarını bozmadan yeni kurulumlar ve sıfırlamalar için artık varsayılan olarak kapalıdır; eski yerleşik kurallar dosyası kaldırıldı.
-
-**Beta Özellikleri**
-- Birleşik model seçiciye entegre edilmiş harici alt ajan arka ucu olarak yerel **Claude Code CLI** eklendi (PR #372).
-- Klasör açma, yerel dal arama, worktree görünürlüğü ve güvenli dal değiştirme içeren isteğe bağlı yazım kutusu Git durumu ve dal değiştirici çubuğu eklendi (varsayılan kapalı, PR #380).
-- Yerel T3 Code Antigravity ACP keşfini destekleyen birleşik **Ek kullanım kaynakları** grubu (varsayılan kapalı, PR #335), yerel çevrimdışı kota anlık görüntüleri, hesap notları ve tıklayarak açılan tüketim eğrileri eklendi (#375).
-- `agy-supplier-models` ve `agy-colab-panel` için yerel kurulum denetimleri içeren **Powertools için Eklentiler** tamamlayıcı dizini eklendi.
-- Kenar çubuğu sohbet menülerine **Dosya yolunu kopyala** (#361) ve **Markdown olarak dışa aktar** (#282, PR #363) seçenekleri, Ayarlar sayfasına ise bölüm bazında sıfırlama simgeleri eklendi.
-
-**Uyumluluk ve Düzeltmeler**
-- Antigravity v2.37 ve v2.38 arayüz güncellemeleri için 13 dil kapsamı tamamlandı; çevrilmemiş giriş yer tutucuları ve Ayarlar gecikmesi düzeltildi (#349, #365, #384).
-- Sembolik bağlantı güvenli kurulum/yükseltme geri alması eklendi (#336), büyük dosya yapıştırma/bırakma ve dikte izinleri düzeltildi (PR #343), giriş ekranında elle hesap kurtarma eklendi (#367) ve SSH uzak hız/bağlam istatistikleri düzeltildi (#373).
-
 <details>
-<summary>Önceki Beta sürümleri (v2.20.0-beta.1 - v2.20.0-beta.13)</summary>
+<summary>Önceki Beta sürümleri (v2.20.0-beta.1 - v2.20.0-beta.14)</summary>
 
+- **v2.20.0-beta.14**: Yeni kurulumlarda aşama bildirimleri, paralel arama ve bağlam sınırı varsayılan olarak kapatıldı; yerel Claude Code CLI (PR #372), Git dal çubuğu (PR #380), T3 Code ACP (PR #335), çevrimdışı kota anlık görüntüleri (#375), eşlikçi dizini ve Markdown dışa aktarımı eklendi (#336, PR #343, #367, #373).
 - **v2.20.0-beta.13**: Gizli olmayan ayarlar, temalar, sözlükler ve hesap notları için WebDAV eşitlemesinin 1. Aşaması (PR #331), birleşik çok sütunlu model ve akıl yürütme seçicisi, isteğe bağlı güvenlik ön denetimi takibi (#332), özel başlık çevirisi istemleri (PR #329) ve 13 dilde ana sayfa selamlaması (PR #333) eklendi; Antigravity v2.38.0 kenar çubuğu düzenine uyum sağlandı ve Sidecar kurtarma düğmesi eklendi (#338, #341, #351, #360).
 - **v2.20.0-beta.12**: Kesinti durumunda otomatik geri almalı Windows canlı güncelleme süreç yalıtımı iyileştirildi (#319); Windows kimlik bilgisi yoklamaları ana iş parçacığı dışına alındı (#318); boşta SSH eşitleme trafiği azaltıldı (#324); Genel Bakış'a isteğe bağlı yerel Codex kota rozetleri eklendi (#316); kenar çubuğu izleme grubu yerel boyutlandırma, okunanı koruma ve `/btw` alt satırlarıyla güncellendi (#315, #317, #321); yerleşik `pixel-mascots` CSS tema ön ayarı eklendi (#322).
 - **v2.20.0-beta.11**: Etkin hesap doğrulaması güçlendirildi ve macOS hesap geçişi çıkışa ertelendi (PR #300); kenar çubuğu izleme grubu yerel bağlam menülerine bağlandı (PR #302); Codex alt ajanları için görsel ve geçici kip bayrakları eklendi (#307); uzun sohbet niyet tahmini (#306) ve başlık çevirisi (#304) iyileştirildi.

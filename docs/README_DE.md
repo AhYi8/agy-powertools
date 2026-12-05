@@ -316,6 +316,19 @@ Die folgenden Erweiterungen werden unabhängig von Community-Autoren gepflegt un
 
 ## Changelog
 
+### v2.20.0-beta.17
+
+**Neue Funktionen**
+- **overview** Ausklappbare Unterzeilen für Routing-Varianten in der Modellstatistik mit exaktem Filter-Absprung zu den Anfrageereignissen (#392, PR #402)
+- **composer** Eingebettete Aktualisieren-Schaltfläche für die Eingabevorhersage direkt neben Tab bei vorhandenem Vorschlag sowie dezent in der Ecke im leeren Ruhezustand (PR #404)
+- **plugins** Antigravity Windows Tray in das Verzeichnis der Begleiterweiterungen aufgenommen (PR #400)
+
+**Fehlerbehebungen und Verbesserungen**
+- **proxy** Problem behoben, bei dem der eigenständige Proxy ohne TUN unter Windows nach dem Update auf Antigravity v2.38 ausfiel (#399)
+- **ssh** Anhaltend hohen SSH-Datenverkehr beim Streaming großer Chats sowie unvollständige Zeitfenster für Remote-Kontingente behoben (#398, PR #407)
+- **dashboard** Übertragungsgröße des Nutzungs-Dashboards verringert und Filterung der Anfrageereignisse bei großen Verläufen beschleunigt (#387, PR #401)
+- **composer** Zugangsdaten werden vor dem Kürzen des Vorhersagekontexts geschwärzt und Caches pro Endpunkt und API-Schlüssel getrennt (PR #404)
+
 ### v2.20.0-beta.16
 
 **Lokalisierung & Menüunterscheidung**
@@ -338,25 +351,10 @@ Die folgenden Erweiterungen werden unabhängig von Community-Autoren gepflegt un
 - Kompakte Reset-Countdowns unter jedem Balken im Schnell-Kontowechsler der Seitenleiste ergänzt und Offline-Zeitstempel an der E-Mail-Zeile ausgerichtet (#393); Schalter **Claude-/GPT-Kontingent ausblenden** samt Schnell-Symbolschaltfläche hinzugefügt, damit Multi-Konto-Ansichten Gemini-5-Stunden- und Wochenkontingent nebeneinander anzeigen.
 - Beobachtung der tatsächlichen Antwortmodelle und Routing-Varianten in Sitzungsstatistiken, Rundenmetadaten, Subagenten-Karten und Anfrageereignissen in allen 13 Sprachen ergänzt (PR #391).
 
-### v2.20.0-beta.14
-
-**Geänderte Standardwerte**
-- **Zwischenberichte**, Hinweise zur parallelen Suche und Kontextziel-Überschreibungen sind bei Neuinstallationen und Zurücksetzungen nun standardmäßig aus, während bestehende Benutzerkonfigurationen unverändert bleiben; die alte gebündelte Regeldatei wurde entfernt.
-
-**Beta-Funktionen**
-- Lokales **Claude Code CLI** als externes Subagenten-Backend ergänzt (PR #372), integriert in die vereinheitlichte Modellauswahl.
-- Optionale Git-Status- und Branch-Wechselleiste am Eingabefeld ergänzt (standardmäßig aus, PR #380) mit Ordneröffnung, lokaler Branch-Suche, Worktree-Anzeige und sicherem Branch-Wechsel.
-- Vereinheitlichte Gruppe **Zusätzliche Nutzungsquellen** mit lokaler T3 Code Antigravity ACP-Erkennung ergänzt (standardmäßig aus, PR #335), dazu lokale Offline-Kontingentschnappschüsse, Kontonotizen und per Klick öffnende Verbrauchskurven (#375).
-- Begleitverzeichnis **Plugins für Powertools** mit lokaler Installationsprüfung für `agy-supplier-models` und `agy-colab-panel` ergänzt.
-- **Dateipfad kopieren** (#361) und **Als Markdown exportieren** (#282, PR #363) in den Unterhaltungsmenüs der Seitenleiste sowie Abschnitts-Reset-Symbole in den Einstellungen ergänzt.
-
-**Kompatibilität & Korrekturen**
-- 13-sprachige Abdeckung für UI-Änderungen in Antigravity v2.37 und v2.38 vervollständigt sowie unübersetzte Eingabe-Platzhalter und Verzögerungen in den Einstellungen behoben (#349, #365, #384).
-- Symlink-sicheres Install-/Upgrade-Rollback ergänzt (#336), Einfügen/Ziehen großer Dateien und Diktatberechtigungen korrigiert (PR #343), manuelle Kontowiederherstellung auf dem Anmeldebildschirm ergänzt (#367) und Geschwindigkeits-/Kontextstatistiken über Remote-SSH korrigiert (#373).
-
 <details>
-<summary>Frühere Beta-Versionen (v2.20.0-beta.1 - v2.20.0-beta.13)</summary>
+<summary>Frühere Beta-Versionen (v2.20.0-beta.1 - v2.20.0-beta.14)</summary>
 
+- **v2.20.0-beta.14**: Fortschrittsberichte, parallele Suche und Kontextlimits bei Neuinstallationen standardmäßig deaktiviert; lokales Claude Code CLI (PR #372), Git-Branch-Leiste (PR #380), T3 Code ACP (PR #335), Offline-Kontingent-Snapshots (#375), Begleiterweiterungen und Markdown-Export ergänzt (#336, PR #343, #367, #373).
 - **v2.20.0-beta.13**: Phase 1 der WebDAV-Synchronisierung für nicht vertrauliche Einstellungen, Designs, Wörterbücher und Kontonotizen (PR #331), vereinheitlichte mehrspaltige Modell- und Denkintensitäts-Auswahl, optionale Sicherheits-Vorprüfungserfassung (#332), eigene Prompts für Titelübersetzungen (PR #329) und 13-sprachige Startseitenbegrüßung (PR #333) ergänzt; an das Seitenleisten-Layout von Antigravity v2.38.0 angepasst und eine Sidecar-Wiederherstellungsschaltfläche hinzugefügt (#338, #341, #351, #360).
 - **v2.20.0-beta.12**: Prozessisolation beim Windows-Hot-Update mit automatischem Rollback bei Unterbrechung verbessert (#319); Windows-Anmeldedatenprüfungen vom Hauptthread verlagert (#318); Leerlauf-SSH-Sync-Verkehr reduziert (#324); optionale lokale Codex-Kontingent-Badges in der Übersicht ergänzt (#316); Seitenleisten-Überwachung mit nativer Größe, Beibehalten gelesener Einträge und `/btw`-Unterzeilen aktualisiert (#315, #317, #321); integrierte CSS-Vorlage `pixel-mascots` ergänzt (#322).
 - **v2.20.0-beta.11**: Prüfung des aktiven Kontos gehärtet und macOS-Kontowechsel bis zum Beenden verzögert (PR #300); Seitenleisten-Überwachungsgruppe an native Kontextmenüs angebunden (PR #302); Bild- und Ephemeral-Flags für Codex-Subagenten ergänzt (#307); Vorhersage in langen Chats (#306) und Titelübersetzung (#304) verbessert.

@@ -316,6 +316,19 @@ As extensões abaixo são mantidas e publicadas de forma independente por autore
 
 ## Registro de alterações
 
+### v2.20.0-beta.17
+
+**Novidades**
+- **overview** Sublinhas recolhíveis para comparar variantes de roteamento na tabela de modelos com filtro exato direto para Eventos de requisição (#392, PR #402)
+- **composer** Botão inline de atualização na previsão de entrada ao lado de Tab quando há sugestão e discreto no canto quando o campo está vazio, ocultando-se ao digitar (PR #404)
+- **plugins** Antigravity Windows Tray adicionado ao diretório de extensões complementares (PR #400)
+
+**Correções e melhorias**
+- **proxy** Corrigida a falha do proxy independente sem TUN no Windows após atualizar para o Antigravity v2.38 (#399)
+- **ssh** Corrigido o tráfego SSH elevado contínuo durante streaming em conversas longas e a janela incompleta de consulta de cotas remotas (#398, PR #407)
+- **dashboard** Reduzido o volume de transferência do painel de uso e acelerada a filtragem de Eventos de requisição em históricos grandes (#387, PR #401)
+- **composer** Credenciais mascaradas antes de truncar o contexto da previsão e cache isolado por endpoint e chave de API (PR #404)
+
 ### v2.20.0-beta.16
 
 **Localização e clareza dos menus**
@@ -338,25 +351,10 @@ As extensões abaixo são mantidas e publicadas de forma independente por autore
 - Adicionadas contagens regressivas compactas de redefinição abaixo de cada barra no alternador rápido de contas da barra lateral e alinhados os horários offline à linha de e-mail (#393); adicionados o alternador **Ocultar cota de Claude / GPT** e um botão rápido para que a exibição de múltiplas contas mostre as cotas Gemini de 5 horas e semanal lado a lado.
 - Adicionada observação do modelo real de resposta e da variante de roteamento nas estatísticas de sessão, metadados de turno, cartões de subagentes e Eventos de solicitação nos 13 idiomas (PR #391).
 
-### v2.20.0-beta.14
-
-**Alterações de padrão**
-- **Atualizações de etapa**, orientação de busca paralela e substituições da meta de contexto agora vêm desativadas por padrão em novas instalações e redefinições, mantendo inalteradas as configurações de usuários existentes; removido o arquivo legado de regras embutido.
-
-**Recursos Beta**
-- Adicionado o **Claude Code CLI** local como backend de subagentes externos (PR #372), integrado ao seletor unificado de modelos.
-- Adicionada uma barra opcional de status Git e seletor de branches no editor (desativada por padrão, PR #380) com abertura de pasta, busca de branches locais, visibilidade de worktrees e troca segura de branch.
-- Adicionado o grupo unificado **Fontes extras de uso** com suporte à descoberta local de T3 Code Antigravity ACP (desativado por padrão, PR #335), além de instantâneos locais offline de cota, notas de conta e curvas de consumo acessíveis por clique (#375).
-- Adicionado o diretório complementar **Plugins para Powertools** com verificação de instalação local incluindo `agy-supplier-models` e `agy-colab-panel`.
-- Adicionadas as opções **Copiar caminho do arquivo** (#361) e **Exportar como Markdown** (#282, PR #363) aos menus de conversas da barra lateral, além de ícones de redefinição por seção nas Configurações.
-
-**Compatibilidade e correções**
-- Concluída a cobertura nos 13 idiomas para as atualizações de interface do Antigravity v2.37 e v2.38 e corrigidos placeholders sem tradução e lentidão nas Configurações (#349, #365, #384).
-- Adicionada reversão segura de instalação/atualização compatível com links simbólicos (#336), corrigidos colagem/soltura de arquivos grandes e permissões de ditado (PR #343), adicionada recuperação manual de conta na tela de login (#367) e corrigidas estatísticas remotas de velocidade/contexto via SSH (#373).
-
 <details>
-<summary>Lançamentos Beta anteriores (v2.20.0-beta.1 - v2.20.0-beta.13)</summary>
+<summary>Lançamentos Beta anteriores (v2.20.0-beta.1 - v2.20.0-beta.14)</summary>
 
+- **v2.20.0-beta.14**: Relatórios de etapa, busca paralela e limite de contexto desativados por padrão em novas instalações; adicionados Claude Code CLI local (PR #372), barra Git (PR #380), T3 Code ACP (PR #335), snapshots offline de cota (#375), diretório de complementos e exportação em Markdown (#336, PR #343, #367, #373).
 - **v2.20.0-beta.13**: Adicionados Fase 1 da sincronização WebDAV para configurações não sigilosas, temas, dicionários e notas de conta (PR #331), seletor unificado em várias colunas de modelo e raciocínio, acompanhamento opcional de pré-verificação de segurança (#332), prompts personalizados de tradução de títulos (PR #329) e saudações iniciais nos 13 idiomas (PR #333); adaptação ao layout da barra lateral do Antigravity v2.38.0 e botão de recuperação do Sidecar (#338, #341, #351, #360).
 - **v2.20.0-beta.12**: Melhorado o isolamento do processo de atualização a quente no Windows com reversão automática em interrupções (#319); sondagens de credenciais no Windows movidas para fora da thread principal (#318); reduzido o tráfego ocioso de sincronização SSH (#324); adicionados selos opcionais de cota local do Codex na Visão geral (#316); atualizado o monitoramento da barra lateral com tamanho nativo, opção de manter lidos e sublinhas `/btw` (#315, #317, #321); adicionada a predefinição de tema CSS `pixel-mascots` (#322).
 - **v2.20.0-beta.11**: Reforçada a verificação da conta ativa e adiada a troca no macOS até o encerramento (PR #300); grupo de monitoramento da barra lateral conectado aos menus de contexto nativos (PR #302); adicionadas flags de imagem e modo efêmero para subagentes Codex (#307); melhoradas a previsão em conversas longas (#306) e a tradução de títulos (#304).

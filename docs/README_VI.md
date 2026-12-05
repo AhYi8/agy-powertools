@@ -316,6 +316,19 @@ Các tiện ích dưới đây do tác giả cộng đồng duy trì và phát h
 
 ## Lịch sử phiên bản
 
+### v2.20.0-beta.17
+
+**Tính năng mới**
+- **overview** Thêm các dòng con thu gọn để so sánh biến thể định tuyến trong bảng thống kê mô hình và lọc chính xác sang Sự kiện yêu cầu (#392, PR #402)
+- **composer** Thêm nút làm mới nội tuyến cho dự đoán nhập liệu ngay cạnh Tab khi có gợi ý và ở góc trên bên phải khi ô nhập trống, tự ẩn ngay khi bắt đầu gõ (PR #404)
+- **plugins** Đưa Antigravity Windows Tray vào danh mục tiện ích đồng hành (PR #400)
+
+**Sửa lỗi và cải tiến**
+- **proxy** Sửa lỗi proxy độc lập không cần TUN trên Windows ngừng hoạt động sau khi nâng cấp lên Antigravity v2.38 (#399)
+- **ssh** Sửa lỗi lưu lượng SSH tăng cao liên tục khi phát trực tuyến hội thoại dài và cửa sổ truy vấn hạn mức từ xa bị thiếu (#398, PR #407)
+- **dashboard** Giảm dung lượng truyền tải bảng thống kê và tăng tốc lọc bảng Sự kiện yêu cầu khi lịch sử lớn (#387, PR #401)
+- **composer** Che thông tin nhạy cảm trước khi cắt ngắn ngữ cảnh dự đoán và tách bộ nhớ đệm theo từng điểm cuối cùng khóa API (PR #404)
+
 ### v2.20.0-beta.16
 
 **Bản địa hóa và phân biệt menu**
@@ -338,25 +351,10 @@ Các tiện ích dưới đây do tác giả cộng đồng duy trì và phát h
 - Thêm bộ đếm ngược đặt lại gọn gàng bên dưới mỗi thanh hạn mức trong bộ chuyển tài khoản nhanh ở thanh bên và căn thời gian cập nhật của tài khoản ngoại tuyến ngang hàng email (#393); thêm tùy chọn **Ẩn hạn mức Claude / GPT** cùng nút biểu tượng nhanh để chế độ nhiều tài khoản hiển thị song song hạn mức Gemini 5 giờ và tuần.
 - Bổ sung theo dõi mô hình phản hồi thực tế và biến thể định tuyến trong thống kê phiên, thông tin lượt, thẻ tác nhân phụ và Sự kiện yêu cầu trên cả 13 ngôn ngữ (PR #391).
 
-### v2.20.0-beta.14
-
-**Thay đổi mặc định**
-- **Cập nhật theo giai đoạn**, gợi ý tìm kiếm song song và ghi đè mục tiêu ngữ cảnh hiện mặc định tắt với lượt cài mới và khi đặt lại, giữ nguyên cấu hình đã lưu của người dùng cũ; gỡ bỏ tệp quy tắc cũ đi kèm.
-
-**Tính năng Beta**
-- Bổ sung **Claude Code CLI** cục bộ làm backend tác nhân phụ bên ngoài (PR #372), tích hợp vào bộ chọn mô hình thống nhất.
-- Thêm thanh trạng thái Git và chuyển nhánh tùy chọn phía trên khung nhập (mặc định tắt, PR #380) hỗ trợ mở thư mục, tìm nhánh cục bộ, xem worktree và chuyển nhánh an toàn.
-- Thêm nhóm **Nguồn sử dụng bổ sung** thống nhất hỗ trợ phát hiện T3 Code Antigravity ACP cục bộ (mặc định tắt, PR #335), cùng ảnh chụp hạn mức ngoại tuyến cục bộ, ghi chú tài khoản và biểu đồ tiêu hao mở bằng một cú nhấp (#375).
-- Thêm danh mục **Plugin cho Powertools** có kiểm tra cài đặt cục bộ gồm `agy-supplier-models` và `agy-colab-panel`.
-- Thêm **Sao chép đường dẫn file** (#361) và **Xuất sang Markdown** (#282, PR #363) vào menu hội thoại ở thanh bên, cùng biểu tượng đặt lại riêng cho từng mục trong Cài đặt.
-
-**Tương thích và sửa lỗi**
-- Hoàn thiện bản dịch 13 ngôn ngữ cho các cập nhật giao diện của Antigravity v2.37 và v2.38, sửa lỗi sót bản dịch placeholder khung nhập và độ trễ trang Cài đặt (#349, #365, #384).
-- Hỗ trợ cài đặt, nâng cấp và hoàn tác an toàn với liên kết tượng trưng (#336), sửa lỗi dán/kéo thả tệp lớn và quyền đọc chính tả (PR #343), thêm lối vào khôi phục tài khoản thủ công trên màn hình đăng nhập (#367) và sửa thống kê tốc độ/ngữ cảnh qua SSH từ xa (#373).
-
 <details>
-<summary>Các bản Beta trước đó (v2.20.0-beta.1 - v2.20.0-beta.13)</summary>
+<summary>Các bản Beta trước đó (v2.20.0-beta.1 - v2.20.0-beta.14)</summary>
 
+- **v2.20.0-beta.14**: Tắt mặc định báo cáo giai đoạn, tìm kiếm song song và giới hạn ngữ cảnh cho lần cài mới; thêm Claude Code CLI cục bộ (PR #372), thanh nhánh Git (PR #380), thống kê T3 Code ACP (PR #335), ảnh chụp hạn mức ngoại tuyến (#375), danh mục tiện ích đồng hành và xuất Markdown (#336, PR #343, #367, #373).
 - **v2.20.0-beta.13**: Thêm đồng bộ WebDAV giai đoạn 1 cho cài đặt không chứa bí mật, chủ đề, từ điển và ghi chú tài khoản (PR #331), bộ chọn mô hình và mức độ suy luận nhiều cột thống nhất, tùy chọn theo dõi mô hình kiểm tra an toàn (#332), lời nhắc dịch tiêu đề tùy chỉnh (PR #329) và lời chào trang chủ 13 ngôn ngữ (PR #333); thích ứng với bố cục thanh bên Antigravity v2.38.0 và thêm nút khôi phục Sidecar (#338, #341, #351, #360).
 - **v2.20.0-beta.12**: Cải thiện cô lập tiến trình cập nhật nóng trên Windows kèm tự động hoàn tác khi gián đoạn (#319); chuyển truy vấn chứng thực Windows khỏi luồng chính (#318); giảm lưu lượng đồng bộ SSH khi rảnh (#324); thêm huy hiệu hạn mức Codex cục bộ tùy chọn trong Tổng quan (#316); cập nhật nhóm theo dõi ở thanh bên với cỡ chữ gốc, giữ mục đã đọc và dòng con `/btw` (#315, #317, #321); thêm mẫu chủ đề CSS `pixel-mascots` tích hợp (#322).
 - **v2.20.0-beta.11**: Gia cố xác minh tài khoản đang hoạt động và trì hoãn chuyển tài khoản trên macOS tới khi thoát ứng dụng (PR #300); nối nhóm theo dõi thanh bên vào menu chuột phải gốc (PR #302); thêm tham số ảnh và chế độ tạm thời cho tác nhân phụ Codex (#307); cải thiện dự đoán ở hội thoại dài (#306) và dịch tiêu đề (#304).
