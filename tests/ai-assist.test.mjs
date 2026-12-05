@@ -2331,6 +2331,132 @@ test('createIntentPredictor is strictly memory-only, caches by full key, dedupli
   }
 });
 
+test('intent prediction redacts credentials in paired and role-based turns before limiting context', async () => {
+  const predictor = createIntentPredictor();
+  const bodies = [];
+  const aiConfig = {
+    provider: 'openai',
+    baseUrl: 'https://api.openai.com/v1',
+    model: 'gpt-4o-mini',
+    apiKey: 'fixture-provider-key'
+  };
+  const fetcher = async (_url, { body }) => {
+    bodies.push(body);
+    return makeJsonResponse({ choices: [{ message: { content: 'Check the configuration' } }] });
+  };
+  const user = 'Check password=fixture-password and fixture-provider-key';
+  const assistant = 'Found token=Bearer fixture-bearer and token=Bearer "fixture quoted bearer".';
+  const samples = /fixture-password|fixture-provider-key|fixture-bearer|fixture quoted bearer|fixture-long-secret/;
+  for (const turns of [
+    [{ user, assistant }],
+    [{ role: 'user', content: user }, { role: 'assistant', text: assistant }],
+    [{ user, assistant: assistant + '\npassword="' + 'x '.repeat(1500) + 'fixture-long-secret"\nKeep this note.' }]
+  ]) {
+    const result = await predictor.predict({ turnId: String(bodies.length), turns, aiConfig, fetcher });
+    assert.equal(result.ok, true);
+    const body = bodies.at(-1);
+    assert.doesNotMatch(body, samples);
+    const prompt = JSON.parse(body).messages.find(message => message.role === 'user').content;
+    assert.match(prompt, /password=\[REDACTED\]/);
+    assert.match(prompt, /token=\[REDACTED\]/);
+    assert.match(prompt, /and \[REDACTED\]/);
+    if (bodies.length === 3) assert.match(prompt, /password=\[REDACTED\]\nKeep this note\./);
+  }
+  assert.equal(bodies.length, 3);
+});
+
+test('intent prediction isolates cached and in-flight results by endpoint and API key', async () => {
+  const predictor = createIntentPredictor();
+  const pending = [];
+  const args = {
+    conversationId: 'conv-endpoint',
+    turnId: 'turn-1',
+    turns: [{ user: 'What is next?', assistant: 'Choose a check.' }],
+    aiConfig: { provider: 'openai', baseUrl: 'https://api.openai.com/v1', model: 'gpt-4o-mini', apiKey: 'fixture-key-one' },
+    fetcher: async (_url, { signal }) => {
+      const { promise, resolve } = Promise.withResolvers();
+      pending.push({ signal, reply: content => resolve(makeJsonResponse({ choices: [{ message: { content } }] })) });
+      return promise;
+    }
+  };
+  const otherUrl = { ...args, aiConfig: { ...args.aiConfig, baseUrl: 'https://gateway.example/v1' } };
+  const otherKey = { ...args, aiConfig: { ...args.aiConfig, apiKey: 'fixture-key-two' } };
+  const first = predictor.predict(args);
+  const second = predictor.predict({ ...otherUrl, forceRefresh: true });
+  const third = predictor.predict({ ...otherKey, forceRefresh: true });
+  assert.equal(pending.length, 3);
+  assert.ok(pending.every(({ signal }) => !signal.aborted));
+  pending[0].reply('Check the first endpoint');
+  pending[1].reply('Check the gateway');
+  pending[2].reply('Check the rotated key');
+  assert.deepEqual((await Promise.all([first, second, third])).map(result => result.suggestion),
+    ['Check the first endpoint', 'Check the gateway', 'Check the rotated key']);
+
+  for (const [request, suggestion] of [
+    [args, 'Check the first endpoint'],
+    [otherUrl, 'Check the gateway'],
+    [otherKey, 'Check the rotated key']
+  ]) {
+    const result = await predictor.predict(request);
+    assert.equal(result.cached, true);
+    assert.equal(result.suggestion, suggestion);
+  }
+});
+
+test('createIntentPredictor forceRefresh bypasses cache, supersedes late in-flight results, and passes previousSuggestion hint', async () => {
+  const pending = [];
+  const requests = [];
+  const predictor = createIntentPredictor();
+  const args = {
+    conversationId: 'conv-refresh',
+    turnId: 'turn-1',
+    turns: [{ user: 'Private prompt fixture', assistant: 'Private response fixture' }],
+    aiConfig: {
+      provider: 'openai',
+      baseUrl: 'https://api.openai.com/v1',
+      model: 'gpt-4o-mini',
+      apiKey: 'fixture-api-key'
+    },
+    fetcher: async (_url, { body, signal }) => {
+      requests.push(JSON.parse(body));
+      const { promise, resolve } = Promise.withResolvers();
+      pending.push({ signal, reply: content => resolve(makeJsonResponse({ choices: [{ message: { content } }] })) });
+      return promise;
+    }
+  };
+
+  const initial = predictor.predict(args);
+  pending[0].reply('Initial suggestion');
+  await initial;
+  assert.equal(requests[0].temperature, 0.25);
+  assert.equal((await predictor.predict(args)).cached, true);
+
+  const old = predictor.predict({ ...args, forceRefresh: true });
+  const joined = predictor.predict(args);
+  assert.equal(pending.length, 2);
+  const fresh = predictor.predict({ ...args, forceRefresh: true, previousSuggestion: 'Initial suggestion password=secret-x' });
+  assert.equal(pending.length, 3);
+  assert.equal(pending[1].signal.aborted, true);
+  assert.equal((await old).aborted, true);
+  assert.equal((await joined).aborted, true);
+  assert.equal(requests[2].temperature, 0.55);
+  const sysPrompt = requests[2].messages.find(m => m.role === 'system').content;
+  assert.match(sysPrompt, /different from the previous suggestion/);
+  assert.match(sysPrompt, /password=\[REDACTED\]/);
+  assert.doesNotMatch(sysPrompt, /secret-x/);
+
+  pending[2].reply('Fresh suggestion');
+  const { suggestion } = await fresh;
+  assert.equal(suggestion, 'Fresh suggestion');
+
+  pending[1].reply('Stale suggestion');
+  await new Promise(resolve => setImmediate(resolve));
+  const cached = await predictor.predict(args);
+  assert.equal(cached.suggestion, 'Fresh suggestion');
+  assert.equal(cached.cached, true);
+  assert.equal(pending.length, 3);
+});
+
 test('createIntentPredictor handles independent abort on shared in-flight request cleanly', async () => {
   let release;
   const gate = new Promise(resolve => { release = resolve; });
@@ -3757,6 +3883,7 @@ test('native-host Beta AI RPCs manage providers, model discovery, tests, transla
     assert.equal(predictCalls.length, 1);
     assert.deepEqual(predictCalls[0].aiConfig, {
       provider: 'openai-responses',
+      providerId: respId,
       baseUrl: 'https://api.openai.com/v1',
       model: 'gpt-4.1-mini',
       modelMeta: undefined,

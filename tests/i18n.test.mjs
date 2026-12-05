@@ -1179,7 +1179,9 @@ test('Composer intent prediction loading phrases cover all 12 languages cleanly 
     ['灵感正在路上…', '靈感正在路上…', 'Catching a good follow-up...'],
     ['替你打个草稿…', '替你打個草稿…', 'Sketching your next prompt...'],
     ['从上下文找线索…', '從上下文找線索…', 'Reading between the lines...'],
-    ['琢磨接下来问什么…', '琢磨接下來問什麼…', 'Thinking of what comes next...']
+    ['琢磨接下来问什么…', '琢磨接下來問什麼…', 'Thinking of what comes next...'],
+    ['换一条建议', '換一條建議', 'Refresh suggestion'],
+    ['预测下一句', '預測下一句', 'Predict follow-up']
   ];
   const forbiddenDot = /[\u00b7\u2022\u2027\u30fb]/u;
   const source = readFileSync('lib/native-i18n.js', 'utf8');

@@ -870,3 +870,82 @@ test('intent transcript tail supersedes stale virtualized turns and falls back s
   symlinkSync(root, linkedRoot, process.platform === 'win32' ? 'junction' : 'dir');
   assert.deepEqual((await resolveIntentTurns('intent', dom, linkedRoot)).at(-1), { user: 'Newest prompt', assistant: '', stepIndex: 5 });
 });
+
+test('intent context prefers matching transcript reply after tool transitions or truncation', async t => {
+  const root = mkdtempSync(join(tmpdir(), 'agy-intent-tool-response-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const logs = join(root, 'brain', 'intent', '.system_generated', 'logs');
+  mkdirSync(logs, { recursive: true });
+  const user = 'Check the build';
+  const assistant = 'The build passed. The complete output is in the logs. All checks are green.';
+  const created_at = '2026-06-01T20:47:34Z';
+  const transcript = [{ user, assistant, stepIndex: 7, latestTurnAt: Date.parse(created_at) }];
+  const steps = [
+    { step_index: 7, type: 'USER_INPUT', content: user },
+    { step_index: 8, type: 'TOOL_CALL', content: 'Read build logs' },
+    { step_index: 9, type: 'PLANNER_RESPONSE', content: assistant, created_at }
+  ];
+  const path = join(logs, 'transcript.jsonl');
+  writeFileSync(path, steps.map(step => JSON.stringify(step)).join('\n'));
+
+  for (const dom of [
+    { user, assistant: 'I will read the build logs first.\n\n' + assistant },
+    { user, assistant: 'The build passed.\n...\nAll checks are green.' },
+    { user, assistant: 'I will read the build logs first.\n\n' + assistant, stepIndex: 7 },
+    { user, assistant: 'The build passed.\n...\nAll checks are green.', stepIndex: 7 }
+  ]) {
+    assert.deepEqual(await resolveIntentTurns('intent', [dom], root), transcript, dom.assistant);
+  }
+  for (const dom of [
+    { user, assistant: 'A different state.\n...\nAll checks are green.' },
+    { user, assistant: 'A different state.\n...\nAll checks are green.', stepIndex: 7 },
+    { user: 'A different question', assistant },
+    { user, assistant, stepIndex: 10 }
+  ]) {
+    const turns = [dom];
+    assert.equal(await resolveIntentTurns('intent', turns, root), turns);
+  }
+});
+
+test('intent context keeps newer DOM reply when same indexed log turn is incomplete and prefers full log when further ahead', async t => {
+  const root = mkdtempSync(join(tmpdir(), 'agy-intent-half-turn-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const logs = join(root, 'brain', 'intent', '.system_generated', 'logs');
+  mkdirSync(logs, { recursive: true });
+  const steps = [
+    { step_index: 7, type: 'USER_INPUT', content: 'Check the tests' },
+    { step_index: 8, type: 'PLANNER_RESPONSE', content: 'Checking the tests.' }
+  ];
+  writeFileSync(join(logs, 'transcript.jsonl'), steps.map(step => JSON.stringify(step)).join('\n'));
+  for (const assistant of ['The tests passed.', 'Checking the tests.\nThe tests passed.']) {
+    const dom = [{ user: 'Check the tests', assistant, stepIndex: 7 }];
+    assert.strictEqual(await resolveIntentTurns('intent', dom, root), dom);
+  }
+
+  writeFileSync(join(logs, 'transcript_full.jsonl'), [...steps,
+    { step_index: 10, type: 'PLANNER_RESPONSE', content: 'Passed.' }
+  ].map(step => JSON.stringify(step)).join('\n'));
+  const expected = [{ user: 'Check the tests', assistant: 'Checking the tests.\nPassed.', stepIndex: 7 }];
+  assert.deepEqual(await resolveIntentTurns('intent', [{ user: 'Check the tests', assistant: 'Checking the tests.', stepIndex: 7 }], root), expected);
+});
+
+test('intent context checks adjacent history for repeated short unindexed replies', async t => {
+  const root = mkdtempSync(join(tmpdir(), 'agy-intent-branch-history-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const logs = join(root, 'brain', 'intent', '.system_generated', 'logs');
+  mkdirSync(logs, { recursive: true });
+  const path = join(logs, 'transcript.jsonl');
+  const earlier = { user: 'Run on the staging branch', assistant: 'Selected staging. password=fixture-value', stepIndex: 7 };
+  const latest = { user: 'Again?', assistant: 'Done.', stepIndex: 9 };
+  const writeTurns = turns => writeFileSync(path, turns.flatMap(({ user, assistant, stepIndex }) => [
+    { step_index: stepIndex, type: 'USER_INPUT', content: user },
+    { step_index: stepIndex + 1, type: 'PLANNER_RESPONSE', content: assistant }
+  ]).map(step => JSON.stringify(step)).join('\n'));
+  const domLatest = { user: latest.user, assistant: latest.assistant };
+  const matchingHistory = [{ user: earlier.user, assistant: 'Selected staging. password=[REDACTED]' }, domLatest];
+  const newBranch = [{ user: 'Run on the feature branch', assistant: 'Selected feature.' }, domLatest];
+
+  writeTurns([earlier, latest]);
+  assert.strictEqual(await resolveIntentTurns('intent', newBranch, root), newBranch);
+  assert.deepEqual(await resolveIntentTurns('intent', matchingHistory, root), [earlier, latest]);
+});
