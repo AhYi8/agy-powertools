@@ -2,7 +2,7 @@
   <img src="../assets/logo.svg" width="72" height="72" alt="Agy Powertools Logo" />
   <h1>Agy Powertools</h1>
   <p><strong>Plugin mở rộng cục bộ cho Antigravity 2.0</strong></p>
-  <p>13 ngôn ngữ giao diện, thống kê ngữ cảnh và mức sử dụng, chuyển đổi nhiều tài khoản, proxy không cần TUN, đồng bộ đa thiết bị, hỗ trợ SSH và WSL2</p>
+  <p>13 ngôn ngữ giao diện, thống kê ngữ cảnh và mức sử dụng, chuyển đổi nhiều tài khoản, ước tính hạn mức, proxy không cần TUN, đồng bộ đa thiết bị, hỗ trợ SSH và WSL2, tác nhân phụ mô hình bên thứ ba</p>
   <!-- plugin-badges:start -->
   <p>
     <a href="https://github.com/WhiteBr1ck/agy-powertools/releases"><img src="https://img.shields.io/github/v/release/WhiteBr1ck/agy-powertools?label=Release&color=2563eb" height="20" alt="Release" /></a>
@@ -316,6 +316,15 @@ Các tiện ích dưới đây do tác giả cộng đồng duy trì và phát h
 
 ## Lịch sử phiên bản
 
+### v2.20.0-beta.16
+
+**Bản địa hóa và phân biệt menu**
+- Bản địa hóa các mục menu con Fork gốc của Antigravity v2.38 (`Fork in Current Folder`, `Fork in New Git Worktree` và chú giải) trên cả 13 ngôn ngữ giao diện.
+- Gắn nhãn các thao tác phân nhánh riêng của Powertools trong menu chuột phải thanh bên và cuối mỗi phản hồi thành **Fork hội thoại (Powertools)** và **Tạo Branch sang hội thoại mới (Powertools)** để phân biệt với mục Fork gốc, đồng thời cập nhật mô tả trong Cài đặt về khả năng hỗ trợ hội thoại có tác nhân phụ và tự động đánh số tiêu đề nhánh.
+
+**Tài liệu và ghi chú phát hành trong ứng dụng**
+- Bổ sung hỗ trợ ghi chú phát hành tiếng Thái (`docs/README_TH.md`) trong **Cài đặt -> Giới thiệu**, làm mới ảnh chụp màn hình thực tế trên cả 13 hướng dẫn ngôn ngữ, đồng thời bổ sung hướng dẫn Stable và Beta cùng liên kết Hướng dẫn phát triển plugin đồng hành.
+
 ### v2.20.0-beta.15
 
 **Độ tin cậy và sửa lỗi**
@@ -345,20 +354,10 @@ Các tiện ích dưới đây do tác giả cộng đồng duy trì và phát h
 - Hoàn thiện bản dịch 13 ngôn ngữ cho các cập nhật giao diện của Antigravity v2.37 và v2.38, sửa lỗi sót bản dịch placeholder khung nhập và độ trễ trang Cài đặt (#349, #365, #384).
 - Hỗ trợ cài đặt, nâng cấp và hoàn tác an toàn với liên kết tượng trưng (#336), sửa lỗi dán/kéo thả tệp lớn và quyền đọc chính tả (PR #343), thêm lối vào khôi phục tài khoản thủ công trên màn hình đăng nhập (#367) và sửa thống kê tốc độ/ngữ cảnh qua SSH từ xa (#373).
 
-### v2.20.0-beta.13
-
-**Tính năng Beta**
-- Thêm đồng bộ WebDAV giai đoạn 1 cho cài đặt không chứa bí mật, chủ đề CSS, từ điển tùy chỉnh và ghi chú tài khoản mà không tải lên thông tin xác thực (PR #331).
-- Nâng cấp việc gán mô hình thành bộ chọn nhiều cột thống nhất cho mô hình và mức độ suy luận, kèm mô hình mặc định toàn cục.
-- Thêm tùy chọn ghi nhận mức sử dụng của mô hình kiểm tra an toàn (#332), lời nhắc dịch tiêu đề thanh bên tùy chỉnh (PR #329) và bản địa hóa lời chào trang chủ cho 13 ngôn ngữ (PR #333).
-
-**Tương thích và sửa lỗi**
-- Thích ứng với thay đổi bố cục thanh bên trên Antigravity v2.38.0 để giữ mục điều hướng Powertools và nhóm Đang chạy xếp dọc thẳng hàng (#338, #341, #360).
-- Thêm nút khôi phục trong bảng Sidecar để gỡ tình trạng kẹt khởi động lại khi Powertools đang tạm dừng (#351), sửa lỗi tương thích khi thêm tài khoản trên Windows (#369), đọc toàn bộ nhật ký khi lệnh gọi công cụ bị cắt ngắn (#325) và sửa lỗi bảng điều khiển kết xuất lặp lại.
-
 <details>
-<summary>Các bản Beta trước đó (v2.20.0-beta.1 - v2.20.0-beta.12)</summary>
+<summary>Các bản Beta trước đó (v2.20.0-beta.1 - v2.20.0-beta.13)</summary>
 
+- **v2.20.0-beta.13**: Thêm đồng bộ WebDAV giai đoạn 1 cho cài đặt không chứa bí mật, chủ đề, từ điển và ghi chú tài khoản (PR #331), bộ chọn mô hình và mức độ suy luận nhiều cột thống nhất, tùy chọn theo dõi mô hình kiểm tra an toàn (#332), lời nhắc dịch tiêu đề tùy chỉnh (PR #329) và lời chào trang chủ 13 ngôn ngữ (PR #333); thích ứng với bố cục thanh bên Antigravity v2.38.0 và thêm nút khôi phục Sidecar (#338, #341, #351, #360).
 - **v2.20.0-beta.12**: Cải thiện cô lập tiến trình cập nhật nóng trên Windows kèm tự động hoàn tác khi gián đoạn (#319); chuyển truy vấn chứng thực Windows khỏi luồng chính (#318); giảm lưu lượng đồng bộ SSH khi rảnh (#324); thêm huy hiệu hạn mức Codex cục bộ tùy chọn trong Tổng quan (#316); cập nhật nhóm theo dõi ở thanh bên với cỡ chữ gốc, giữ mục đã đọc và dòng con `/btw` (#315, #317, #321); thêm mẫu chủ đề CSS `pixel-mascots` tích hợp (#322).
 - **v2.20.0-beta.11**: Gia cố xác minh tài khoản đang hoạt động và trì hoãn chuyển tài khoản trên macOS tới khi thoát ứng dụng (PR #300); nối nhóm theo dõi thanh bên vào menu chuột phải gốc (PR #302); thêm tham số ảnh và chế độ tạm thời cho tác nhân phụ Codex (#307); cải thiện dự đoán ở hội thoại dài (#306) và dịch tiêu đề (#304).
 - **v2.20.0-beta.10**: Sửa lỗi lệch màu chế độ tối trong các chủ đề CSS tích hợp (#298); đồng bộ chế độ nhiều tài khoản với email đăng nhập thực tế kèm cảnh báo lệch chứng thực (PR #296); thêm phát hiện đứt luồng chỉ đọc và thông báo im lặng 90 giây (#297); sửa lỗi cắt xén cửa sổ nổi không viền trên Linux X11 (PR #236).

@@ -2,7 +2,7 @@
   <img src="assets/logo.svg" width="72" height="72" alt="Agy Powertools Logo" />
   <h1>Agy Powertools</h1>
   <p><strong>Local enhancement plugin for Antigravity 2.0</strong></p>
-  <p>13 UI languages, context and usage stats, multi-account switching, no-TUN proxy, multi-device sync, SSH and WSL2 support</p>
+  <p>13 UI languages, context and usage stats, multi-account switching, quota estimation, no-TUN proxy, multi-device sync, SSH and WSL2 support, third-party model subagents</p>
   <!-- plugin-badges:start -->
   <p>
     <a href="https://github.com/WhiteBr1ck/agy-powertools/releases"><img src="https://img.shields.io/github/v/release/WhiteBr1ck/agy-powertools?label=Release&color=2563eb" height="20" alt="Release" /></a>
@@ -316,6 +316,15 @@ The extensions below are maintained and published independently by community aut
 
 ## Changelog
 
+### v2.20.0-beta.16
+
+**Localization & Menu Clarity**
+- Localized Antigravity v2.38 native Fork submenu items (`Fork in Current Folder`, `Fork in New Git Worktree`, and tooltips) across all 13 interface languages.
+- Labeled Powertools' own fork actions in the sidebar context menu and reply footer as **Fork conversation (Powertools)** and **Branch to new chat (Powertools)** to distinguish them from native Fork items, and updated the Settings description to note subagent-session compatibility and auto-numbered fork titles.
+
+**Docs & In-App Release Notes**
+- Added Thai (`docs/README_TH.md`) localized release notes support in **Settings -> About**, refreshed real-client screenshots across all 13 language guides, and added Stable vs Beta guidance along with a Companion Plugin Authoring Guide link.
+
 ### v2.20.0-beta.15
 
 **Reliability & Fixes**
@@ -345,20 +354,10 @@ The extensions below are maintained and published independently by community aut
 - Completed 13-language coverage for Antigravity v2.37 and v2.38 UI updates and fixed untranslated input placeholders and Settings lag (#349, #365, #384).
 - Added symlink-safe install/upgrade rollback (#336), fixed large-file paste/drop and dictation permissions (PR #343), added login-screen manual account recovery (#367), and fixed SSH remote speed/context stats (#373).
 
-### v2.20.0-beta.13
-
-**Beta Features**
-- Added Phase 1 WebDAV sync for non-secret settings, CSS themes, custom dictionaries, and account notes without uploading credentials (PR #331).
-- Upgraded model assignment to a unified multi-column model and reasoning-effort picker with a global default model.
-- Added opt-in safety precheck usage tracking (#332), custom sidebar title translation prompts (PR #329), and 13-language home greeting localization (PR #333).
-
-**Compatibility & Fixes**
-- Adapted to Antigravity v2.38.0 sidebar layout changes to keep Powertools navigation and the Running group aligned vertically (#338, #341, #360).
-- Added a Sidecar recovery button to clear restart deadlocks when Powertools is paused (#351), fixed Windows account-add compatibility (#369), read full logs for truncated tool calls (#325), and fixed repeated dashboard renders.
-
 <details>
-<summary>Earlier Beta releases (v2.20.0-beta.1 - v2.20.0-beta.12)</summary>
+<summary>Earlier Beta releases (v2.20.0-beta.1 - v2.20.0-beta.13)</summary>
 
+- **v2.20.0-beta.13**: Added Phase 1 WebDAV sync for non-secret settings, themes, dictionaries, and account notes (PR #331), unified multi-column model and reasoning picker, optional safety precheck tracking (#332), custom title translation prompts (PR #329), and 13-language home greetings (PR #333); adapted to Antigravity v2.38.0 sidebar layout and added a Sidecar recovery button (#338, #341, #351, #360).
 - **v2.20.0-beta.12**: Improved Windows hot-update process isolation with automatic rollback on interruption (#319); moved Windows credential probes off the main thread (#318); reduced idle SSH sync traffic (#324); added optional local Codex quota badges in Overview (#316); updated sidebar monitoring with native sizing, keep-read, and `/btw` sub-rows (#315, #317, #321); added built-in `pixel-mascots` CSS theme preset (#322).
 - **v2.20.0-beta.11**: Hardened active-account verification and deferred macOS switching until exit (PR #300); connected the sidebar monitoring group to native context menus (PR #302); added image and ephemeral flags for Codex subagents (#307); improved long-chat prediction (#306) and title translation (#304).
 - **v2.20.0-beta.10**: Fixed dark-mode styling mismatches in built-in CSS themes (#298); aligned multi-account views with the live login email and added mismatch warnings (PR #296); added read-only stream-stall detection and 90-second silence notices (#297); fixed Linux X11 frameless popover clipping (PR #236).

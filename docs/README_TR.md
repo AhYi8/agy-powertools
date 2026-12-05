@@ -2,7 +2,7 @@
   <img src="../assets/logo.svg" width="72" height="72" alt="Agy Powertools Logo" />
   <h1>Agy Powertools</h1>
   <p><strong>Antigravity 2.0 için yerel geliştirme eklentisi</strong></p>
-  <p>13 arayüz dili, bağlam ve kullanım istatistikleri, çoklu hesap geçişi, TUN'suz proxy, çoklu cihaz eşitlemesi, SSH ve WSL2 desteği</p>
+  <p>13 arayüz dili, bağlam ve kullanım istatistikleri, çoklu hesap geçişi, kota tahmini, TUN'suz proxy, çoklu cihaz eşitlemesi, SSH ve WSL2 desteği, üçüncü taraf model alt ajanları</p>
   <!-- plugin-badges:start -->
   <p>
     <a href="https://github.com/WhiteBr1ck/agy-powertools/releases"><img src="https://img.shields.io/github/v/release/WhiteBr1ck/agy-powertools?label=Release&color=2563eb" height="20" alt="Release" /></a>
@@ -316,6 +316,15 @@ Aşağıdaki uzantılar topluluk yazarları tarafından bağımsız olarak geli�
 
 ## Sürüm Notları
 
+### v2.20.0-beta.16
+
+**Yerelleştirme ve Menü Netliği**
+- Antigravity v2.38 yerel dallandırma alt menü öğeleri (`Fork in Current Folder`, `Fork in New Git Worktree` ve ipuçları) tüm 13 arayüz diline çevrildi.
+- Yerel dallandırma seçeneklerinden ayırt etmek için kenar çubuğu bağlam menüsündeki ve yanıt alt bilgisindeki Powertools dallandırma eylemleri **Sohbeti dallandır (Powertools)** ve **Yeni sohbete dallandır (Powertools)** olarak etiketlendi; Ayarlar açıklaması alt ajan oturumu uyumluluğu ve otomatik numaralı dal başlıklarını belirtecek şekilde güncellendi.
+
+**Belgeler ve Uygulama İçi Sürüm Notları**
+- **Ayarlar -> Hakkında** bölümüne Tayca (`docs/README_TH.md`) yerelleştirilmiş sürüm notları desteği eklendi, tüm 13 dil rehberindeki gerçek istemci ekran görüntüleri yenilendi ve Kararlı ve Beta rehberiyle birlikte Tamamlayıcı Eklenti Geliştirme Rehberi bağlantısı eklendi.
+
 ### v2.20.0-beta.15
 
 **Güvenilirlik ve Düzeltmeler**
@@ -345,20 +354,10 @@ Aşağıdaki uzantılar topluluk yazarları tarafından bağımsız olarak geli�
 - Antigravity v2.37 ve v2.38 arayüz güncellemeleri için 13 dil kapsamı tamamlandı; çevrilmemiş giriş yer tutucuları ve Ayarlar gecikmesi düzeltildi (#349, #365, #384).
 - Sembolik bağlantı güvenli kurulum/yükseltme geri alması eklendi (#336), büyük dosya yapıştırma/bırakma ve dikte izinleri düzeltildi (PR #343), giriş ekranında elle hesap kurtarma eklendi (#367) ve SSH uzak hız/bağlam istatistikleri düzeltildi (#373).
 
-### v2.20.0-beta.13
-
-**Beta Özellikleri**
-- Kimlik bilgilerini yüklemeden gizli olmayan ayarlar, CSS temaları, özel sözlükler ve hesap notları için WebDAV eşitlemesinin 1. Aşaması eklendi (PR #331).
-- Model ataması, genel bir varsayılan modelle birlikte birleşik çok sütunlu model ve akıl yürütme düzeyi seçicisine yükseltildi.
-- İsteğe bağlı güvenlik ön denetimi kullanım takibi (#332), özel kenar çubuğu başlık çevirisi istemleri (PR #329) ve 13 dilde ana sayfa selamlama yerelleştirmesi eklendi (PR #333).
-
-**Uyumluluk ve Düzeltmeler**
-- Powertools gezinmesinin ve Çalışanlar grubunun dikey hizalı kalması için Antigravity v2.38.0 kenar çubuğu düzen değişikliklerine uyum sağlandı (#338, #341, #360).
-- Powertools duraklatıldığında yeniden başlatma kilitlenmelerini temizlemek için Sidecar kurtarma düğmesi eklendi (#351), Windows hesap ekleme uyumluluğu düzeltildi (#369), kesilmiş araç çağrıları için tam günlük okuma eklendi (#325) ve yinelenen pano çizimleri giderildi.
-
 <details>
-<summary>Önceki Beta sürümleri (v2.20.0-beta.1 - v2.20.0-beta.12)</summary>
+<summary>Önceki Beta sürümleri (v2.20.0-beta.1 - v2.20.0-beta.13)</summary>
 
+- **v2.20.0-beta.13**: Gizli olmayan ayarlar, temalar, sözlükler ve hesap notları için WebDAV eşitlemesinin 1. Aşaması (PR #331), birleşik çok sütunlu model ve akıl yürütme seçicisi, isteğe bağlı güvenlik ön denetimi takibi (#332), özel başlık çevirisi istemleri (PR #329) ve 13 dilde ana sayfa selamlaması (PR #333) eklendi; Antigravity v2.38.0 kenar çubuğu düzenine uyum sağlandı ve Sidecar kurtarma düğmesi eklendi (#338, #341, #351, #360).
 - **v2.20.0-beta.12**: Kesinti durumunda otomatik geri almalı Windows canlı güncelleme süreç yalıtımı iyileştirildi (#319); Windows kimlik bilgisi yoklamaları ana iş parçacığı dışına alındı (#318); boşta SSH eşitleme trafiği azaltıldı (#324); Genel Bakış'a isteğe bağlı yerel Codex kota rozetleri eklendi (#316); kenar çubuğu izleme grubu yerel boyutlandırma, okunanı koruma ve `/btw` alt satırlarıyla güncellendi (#315, #317, #321); yerleşik `pixel-mascots` CSS tema ön ayarı eklendi (#322).
 - **v2.20.0-beta.11**: Etkin hesap doğrulaması güçlendirildi ve macOS hesap geçişi çıkışa ertelendi (PR #300); kenar çubuğu izleme grubu yerel bağlam menülerine bağlandı (PR #302); Codex alt ajanları için görsel ve geçici kip bayrakları eklendi (#307); uzun sohbet niyet tahmini (#306) ve başlık çevirisi (#304) iyileştirildi.
 - **v2.20.0-beta.10**: Yerleşik CSS temalarındaki koyu kip stil uyumsuzlukları giderildi (#298); çoklu hesap görünümleri canlı giriş e-postasıyla hizalanıp uyuşmazlık uyarıları eklendi (PR #296); salt okunur akış durması algılaması ve 90 saniyelik sessizlik bildirimleri eklendi (#297); Linux X11 çerçevesiz açılır pencere kırpılması düzeltildi (PR #236).

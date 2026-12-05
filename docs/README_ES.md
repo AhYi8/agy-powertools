@@ -2,7 +2,7 @@
   <img src="../assets/logo.svg" width="72" height="72" alt="Logo de Agy Powertools" />
   <h1>Agy Powertools</h1>
   <p><strong>Plugin local de mejoras para Antigravity 2.0</strong></p>
-  <p>13 idiomas de interfaz, estadísticas de contexto y uso, cambio entre varias cuentas, proxy sin TUN, sincronización multidispositivo, soporte para SSH y WSL2</p>
+  <p>13 idiomas de interfaz, estadísticas de contexto y uso, cambio entre varias cuentas, estimación de cuotas, proxy sin TUN, sincronización multidispositivo, soporte para SSH y WSL2, subagentes con modelos de terceros</p>
   <!-- plugin-badges:start -->
   <p>
     <a href="https://github.com/WhiteBr1ck/agy-powertools/releases"><img src="https://img.shields.io/github/v/release/WhiteBr1ck/agy-powertools?label=Release&color=2563eb" height="20" alt="Release" /></a>
@@ -316,6 +316,15 @@ Las extensiones siguientes son mantenidas y publicadas de forma independiente po
 
 ## Registro de cambios
 
+### v2.20.0-beta.16
+
+**Localización y distinción de menús**
+- Se tradujeron en los 13 idiomas de interfaz los elementos del submenú nativo de bifurcación de Antigravity v2.38 (`Fork in Current Folder`, `Fork in New Git Worktree` y sus textos emergentes).
+- Se etiquetaron las acciones de bifurcación propias de Powertools en el menú contextual de la barra lateral y el pie de respuesta como **Bifurcar conversación (Powertools)** y **Bifurcar a nuevo chat (Powertools)** para distinguirlas de las opciones nativas, y se actualizó la descripción en Configuración para señalar la compatibilidad con sesiones con subagentes y la numeración automática de títulos.
+
+**Documentación y notas integradas**
+- Se añadió soporte de notas de versión en tailandés (`docs/README_TH.md`) en **Configuración -> Acerca de**, se renovaron las capturas reales del cliente en las 13 guías de idioma y se añadieron la guía Estable frente a Beta y un enlace a la guía de creación de plugins complementarios.
+
 ### v2.20.0-beta.15
 
 **Fiabilidad y correcciones**
@@ -345,20 +354,10 @@ Las extensiones siguientes son mantenidas y publicadas de forma independiente po
 - Se completó la cobertura en 13 idiomas para los cambios de interfaz de Antigravity v2.37 y v2.38, y se corrigieron textos de marcador sin traducir y lentitud en Configuración (#349, #365, #384).
 - Se añadió reversión segura con enlaces simbólicos al instalar o actualizar (#336), se corrigió el pegado/arrastre de archivos grandes y permisos de dictado (PR #343), se añadió recuperación manual de cuentas en la pantalla de inicio de sesión (#367) y se corrigieron las estadísticas de velocidad y contexto en SSH remoto (#373).
 
-### v2.20.0-beta.13
-
-**Funciones Beta**
-- Se añadió la fase 1 de sincronización WebDAV para ajustes no confidenciales, temas CSS, diccionarios personalizados y notas de cuenta sin subir credenciales (PR #331).
-- Se actualizó la asignación de modelos a un selector unificado multicolumna de modelo y nivel de razonamiento con modelo predeterminado global.
-- Se añadió seguimiento opcional del uso de verificaciones previas de seguridad (#332), prompts personalizados para la traducción de títulos en la barra lateral (PR #329) y localización en 13 idiomas del saludo inicial (PR #333).
-
-**Compatibilidad y correcciones**
-- Se adaptó a los cambios de diseño de la barra lateral de Antigravity v2.38.0 para mantener alineados verticalmente la navegación de Powertools y el grupo En ejecución (#338, #341, #360).
-- Se añadió un botón de recuperación de Sidecar para resolver bloqueos de reinicio cuando Powertools está en pausa (#351), se corrigió la compatibilidad al añadir cuentas en Windows (#369), se leyeron registros completos en llamadas a herramientas truncadas (#325) y se corrigieron renderizados repetidos del panel.
-
 <details>
-<summary>Versiones Beta anteriores (v2.20.0-beta.1 - v2.20.0-beta.12)</summary>
+<summary>Versiones Beta anteriores (v2.20.0-beta.1 - v2.20.0-beta.13)</summary>
 
+- **v2.20.0-beta.13**: Se añadió la fase 1 de sincronización WebDAV para ajustes no confidenciales, temas, diccionarios y notas de cuenta (PR #331), selector unificado multicolumna de modelo y nivel de razonamiento, seguimiento opcional de verificaciones previas de seguridad (#332), prompts personalizados para traducción de títulos (PR #329) y saludos iniciales en 13 idiomas (PR #333); se adaptó el diseño de la barra lateral de Antigravity v2.38.0 y se añadió un botón de recuperación de Sidecar (#338, #341, #351, #360).
 - **v2.20.0-beta.12**: Se mejoró el aislamiento de procesos de la actualización en caliente en Windows con reversión automática ante interrupciones (#319); se movieron las comprobaciones de credenciales de Windows fuera del hilo principal (#318); se redujo el tráfico SSH en reposo (#324); se añadieron insignias locales opcionales de cuota de Codex en Resumen (#316); se actualizó el seguimiento de la barra lateral con tamaño nativo, conservación de leídos y subfilas `/btw` (#315, #317, #321); se añadió el preajuste CSS integrado `pixel-mascots` (#322).
 - **v2.20.0-beta.11**: Se reforzó la verificación de la cuenta activa y se difirió el cambio en macOS hasta cerrar la app (PR #300); se conectó el grupo de seguimiento de la barra lateral a los menús contextuales nativos (PR #302); se añadieron opciones de imagen y modo efímero para subagentes Codex (#307); se mejoraron la predicción en chats largos (#306) y la traducción de títulos (#304).
 - **v2.20.0-beta.10**: Se corrigieron desajustes de estilo en modo oscuro de los temas CSS integrados (#298); se alinearon las vistas multicuenta con el correo de sesión activo y se añadieron avisos de discrepancia (PR #296); se añadió detección en solo lectura de bloqueos de flujo y avisos tras 90 segundos de silencio (#297); se corrigió el recorte de ventanas emergentes sin borde en Linux X11 (PR #236).
