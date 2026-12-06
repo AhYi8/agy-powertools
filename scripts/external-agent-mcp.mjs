@@ -59,7 +59,7 @@ function normalizeWorkerTimeoutMs(raw) {
 
 function fallbackAllocateSessionId(target = '') {
   const kind = parseExternalTarget(target).kind;
-  const prefix = kind === 'codex' || kind === 'claude' ? kind : 'ext';
+  const prefix = kind === 'codex' || kind === 'claude' ? kind : (kind === 'companion' ? 'mod' : 'ext');
   return `${prefix}_${randomBytes(8).toString('hex')}`;
 }
 
@@ -91,6 +91,14 @@ export const TOOLS = [
           type: 'boolean',
           description: 'Optional flag to bypass the cache and force-refresh local Claude Code CLI detection.'
         },
+        includeCompanionCatalog: {
+          type: 'boolean',
+          description: 'Optional flag to probe trusted companion subagent adapters (mod:<adapterId>::<model>) on demand.'
+        },
+        forceCompanionCatalog: {
+          type: 'boolean',
+          description: 'Optional flag to bypass the 60s cache and force-refresh trusted companion subagent adapters.'
+        },
         conversationId: {
           type: 'string',
           description: 'Optional Antigravity conversation ID to filter activeWorkers and recentWorkers to a single session.'
@@ -107,7 +115,7 @@ export const TOOLS = [
       properties: {
         target: {
           type: 'string',
-          description: 'Optional target reference in <providerId>::<model>, codex::default, codex::<exact_slug>, claude::default, or claude::<model> format. Defaults to the user configured externalWorkerTarget.'
+          description: 'Optional target reference in <providerId>::<model>, codex::default, codex::<exact_slug>, claude::default, claude::<model>, mod:<adapterId>::default, or mod:<adapterId>::<model> format. Defaults to the user configured externalWorkerTarget.'
         },
         prompt: {
           type: 'string',
@@ -151,7 +159,7 @@ export const TOOLS = [
       properties: {
         target: {
           type: 'string',
-          description: 'Optional target reference in <providerId>::<model>, codex::default, codex::<exact_slug>, claude::default, or claude::<model> format. Defaults to the user configured externalWorkerTarget.'
+          description: 'Optional target reference in <providerId>::<model>, codex::default, codex::<exact_slug>, claude::default, claude::<model>, mod:<adapterId>::default, or mod:<adapterId>::<model> format. Defaults to the user configured externalWorkerTarget.'
         },
         prompt: {
           type: 'string',
@@ -249,6 +257,7 @@ function sleepWithAbort(ms, signal) {
 
 function inferNativeBackend(target, sessionId) {
   const kind = parseExternalTarget(target).kind;
+  if (kind === 'companion' || String(sessionId || '').startsWith('mod_')) return 'companion';
   if (kind === 'claude' || String(sessionId || '').startsWith('claude_')) return 'claude';
   if (kind === 'codex' || String(sessionId || '').startsWith('codex_')) return 'codex';
   return 'api';
@@ -288,6 +297,9 @@ function buildStillRunningPayload(sessionId, worker = null, job = null) {
     ...(Number.isFinite(worker?.totalAdded) ? { totalAdded: worker.totalAdded } : {}),
     ...(Number.isFinite(worker?.totalRemoved) ? { totalRemoved: worker.totalRemoved } : {}),
     ...(worker?.claudeSessionId && !worker?.ephemeral ? { claudeSessionId: worker.claudeSessionId } : {}),
+    ...(worker?.adapterId ? { adapterId: worker.adapterId } : {}),
+    ...(worker?.adapterModId ? { adapterModId: worker.adapterModId } : {}),
+    ...(worker?.adapterSessionId && !worker?.ephemeral ? { adapterSessionId: worker.adapterSessionId } : {}),
     ...(backend === 'claude' && worker?.ephemeral ? { ephemeral: true, resumable: false } : {}),
     ...(worker?.codexThreadId ? { codexThreadId: worker.codexThreadId } : {}),
     ...(worker?.reasoningEffort ? { reasoningEffort: worker.reasoningEffort } : {}),
@@ -356,6 +368,13 @@ function normalizeDiskSessionResult(sessionId, session = null, worker = null) {
       resumeCommand: session?.resumeCommand || worker?.resumeCommand || ''
     } : backend === 'claude' ? {
       claudeSessionId: (session?.ephemeral || worker?.ephemeral) ? '' : (session?.claudeSessionId || worker?.claudeSessionId || ''),
+      reasoningEffort: diskEffort,
+      ...(session?.ephemeral || worker?.ephemeral ? { ephemeral: true, resumable: false } : {}),
+      resumeCommand: (session?.ephemeral || worker?.ephemeral) ? '' : (session?.resumeCommand || worker?.resumeCommand || '')
+    } : backend === 'companion' ? {
+      adapterId: session?.adapterId || worker?.adapterId || '',
+      adapterModId: session?.adapterModId || worker?.adapterModId || '',
+      adapterSessionId: (session?.ephemeral || worker?.ephemeral) ? '' : (session?.adapterSessionId || worker?.adapterSessionId || ''),
       reasoningEffort: diskEffort,
       ...(session?.ephemeral || worker?.ephemeral ? { ephemeral: true, resumable: false } : {}),
       resumeCommand: (session?.ephemeral || worker?.ephemeral) ? '' : (session?.resumeCommand || worker?.resumeCommand || '')
@@ -763,6 +782,8 @@ export function createExternalAgentMcpServer({
       ...(args.forceCatalog ? { forceCatalog: true } : {}),
       ...(args.includeClaudeCatalog ? { includeClaudeCatalog: true } : {}),
       ...(args.forceClaudeCatalog ? { forceClaudeCatalog: true } : {}),
+      ...(args.includeCompanionCatalog ? { includeCompanionCatalog: true } : {}),
+      ...(args.forceCompanionCatalog ? { forceCompanionCatalog: true } : {}),
       ...(filterConvId ? { conversationId: filterConvId } : {})
     });
     const activeWorkers = Array.isArray(rawList?.activeWorkers)

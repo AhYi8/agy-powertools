@@ -388,7 +388,8 @@ test('Direct-API worker gates disabled setting, executes parallel read-only tool
       externalWorkerEffort: '',
       externalCodexEffort: '',
       externalClaudeEffort: '',
-      externalCodexServiceTier: ''
+      externalCodexServiceTier: '',
+      trustedCompanionAdapters: []
     });
 
     let clock = 2_000_000;
