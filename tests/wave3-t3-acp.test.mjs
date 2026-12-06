@@ -495,10 +495,44 @@ test('Settings unified extraUsageSources group and EventTable T3 pill/filter wor
     assert.ok(ui.find(filtered, 'agy-setting-row-extraUsageSources'), `Search "${query}" must reveal extraUsageSources group`);
   }
 
-  // EventTable renders T3 source pill and filters by T3 cleanly.
+  // EventTable renders source pills and filter options with exact labels (App, CLI, T3 Code, 权限审核).
   const eventsTree = ui.renderEvents();
   const t3Pills = ui.findAll(eventsTree, n => n?.props?.className === 'pt-source-tag' && n?.props?.['data-source'] === 't3');
   assert.equal(t3Pills.length, 1);
-  assert.equal(ui.textOf(t3Pills[0]).trim(), 'T3');
+  assert.equal(ui.textOf(t3Pills[0]).trim(), 'T3 Code');
+  assert.equal(t3Pills[0].props.translate, 'no');
+  const appPills = ui.findAll(eventsTree, n => n?.props?.className === 'pt-source-tag' && n?.props?.['data-source'] === 'app');
+  assert.equal(appPills.length, 1);
+  assert.equal(ui.textOf(appPills[0]).trim(), 'App');
+  assert.equal(appPills[0].props.translate, 'no');
+  const cliPills = ui.findAll(eventsTree, n => n?.props?.className === 'pt-source-tag' && n?.props?.['data-source'] === 'cli');
+  assert.equal(cliPills.length, 1);
+  assert.equal(ui.textOf(cliPills[0]).trim(), 'CLI');
+  assert.equal(cliPills[0].props.translate, 'no');
+
+  const appOpt = ui.find(eventsTree, 'agy-source-filter-app');
+  const cliOpt = ui.find(eventsTree, 'agy-source-filter-cli');
+  const t3Opt = ui.find(eventsTree, 'agy-source-filter-t3');
+  assert.equal(ui.textOf(appOpt).trim(), 'App', 'App source label must stay "App" instead of translating to "应用"');
+  assert.equal(appOpt.props.translate, 'no');
+  assert.equal(ui.textOf(cliOpt).trim(), 'CLI');
+  assert.equal(ui.textOf(t3Opt).trim(), 'T3 Code');
   assert.equal(/[\u00b7\u2022\u2027\u30fb]/.test(ui.textOf(eventsTree)), false);
+
+  // Safety source displays as 权限审核 in zh-CN.
+  const safetyUi = createPanelsContext({
+    dashboard: {
+      requests: [
+        ...dashboard.requests,
+        { id: 'r-safety', conversationId: 'c4', source: 'safety', timestampMs: now - 5_000, model: 'sir_flash_lite', inputTokens: 80, cacheReadTokens: 0, outputTokens: 0, status: 'success', retryErrors: [] }
+      ]
+    },
+    settings: { includeSafetyMonitor: true, includeT3Acp: true }
+  });
+  const safetyEventsTree = safetyUi.renderEvents();
+  const safetyOpt = safetyUi.find(safetyEventsTree, 'agy-source-filter-safety');
+  assert.equal(safetyUi.textOf(safetyOpt).trim(), '权限审核');
+  const safetyPills = safetyUi.findAll(safetyEventsTree, n => n?.props?.className === 'pt-source-tag' && n?.props?.['data-source'] === 'safety');
+  assert.equal(safetyPills.length, 1);
+  assert.equal(safetyUi.textOf(safetyPills[0]).trim(), '权限审核');
 });

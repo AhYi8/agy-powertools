@@ -3458,6 +3458,7 @@ test('safety event and inline model picker strings are localized across the dash
   const catalog = readFileSync('lib/locales/safety-monitor.mjs', 'utf8');
   const keys = [...catalog.slice(0, catalog.indexOf('const translations')).matchAll(/'([^']+)'/g)].map(match => match[1]);
   assert.equal(keys.length, 15);
+  assert.equal(toZhTw('权限审核'), '權限審核');
   assert.equal(toZhTw('安全预检'), '安全預檢');
   assert.equal(toZhTw('未配置模型'), '未配置模型');
   assert.equal(packLanguages.length, 10);
