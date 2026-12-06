@@ -8803,3 +8803,153 @@ test('Issue #393 & hideClaudeQuota: sidebar switcher shows compact reset countdo
     }
   }
 });
+
+test('accountPrivacyMode & Ultra 5x/20x tier persistence: eye toggles mask emails/aliases/notes on left & right and distinguish Ultra 5x vs Ultra 20x', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'agy-privacy-ultra-'));
+  try {
+    const file = join(dir, 'accounts.json');
+    const vault = createFakeVault({ 'gemini:antigravity': 'token-A' });
+    const store = createAccountsStore(file, { vault });
+    store.syncActive({
+      email: 'alpha@example.com',
+      name: 'Alpha User',
+      tier: {
+        id: 'g1-ultra-tier',
+        name: 'Google AI Ultra',
+        upgradeSubscriptionText: 'You are subscribed to the best Google AI plan.'
+      }
+    });
+    const reloaded = createAccountsStore(file, { vault }).list();
+    assert.equal(reloaded.accounts[0].tier.upgradeSubscriptionText, 'You are subscribed to the best Google AI plan.');
+
+    const now = Date.now();
+    const accounts = [
+      {
+        id: 'acct-u20',
+        email: 'baipiaoshisange13@gmail.com',
+        name: '九方辰',
+        alias: '主力大号',
+        note: '项目专用勿动',
+        // Legacy saved Ultra entry without upgradeSubscriptionText — fused live via capabilities.tier!
+        tier: { id: 'g1-ultra-tier', name: 'Google AI Ultra' },
+        syncedAtMs: now - 15_000,
+        groups: [{ displayName: 'Gemini Models', buckets: [{ bucketId: 'gemini-5h', window: '5h', remainingFraction: 0.9, resetTimeMs: now + 3600_000 }] }]
+      },
+      {
+        id: 'acct-u5',
+        email: 'tstarlitf@gmail.com',
+        name: 'tstarlitf',
+        alias: '五倍小号',
+        note: '备用额度池',
+        tier: {
+          id: 'g1-ultra-tier',
+          name: 'Google AI Ultra',
+          upgradeSubscriptionText: 'You can upgrade to a higher Google AI Ultra plan to receive the highest rate limits.',
+          upgradeSubscriptionUri: 'https://one.google.com/explore-plan/gemini-advanced'
+        },
+        syncedAtMs: now - 120_000,
+        groups: [{ displayName: 'Gemini Models', buckets: [{ bucketId: 'gemini-5h', window: '5h', remainingFraction: 0.75, resetTimeMs: now + 3600_000 }] }]
+      }
+    ];
+
+    const liveTier = {
+      id: 'g1-ultra-tier',
+      name: 'Google AI Ultra',
+      upgradeSubscriptionText: 'You are subscribed to the best Google AI plan.'
+    };
+    const ui = createPanelHarness(
+      { activeId: 'acct-u20', accounts },
+      { multiAccount: true, accountViewMode: 'list', accountPrivacyMode: false, language: 'zh-CN' },
+      {
+        account: { groups: accounts[0].groups },
+        capabilities: {
+          email: 'baipiaoshisange13@gmail.com',
+          name: '九方辰',
+          planId: 'g1-ultra-tier',
+          plan: 'Google AI Ultra',
+          tier: liveTier
+        }
+      }
+    );
+
+    // 1. Ultra 20x (fused live) and Ultra 5x (persisted) render distinct labels & filter tabs
+    let swTree = ui.renderSwitcher();
+    ui.find(swTree, 'agy-account-switcher-trigger').props.onClick();
+    swTree = ui.renderSwitcher();
+    assert.ok(ui.collectText(ui.find(swTree, 'agy-account-row-acct-u20')).includes('Ultra 20x'));
+    assert.ok(ui.collectText(ui.find(swTree, 'agy-account-row-acct-u5')).includes('Ultra 5x'));
+
+    let quotasTree = ui.renderQuotas();
+    assert.equal(ui.collectText(ui.find(quotasTree, 'agy-subscription-badge')).trim(), 'Google AI Ultra 20x');
+    const tierTabsText = ui.collectText(ui.find(quotasTree, 'agy-account-tier-tabs'));
+    assert.ok(tierTabsText.includes('Ultra 2'));
+    assert.ok(tierTabsText.includes('Ultra 20x 1'));
+    assert.ok(tierTabsText.includes('Ultra 5x 1'));
+
+    // 2. Left eye button toggles accountPrivacyMode ON -> masks emails, email-derived names, aliases, and notes on both sides
+    const leftEye = ui.find(swTree, 'agy-popover-privacy-toggle');
+    assert.ok(leftEye);
+    assert.equal(leftEye.props['aria-pressed'], false);
+    leftEye.props.onClick();
+
+    swTree = ui.renderSwitcher();
+    assert.equal(ui.find(swTree, 'agy-popover-privacy-toggle').props['aria-pressed'], true);
+    const swFullText = ui.collectText(swTree);
+    assert.equal(swFullText.includes('baipiaoshisange13@gmail.com'), false);
+    assert.equal(swFullText.includes('tstarlitf@gmail.com'), false);
+    assert.equal(swFullText.includes('主力大号'), false);
+    assert.equal(swFullText.includes('五倍小号'), false);
+    assert.ok(swFullText.includes('ba***@gmail.com'));
+    assert.ok(swFullText.includes('ts***@gmail.com'));
+    assert.ok(swFullText.includes('九方辰'), 'Distinct profile display name remains readable');
+    assert.ok(swFullText.includes('ts***'), 'Email-derived fallback display name is masked');
+
+    quotasTree = ui.renderQuotas();
+    const rightEye = ui.find(quotasTree, 'agy-account-privacy-toggle');
+    assert.ok(rightEye);
+    assert.equal(rightEye.props['aria-pressed'], true);
+    const quotasText = ui.collectText(quotasTree);
+    assert.equal(quotasText.includes('baipiaoshisange13@gmail.com'), false);
+    assert.equal(quotasText.includes('tstarlitf@gmail.com'), false);
+    assert.equal(quotasText.includes('主力大号'), false);
+    assert.equal(quotasText.includes('项目专用勿动'), false);
+    assert.equal(quotasText.includes('备用额度池'), false);
+    assert.ok(quotasText.includes('ba***@gmail.com'));
+    assert.ok(quotasText.includes('ts***@gmail.com'));
+    assert.equal(/[\u00b7\u2022\u2027\u30fb]/u.test(quotasText), false);
+    // Ensure tooltips do not leak raw alias/note/email when masked
+    const notePill = ui.find(quotasTree, 'agy-account-note-pill-acct-u20');
+    assert.equal(String(notePill.props['data-pt-tip'] || '').includes('项目专用勿动'), false);
+    for (const aliasNode of ui.findAll(quotasTree, n => n.props?.['data-testid'] === 'agy-account-alias-tag')) {
+      assert.equal(aliasNode.props['data-pt-tip'], undefined);
+    }
+
+    // 3. Right eye button toggles accountPrivacyMode back OFF -> restores emails and notes
+    rightEye.props.onClick();
+    quotasTree = ui.renderQuotas();
+    assert.equal(ui.find(quotasTree, 'agy-account-privacy-toggle').props['aria-pressed'], false);
+    const restoredText = ui.collectText(quotasTree);
+    assert.ok(restoredText.includes('baipiaoshisange13@gmail.com'));
+    assert.ok(restoredText.includes('主力大号'));
+    assert.ok(restoredText.includes('项目专用勿动'));
+
+    // 4. Locale pack coverage for new privacy keys
+    const privacyKeys = [
+      'Mask emails and notes',
+      'Show emails and notes',
+      'Privacy masking mode',
+      'Mask account emails, aliases, and notes across account switchers, quota views, and filters.'
+    ];
+    for (const lang of SUPPORTED_LANGUAGES) {
+      if (lang === 'en' || lang === 'zh-CN' || lang === 'zh-TW') continue;
+      const pack = getLocalePack(lang);
+      for (const key of privacyKeys) {
+        const val = pack?.uiEntries?.[key];
+        assert.ok(typeof val === 'string' && val.trim().length > 0, `Missing ${lang} translation for ${key}`);
+        assert.equal(/[\u00b7\u2022\u2027\u30fb]/.test(val), false, `Forbidden dot in ${lang}: ${val}`);
+      }
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

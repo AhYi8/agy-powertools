@@ -134,6 +134,18 @@ test('membership style uses explicit native tier identity and never guesses Ultr
  assert.equal(subscriptionIdentity({id:'g1-ultra-20x-tier'}).label,'Google AI Ultra 20x');
  assert.equal(subscriptionIdentity({name:'Google AI Ultra',description:'20 TB storage'}).multiplier,null);
  assert.equal(subscriptionIdentity({name:'Google AI Ultra (20x)'}).multiplier,20);assert.equal(subscriptionIdentity({}).family,'unknown');
+ assert.deepEqual(
+  subscriptionIdentity({name:'Google AI Ultra',id:'g1-ultra-tier',upgradeSubscriptionText:'You are subscribed to the best Google AI plan.'}),
+  {family:'ultra',multiplier:20,style:'ultra20',label:'Google AI Ultra 20x',id:'g1-ultra-tier'}
+ );
+ assert.deepEqual(
+  subscriptionIdentity({name:'Google AI Ultra',id:'g1-ultra-tier',upgradeSubscriptionText:'You can upgrade to a higher Google AI Ultra plan to receive the highest rate limits.',upgradeSubscriptionUri:'https://one.google.com/explore-plan/gemini-advanced'}),
+  {family:'ultra',multiplier:5,style:'ultra5',label:'Google AI Ultra 5x',id:'g1-ultra-tier'}
+ );
+ assert.deepEqual(
+  subscriptionIdentity({name:'Google AI Ultra',id:'g1-ultra-lite-tier'}),
+  {family:'ultra',multiplier:5,style:'ultra5',label:'Google AI Ultra 5x',id:'g1-ultra-lite-tier'}
+ );
 });
 
 test('empty custom dates do not start at the Unix epoch and reversed dates are inclusive',()=>{
