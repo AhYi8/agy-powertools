@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { runInNewContext } from 'node:vm';
-import { CDP_REPLY_CHUNK_CHARS, pricedSession, sendHostReply, startNativeIntegration } from '../lib/native-host.mjs';
+import { CDP_REPLY_CHUNK_CHARS, STATE_RECENT_SPEED_LIMIT, compactStateForRenderer, pricedSession, sendHostReply, startNativeIntegration } from '../lib/native-host.mjs';
 
 import { DEFAULT_SETTINGS } from '../lib/settings.mjs';
 
@@ -973,4 +973,175 @@ test('dashboard RPC skips retransmitting row arrays when knownDataVersion matche
   assert.notEqual(updated.dataVersion, forced.dataVersion);
   assert.equal(updated.unchanged, undefined);
   assert.equal(updated.requests.length, 2);
+});
+
+test('compactStateForRenderer strips turn tool payloads, bounds recent speed requests with true 1-based indices and cache hit fields, and summarizes retries', () => {
+  const requests = Array.from({ length: 25 }, (_, i) => ({
+    id: `req-${i + 1}`,
+    model: 'Gemini 4 Neon (High)',
+    timestampMs: 1_796_000_000_000 + i * 1000,
+    inputTokens: 1000 + i * 10,
+    cacheReadTokens: 4000 + i * 20,
+    cacheHitPercent: 80,
+    outputTokens: 100 + i,
+    thinkingTokens: 10,
+    ttftMs: 500,
+    tps: i === 24 ? 0 : 40 + i,
+    tpsMode: 'stream',
+    tpsDurationMs: 2500,
+    durationMs: 3000,
+    ...(i === 2 ? { kind: 'compaction', role: 'compaction' } : {}),
+    ...(i === 1 ? { retries: 2, retryErrors: ['stream idle timeout', '503 overloaded'] } : {}),
+    ...(i === 10 ? { retries: 1, retryErrors: ['stream reading error: unexpected EOF'] } : {})
+  }));
+  const payload = {
+    conversationId: 'conv-compact',
+    turns: [{
+      turnNumber: 1,
+      stepIndexStart: 0,
+      stepIndexEnd: 10,
+      toolCalls: [{ id: 't1', outputPreview: 'A'.repeat(1600) }, { id: 't2', outputPreview: 'B'.repeat(1600) }],
+      toolGroups: [{ groupKey: 'commands', groupLabel: '命令', items: [{ id: 't1', outputPreview: 'A'.repeat(1600) }] }]
+    }],
+    requests
+  };
+  const compact = compactStateForRenderer(payload);
+  assert.equal(compact.turns[0].toolCallCount, 2);
+  assert.equal(Object.hasOwn(compact.turns[0], 'toolCalls'), false);
+  assert.equal(Object.hasOwn(compact.turns[0], 'toolGroups'), false);
+
+  assert.equal(compact.requests.length, STATE_RECENT_SPEED_LIMIT);
+  assert.equal(compact.requests[0].requestIndex, 11);
+  assert.equal(compact.requests.at(-1).requestIndex, 24);
+  assert.equal(compact.requests.at(-1).cacheHitPercent, 80);
+  assert.equal(compact.requests.at(-1).inputTokens, 1230);
+  assert.equal(compact.requests.at(-1).cacheReadTokens, 4460);
+  assert.deepEqual(compact.requestSummary, {
+    totalCount: 25,
+    retryTotal: 3,
+    streamStallCount: 2,
+    latestRetrySamples: ['stream reading error: unexpected EOF', '503 overloaded', 'stream idle timeout'],
+    lastRequestId: 'req-25',
+    lastRequestTimestampMs: 1_796_000_024_000,
+    lastRequestCacheHitPercent: 80,
+    lastRequestInputTokens: 1240,
+    lastRequestCacheReadTokens: 4480
+  });
+  assert.deepEqual(compactStateForRenderer(compact), compact, 'compactStateForRenderer must be idempotent');
+
+  const withNullTimestamp = compactStateForRenderer({
+    conversationId: 'conv-null-ts',
+    requests: [
+      { id: 'r-null-1', model: 'Gemini 4 Neon', timestampMs: null, inputTokens: 0, cacheReadTokens: 0, cacheHitPercent: 0, outputTokens: null, tps: 50, tpsDurationMs: 1000 },
+      { id: 'r-null-2', model: 'Gemini 4 Neon', timestampMs: null, outputTokens: 0, tps: 0, error: 'stream idle timeout' }
+    ]
+  });
+  assert.equal(Object.hasOwn(withNullTimestamp, 'turns'), false, 'omitted turns must stay omitted');
+  assert.equal(withNullTimestamp.requests.length, 1);
+  assert.equal(Object.hasOwn(withNullTimestamp.requests[0], 'timestampMs'), false, 'null timestampMs must not be coerced to 0');
+  assert.equal(Object.hasOwn(withNullTimestamp.requests[0], 'outputTokens'), false, 'null outputTokens must not be coerced to 0');
+  assert.equal(withNullTimestamp.requests[0].cacheHitPercent, 0);
+  assert.equal(withNullTimestamp.requests[0].inputTokens, 0);
+  assert.equal(withNullTimestamp.requestSummary.lastRequestTimestampMs, null);
+  assert.equal(withNullTimestamp.requestSummary.streamStallCount, 1);
+});
+
+test('startNativeIntegration compacts state RPC replies and serves turn.toolDetails on demand for local and SSH windows', async t => {
+  const appDataDir = mkdtempSync(join(tmpdir(), 'agy-host-turn-tools-'));
+  const previous = process.env.ANTIGRAVITY_APP_DATA_DIR;
+  process.env.ANTIGRAVITY_APP_DATA_DIR = appDataDir;
+  t.after(() => {
+    if (previous === undefined) delete process.env.ANTIGRAVITY_APP_DATA_DIR;
+    else process.env.ANTIGRAVITY_APP_DATA_DIR = previous;
+    rmSync(appDataDir, { recursive: true, force: true });
+  });
+
+  const cid = 'conv-lazy-tools';
+  const logs = join(appDataDir, 'brain', cid, '.system_generated', 'logs');
+  mkdirSync(logs, { recursive: true });
+  writeFileSync(join(logs, 'transcript.jsonl'), [
+    JSON.stringify({ step_index: 0, type: 'USER_INPUT', created_at: '2026-12-06T10:00:00Z', content: 'Check files' }),
+    JSON.stringify({ step_index: 1, type: 'PLANNER_RESPONSE', created_at: '2026-12-06T10:00:01Z', content: '', tool_calls: [{ name: 'read_file', args: { Path: '/repo/README.md' } }] }),
+    JSON.stringify({ step_index: 2, type: 'GENERIC', content: 'Created At: 2026-12-06T10:00:01Z\nCompleted At: 2026-12-06T10:00:02Z\nreadme text' }),
+    JSON.stringify({ step_index: 3, type: 'PLANNER_RESPONSE', created_at: '2026-12-06T10:00:03Z', content: 'Done' })
+  ].join('\n') + '\n');
+
+  const { rpc } = await startHost(t, {
+    evaluateProbe: () => ({ result: { value: { isHub: true } } }),
+    options: {
+      parseSessionData: (id, opts) => ({
+        conversationId: id,
+        turns: [{
+          turnNumber: 1, stepIndexStart: 0, stepIndexEnd: 3, status: 'complete',
+          toolCallCount: 1,
+          toolCalls: opts?.includeToolDetails === false ? [] : [{ id: 't1' }],
+          toolGroups: opts?.includeToolDetails === false ? [] : [{ groupKey: 'reads', items: [{ id: 't1' }] }]
+        }],
+        requests: [],
+        errors: []
+      })
+    }
+  });
+
+  const stateRes = await rpc('state', undefined, { conversationId: cid });
+  assert.equal(stateRes.turns[0].toolCallCount, 1);
+  assert.equal(Object.hasOwn(stateRes.turns[0], 'toolCalls'), false);
+  assert.equal(Object.hasOwn(stateRes.turns[0], 'toolGroups'), false);
+  assert.equal(stateRes.requestSummary.totalCount, 0);
+
+  const details = await rpc('turn.toolDetails', undefined, { conversationId: cid, stepIndexStart: 0 });
+  assert.equal(details.ok, true);
+  assert.equal(details.toolCount, 1);
+  assert.equal(details.toolGroups.length, 1);
+  assert.equal(details.toolGroups[0].groupKey, 'reads');
+  assert.match(details.toolGroups[0].items[0].outputPreview, /readme text/);
+
+  const badId = await rpc('turn.toolDetails', undefined, { conversationId: '../bad', stepIndexStart: 0 });
+  assert.match(badId.error, /无效的会话 ID/);
+  const badStep = await rpc('turn.toolDetails', undefined, { conversationId: cid, stepIndexStart: -5 });
+  assert.match(badStep.error, /无效的轮次起始索引/);
+  const nullStep = await rpc('turn.toolDetails', undefined, { conversationId: cid, stepIndexStart: null });
+  assert.match(nullStep.error, /无效的轮次起始索引/);
+  const emptyStep = await rpc('turn.toolDetails', undefined, { conversationId: cid, stepIndexStart: '' });
+  assert.match(emptyStep.error, /无效的轮次起始索引/);
+  const boolStep = await rpc('turn.toolDetails', undefined, { conversationId: cid, stepIndexStart: false });
+  assert.match(boolStep.error, /无效的轮次起始索引/);
+  const floatStep = await rpc('turn.toolDetails', undefined, { conversationId: cid, stepIndexStart: 1.5 });
+  assert.match(floatStep.error, /无效的轮次起始索引/);
+
+  const remoteCalls = [];
+  const remoteStateCalls = [];
+  const { rpc: sshRpc } = await startHost(t, {
+    evaluateProbe: () => ({ result: { value: { isHub: true, sshKind: 'ssh', sshHost: 'dev-box' } } }),
+    options: {
+      remoteTelemetry: {
+        resolveConnection: host => ({ host, configFile: '' }),
+        async state(host, params) {
+          remoteStateCalls.push({ host, params });
+          return {
+            rev: 'rev-1',
+            conversationId: params.conversationId,
+            turns: [{ turnNumber: 1, stepIndexStart: 0, stepIndexEnd: 3, status: 'complete', toolCallCount: 1, toolCalls: [], toolGroups: [] }],
+            requests: [{ id: 'ssh-r1', model: 'Gemini 4 Neon', timestampMs: 1_796_000_000_000, inputTokens: 100, cacheReadTokens: 400, outputTokens: 50, tps: 80, tpsDurationMs: 625 }],
+            errors: []
+          };
+        },
+        async turnToolDetails(host, params) {
+          remoteCalls.push({ host, params });
+          return { ok: true, conversationId: params.conversationId, stepIndexStart: params.stepIndexStart, toolCount: 2, toolGroups: [{ groupKey: 'commands', groupLabel: '命令', items: [] }] };
+        },
+        async close() {}
+      }
+    }
+  });
+  const sshState = await sshRpc('state', undefined, { conversationId: cid });
+  assert.equal(remoteStateCalls.length, 1);
+  assert.equal(remoteStateCalls[0].params.includeToolDetails, false);
+  assert.equal(sshState.turns[0].toolCallCount, 1);
+  assert.equal(Object.hasOwn(sshState.turns[0], 'toolCalls'), false);
+  assert.equal(sshState.requestSummary.totalCount, 1);
+
+  const sshDetails = await sshRpc('turn.toolDetails', undefined, { conversationId: cid, stepIndexStart: 0 });
+  assert.equal(sshDetails.toolCount, 2);
+  assert.deepEqual(remoteCalls, [{ host: { host: 'dev-box', configFile: '' }, params: { conversationId: cid, stepIndexStart: 0 } }]);
 });
