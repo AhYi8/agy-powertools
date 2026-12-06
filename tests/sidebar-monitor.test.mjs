@@ -1100,11 +1100,16 @@ test('sidebar monitor decorates running rows with flowing beam, hides only 4-dot
   assert.match(css, /data-agy-sb-palette="quota"\]\[data-agy-sb-quota-tone="warning"\]/);
   assert.match(css, /data-agy-sb-palette="quota"\]\[data-agy-sb-quota-tone="critical"\]/);
   assert.match(css, /\.pt-run-list\{[^}]*padding:1px 0 2px;/);
-  for (const [part, size] of Object.entries({ title: 14, meta: 12, toggle: 13, count: 11, badge: 11 })) {
+  assert.doesNotMatch(css, /\.pt-run-group\{[^}]*border-(?:top|bottom):/);
+  assert.match(css, /\.pt-run-title\{[^}]*font-size:var\(--pt-run-title-size,13px\);/);
+  assert.match(css, /\.pt-run-title\{[^}]*color:var\(--pt-run-title-color,var\(--secondary-foreground,var\(--foreground\)\)\);/);
+  assert.match(css, /\.pt-run-toggle\{[^}]*font-size:var\(--pt-run-head-size,12px\);/);
+  for (const [part, size] of Object.entries({ meta: 12, count: 11, badge: 11 })) {
     assert.match(css, new RegExp(`\\.pt-run-${part}\\{[^}]*font-size:${size}px;`));
   }
   assert.match(css, /\.pt-run-title\{[^}]*text-overflow:ellipsis;[^}]*white-space:nowrap;/);
-  assert.match(css, /\.pt-run-item\{[^}]*padding:6px 8px;/);
+  assert.match(css, /\.pt-run-item\{[^}]*padding:5px var\(--pt-run-pad-x,8px\);/);
+  assert.match(css, /\.pt-run-resize-bar\{[^}]*opacity:0;/);
   // Must NEVER override position on native sidebar children (breaks Antigravity's absolute inset-0 row link)
   assert.doesNotMatch(css, /:not\(\.agy-sb-beam-layer\)\{[^}]*position:relative/);
   assert.doesNotMatch(css, /conic-gradient|offset-path|pt-run-head-dot|pt-run-pause-btn/);
@@ -3100,4 +3105,93 @@ test('side question completion fades normally with both retention settings off',
   state.running = [];
   assert.equal(monitor.RunningGroup(), null);
   monitor.dispose();
+});
+
+test('Issue #416: RunningGroup places chevron after title and syncs native sidebar typography/padding via computed styles', () => {
+  const cssVars = new Map();
+  const titleSpan = {
+    tagName: 'SPAN',
+    className: 'truncate',
+    closest: () => null
+  };
+  const nativeRow = {
+    getAttribute: () => null,
+    querySelector: () => null,
+    querySelectorAll: sel => (sel === 'span.truncate' ? [titleSpan] : []),
+    contains: el => el === titleSpan
+  };
+  const navAnchor = { tagName: 'A' };
+  const sectionBtn = {
+    tagName: 'BUTTON',
+    textContent: '会话',
+    closest: () => null
+  };
+  const navRoot = {
+    querySelectorAll: sel => (sel === 'button[aria-expanded]' ? [sectionBtn] : [])
+  };
+  const styles = new Map([
+    [titleSpan, { fontSize: '13.5px', fontWeight: '400', lineHeight: '18px', color: 'rgb(161, 161, 170)' }],
+    [navAnchor, { paddingLeft: '10px' }],
+    [sectionBtn, { fontSize: '12px', fontWeight: '500', color: 'rgb(113, 113, 122)' }]
+  ]);
+  const doc = {
+    documentElement: {
+      setAttribute() {},
+      removeAttribute() {},
+      style: {
+        setProperty(k, v) { cssVars.set(k, v); },
+        removeProperty(k) { cssVars.delete(k); }
+      }
+    },
+    head: { append() {} },
+    body: { append() {} },
+    createElement: () => ({ dataset: {}, textContent: '', remove() {} }),
+    querySelector: sel => {
+      if (sel.includes('sidebar-navigation-items')) return navAnchor;
+      if (sel.includes('aria-label="Sidebar"')) return navRoot;
+      return null;
+    },
+    querySelectorAll: sel => (sel === '[data-testid="conversation-row-sidebar"]' ? [nativeRow] : [])
+  };
+  const context = vm.createContext({
+    React: {
+      createElement: (type, props, ...children) => ({ type, props: props || {}, children: children.flat() }),
+      useState: init => [typeof init === 'function' ? init() : init, () => {}],
+      useSyncExternalStore: (_, get) => get()
+    },
+    console, setTimeout, clearTimeout,
+    window: { getComputedStyle: el => styles.get(el) || {} }
+  });
+  vm.runInContext(monitorSrc, context);
+  const monitor = context.__agySidebarMonitor({
+    document: doc,
+    window: context.window,
+    options: () => ({ enabled: true, sidebarRunningGroup: true, language: 'zh-CN' }),
+    adapter: {
+      runningConversations: () => [{ id: 'c-1', title: 'Alpha', status: 'running' }],
+      unreadConversations: () => []
+    },
+    currentId: () => 'other',
+    icon: (name, size, extra) => ({ type: 'icon', props: { name, size, ...(extra || {}) }, children: [] })
+  });
+  monitor.sync(true);
+  assert.equal(cssVars.get('--pt-run-title-size'), '13.5px');
+  assert.equal(cssVars.get('--pt-run-title-weight'), '400');
+  assert.equal(cssVars.get('--pt-run-title-lh'), '18px');
+  assert.equal(cssVars.get('--pt-run-title-color'), 'rgb(161, 161, 170)');
+  assert.equal(cssVars.get('--pt-run-pad-x'), '10px');
+  assert.equal(cssVars.get('--pt-run-head-size'), '12px');
+  assert.equal(cssVars.get('--pt-run-head-weight'), '500');
+  assert.equal(cssVars.get('--pt-run-head-color'), 'rgb(113, 113, 122)');
+
+  const tree = monitor.RunningGroup();
+  const toggle = collectNodes(tree).find(n => n.props?.['data-testid'] === 'agy-sidebar-running-toggle');
+  assert.ok(toggle);
+  const children = toggle.children.filter(Boolean);
+  assert.equal(children[0].props.className, 'truncate', 'group title must precede chevron like native sidebar sections');
+  assert.equal(children[1].props.className, 'pt-run-chev', 'chevron must sit immediately to the right of the group title');
+  assert.equal(children[2].props.className, 'pt-run-count');
+
+  monitor.dispose();
+  assert.equal(cssVars.size, 0, 'dispose must clean up all synced --pt-run-* CSS variables');
 });
