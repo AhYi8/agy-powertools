@@ -316,6 +316,21 @@ Les extensions ci-dessous sont maintenues et publiées indépendamment par des a
 
 ## Historique des versions
 
+### v2.20.0-beta.18
+
+**Corrections**
+- **overview** Correction du crash d’ordre des Hooks React (erreur `#310`, écran blanc) au démarrage à froid dans Aperçu et Utilisation par projet introduit dans `v2.20.0-beta.17` (#412, PR #410, PR #419)
+- **subagents** Correction de la boucle d’éviction du cache de signatures au-delà de 400 sous-agents et de la saturation du cache Sidecar dans les longues conversations Swarm (PR #411)
+- **accounts** Mise en quarantaine automatique des emplacements d’identifiants mélangés après un changement différé, rejet des conflits e-mail/JWT et libellé clarifié en **Utiliser le compte actuel** (#405)
+- **progress** Nettoyage des états `running` périmés après redémarrage et marquage sur disque des tours bloquants `notify_user` terminés (#389)
+- **i18n** Priorité donnée à `custom-i18n.json` sur les entrées chinoises intégrées et affinage des termes Git (`Local Checkout`, `Worktree`, `Diff`) (#409)
+
+**Améliorations UI**
+- **sidebar** Alignement de la typographie, des couleurs, des marges internes, du chevron à droite et de l’espacement sans bordure du groupe Non lus / En cours avec la barre latérale native (#416)
+- **progress** Repli par défaut de la trace d’outils dans la carte de progression même sans liste de tâches, dépliable au clic (PR #415)
+- **composer** Suppression des largeurs maximales fixes de la barre Git au-dessus de la saisie avec passage à un retour à la ligne natif `flex-wrap` (PR #414)
+- **events** Conservation exacte des libellés de source `App`, `CLI` et `T3 Code` dans Aperçu et Événements de requête
+
 ### v2.20.0-beta.17
 
 **Nouveautés**
@@ -338,22 +353,10 @@ Les extensions ci-dessous sont maintenues et publiées indépendamment par des a
 **Documentation et notes de version intégrées**
 - Ajout de la prise en charge des notes de version en thaï (`docs/README_TH.md`) dans **Paramètres -> À propos**, actualisation des captures d'écran réelles dans les 13 guides linguistiques et ajout d'un guide Stable vs Bêta ainsi que d'un lien vers le guide de création d'extensions compagnes.
 
-### v2.20.0-beta.15
-
-**Fiabilité et correctifs**
-- Modification du mode de démarrage du processus d'arrière-plan de mise à jour intégrée sous Windows afin de réduire les faux positifs antivirus (#382, #396).
-- Correction des erreurs de désinstallation sous Windows lorsqu'un terminal ou processus verrouille le dossier du plugin : le désinstalleur quitte d'abord le dossier, supprime les inscriptions avant d'effacer les fichiers et liste clairement les éléments encore verrouillés.
-- Correction de l'échec silencieux d'**Ouvrir avec >** sous Windows lors du lancement de VS Code ou d'autres éditeurs Electron (#394).
-- Remplacement de l'interrogation périodique dans la traduction automatique des titres de la barre latérale par des déclencheurs d'événements de fichier et de session pour corriger la charge CPU au repos (#388) ; ajout de transferts par blocs et d'omissions des données inchangées pour garder le tableau de bord réactif sur les historiques très volumineux (#387, PR #386).
-- Restauration des infobulles au survol sur la barre de plan native lorsque les mises en page étroites ou un panneau Aperçu ouvert masquent les cartes de survol intégrées (#390).
-
-**Fonctionnalités et améliorations**
-- Ajout de comptes à rebours de réinitialisation compacts sous chaque barre dans le sélecteur rapide de compte de la barre latérale et alignement des horodatages hors ligne sur la ligne d'adresse e-mail (#393) ; ajout d'un interrupteur **Masquer le quota Claude / GPT** et d'un bouton icône rapide pour afficher côte à côte les quotas Gemini 5 heures et hebdomadaire dans les vues multi-compte.
-- Ajout de l'observation des modèles de réponse effectifs et des variantes de routage dans les statistiques de session, métadonnées de tour, cartes de sous-agents et Événements de requête dans les 13 langues (PR #391).
-
 <details>
-<summary>Versions Bêta précédentes (v2.20.0-beta.1 - v2.20.0-beta.14)</summary>
+<summary>Versions Bêta précédentes (v2.20.0-beta.1 - v2.20.0-beta.15)</summary>
 
+- **v2.20.0-beta.15** : lanceur batch statique pour la mise à jour Windows afin de limiter les faux positifs antivirus (#382, #396) ; corrections de désinstallation Windows et d’**Ouvrir avec** (#394) ; réduction du CPU inactif de traduction de titres (#388), transferts par blocs (#387), infobulles de plan restaurées (#390), comptes à rebours rapides, masquage du quota Claude / GPT (#393) et suivi des variantes de routage en 13 langues (PR #391).
 - **v2.20.0-beta.14** : Désactivation par défaut des rapports d'étape, de la recherche parallèle et des limites de contexte pour les nouvelles installations ; ajout de Claude Code CLI (PR #372), de la barre Git (PR #380), de T3 Code ACP (PR #335), des instantanés de quota hors ligne (#375), du répertoire d'extensions compagnes et de l'export Markdown (#336, PR #343, #367, #373).
 - **v2.20.0-beta.13** : ajout de la phase 1 de synchronisation WebDAV pour les paramètres non sensibles, thèmes, dictionnaires et notes de compte (PR #331), sélecteur unifié multicolonne de modèle et de niveau de raisonnement, suivi optionnel des pré-contrôles de sécurité (#332), prompts personnalisés de traduction de titres (PR #329) et accueil en 13 langues (PR #333) ; adaptation à la barre latérale d'Antigravity v2.38.0 et ajout d'un bouton de récupération Sidecar (#338, #341, #351, #360).
 - **v2.20.0-beta.12** : amélioration de l'isolation du processus de mise à jour à chaud sous Windows avec restauration automatique en cas d'interruption (#319) ; déplacement des sondes d'identifiants Windows hors du thread principal (#318) ; réduction du trafic SSH inactif (#324) ; ajout de badges locaux optionnels de quota Codex dans Aperçu (#316) ; mise à jour du suivi dans la barre latérale avec taille native, conservation des éléments lus et sous-lignes `/btw` (#315, #317, #321) ; ajout du préréglage CSS intégré `pixel-mascots` (#322).

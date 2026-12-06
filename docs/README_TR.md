@@ -316,6 +316,21 @@ Aşağıdaki uzantılar topluluk yazarları tarafından bağımsız olarak geli�
 
 ## Sürüm Notları
 
+### v2.20.0-beta.18
+
+**Hata Düzeltmeleri**
+- **overview** `v2.20.0-beta.17` sürümünde soğuk başlangıçta Genel Bakış ve Proje Kullanımı ekranlarında oluşan React Hooks sırası çökmesi (`#310` boş ekran) düzeltildi (#412, PR #410, PR #419)
+- **subagents** 400’den fazla alt ajan içeren uzun Swarm sohbetlerinde imza önbelleği kendi kendini silme döngüsü ve Sidecar önbellek yükü giderildi (PR #411)
+- **accounts** Ertelenmiş hesap geçişi sonrası farklı hesaba giriş yapan kimlik yuvaları otomatik karantinaya alındı, dış e-posta/JWT çakışmaları reddedildi ve düğme **Mevcut hesabı kullan** olarak netleştirildi (#405)
+- **progress** Yeniden başlatma sonrası takılı kalan `running` durumları temizlendi ve tamamlanan engelleyici `notify_user` turları diskte tamamlandı olarak işaretlendi (#389)
+- **i18n** `custom-i18n.json` dosyasının yerleşik Çince girdileri geçersiz kılması sağlandı ve `Local Checkout` / `Worktree` / `Diff` Git terimleri iyileştirildi (#409)
+
+**Arayüz ve Deneyim İyileştirmeleri**
+- **sidebar** Kenar çubuğundaki Okunmamış / Çalışıyor grubunun yazı tipi, renk, yatay boşluk, sağ ok yönü ve çerçevesiz görünümü yerel kenar çubuğuyla uyumlu hale getirildi (#416)
+- **progress** Görev listesi olmasa bile ilerleme kartındaki araç çağrısı izi varsayılan olarak daraltıldı ve tıklayınca açılabilir yapıldı (PR #415)
+- **composer** Girdi üstündeki Git çubuğunun sabit kırpma genişlikleri kaldırılarak yerel `flex-wrap` düzeni uygulandı (PR #414)
+- **events** Genel Bakış ve İstek Olayları kaynak etiketleri `App`, `CLI` ve `T3 Code` biçiminde çevrilmeden korundu
+
 ### v2.20.0-beta.17
 
 **Yeni Özellikler**
@@ -338,22 +353,10 @@ Aşağıdaki uzantılar topluluk yazarları tarafından bağımsız olarak geli�
 **Belgeler ve Uygulama İçi Sürüm Notları**
 - **Ayarlar -> Hakkında** bölümüne Tayca (`docs/README_TH.md`) yerelleştirilmiş sürüm notları desteği eklendi, tüm 13 dil rehberindeki gerçek istemci ekran görüntüleri yenilendi ve Kararlı ve Beta rehberiyle birlikte Tamamlayıcı Eklenti Geliştirme Rehberi bağlantısı eklendi.
 
-### v2.20.0-beta.15
-
-**Güvenilirlik ve Düzeltmeler**
-- Antivirüs yanlış pozitiflerini azaltmak için Windows uygulama içi güncelleyicinin arka plan çalışanını başlatma biçimi değiştirildi (#382, #396).
-- Bir terminal veya süreç eklenti klasörünü tuttuğunda oluşan Windows kaldırma hataları giderildi: kaldırıcı artık önce klasörden çıkar, dosyaları silmeden önce kayıtları temizler ve kilitli kalan öğeleri açıkça listeler.
-- Windows'ta VS Code veya diğer Electron düzenleyicilerini başlatırken **Birlikte aç >** seçeneğinin sessizce başarısız olması düzeltildi (#394).
-- Yüksek boşta CPU kullanımını gidermek için kenar çubuğu başlık otomatik çevirisindeki periyodik yoklama, dosya ve oturum olay tetikleyicileriyle değiştirildi (#388); çok büyük geçmişlerde kullanım panosunun akıcı kalması için parçalı aktarım ve değişmeyen veriyi atlama eklendi (#387, PR #386).
-- Dar düzenler veya açık bir Genel Bakış paneli yerleşik kartları gizlediğinde yerel sohbet taslağı çubuğundaki fare üzeri ipuçları geri getirildi (#390).
-
-**Özellikler ve İyileştirmeler**
-- Kenar çubuğu Hızlı Hesap Değiştirici'de her çubuğun altına kompakt sıfırlama geri sayımları eklendi ve çevrimdışı zaman damgaları e-posta satırıyla hizalandı (#393); çoklu hesap görünümlerinin Gemini 5 saatlik ve haftalık kotalarını yan yana gösterebilmesi için **Claude / GPT kotasını gizle** anahtarı ve hızlı simge düğmesi eklendi.
-- Tüm 13 dilde oturum istatistikleri, tur üst verileri, alt ajan kartları ve İstek Olayları genelinde gerçek yanıt modellerinin ve yönlendirme varyantlarının gözlemlenmesi eklendi (PR #391).
-
 <details>
-<summary>Önceki Beta sürümleri (v2.20.0-beta.1 - v2.20.0-beta.14)</summary>
+<summary>Önceki Beta sürümleri (v2.20.0-beta.1 - v2.20.0-beta.15)</summary>
 
+- **v2.20.0-beta.15**: Antivirüs yanlış uyarılarını azaltmak için Windows güncellemesinde statik toplu iş başlatıcı (#382, #396); kilitli klasör kaldırma ve Electron **Birlikte aç** düzeltmeleri (#394); başlık çevirisinde boşta CPU azaltımı (#388), parçalı veri aktarımı (#387), taslak ipuçları geri getirildi (#390), hızlı geçiş geri sayımları, Claude / GPT kotasını gizleme (#393) ve 13 dilde yönlendirme varyantı takibi (PR #391).
 - **v2.20.0-beta.14**: Yeni kurulumlarda aşama bildirimleri, paralel arama ve bağlam sınırı varsayılan olarak kapatıldı; yerel Claude Code CLI (PR #372), Git dal çubuğu (PR #380), T3 Code ACP (PR #335), çevrimdışı kota anlık görüntüleri (#375), eşlikçi dizini ve Markdown dışa aktarımı eklendi (#336, PR #343, #367, #373).
 - **v2.20.0-beta.13**: Gizli olmayan ayarlar, temalar, sözlükler ve hesap notları için WebDAV eşitlemesinin 1. Aşaması (PR #331), birleşik çok sütunlu model ve akıl yürütme seçicisi, isteğe bağlı güvenlik ön denetimi takibi (#332), özel başlık çevirisi istemleri (PR #329) ve 13 dilde ana sayfa selamlaması (PR #333) eklendi; Antigravity v2.38.0 kenar çubuğu düzenine uyum sağlandı ve Sidecar kurtarma düğmesi eklendi (#338, #341, #351, #360).
 - **v2.20.0-beta.12**: Kesinti durumunda otomatik geri almalı Windows canlı güncelleme süreç yalıtımı iyileştirildi (#319); Windows kimlik bilgisi yoklamaları ana iş parçacığı dışına alındı (#318); boşta SSH eşitleme trafiği azaltıldı (#324); Genel Bakış'a isteğe bağlı yerel Codex kota rozetleri eklendi (#316); kenar çubuğu izleme grubu yerel boyutlandırma, okunanı koruma ve `/btw` alt satırlarıyla güncellendi (#315, #317, #321); yerleşik `pixel-mascots` CSS tema ön ayarı eklendi (#322).

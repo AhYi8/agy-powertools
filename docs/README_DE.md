@@ -316,6 +316,21 @@ Die folgenden Erweiterungen werden unabhängig von Community-Autoren gepflegt un
 
 ## Changelog
 
+### v2.20.0-beta.18
+
+**Fehlerbehebungen**
+- **overview** React-Hooks-Reihenfolgefehler (`#310` weißer Bildschirm) beim Kaltstart in Übersicht und Projektnutzung aus `v2.20.0-beta.17` behoben (#412, PR #410, PR #419)
+- **subagents** Endlosschleife durch Signatur-Cache-Verdrängung bei >400 Subagenten sowie Sidecar-Cache-Thrashing in langen Swarm-Sitzungen behoben (PR #411)
+- **accounts** Fehlerhafte Anmeldedaten-Slots nach verzögertem Kontowechsel automatisch isoliert, E-Mail/JWT-Konflikte abgewiesen und Beschriftung auf **Aktuelles Konto verwenden** präzisiert (#405)
+- **progress** Veraltete `running`-Zustände nach Neustart bereinigt und abgeschlossene blockierende `notify_user`-Züge auf der Festplatte als abgeschlossen markiert (#389)
+- **i18n** `custom-i18n.json` überschreibt nun auch eingebaute chinesische Einträge; Git-Begriffe (`Local Checkout`, `Worktree`, `Diff`) verfeinert (#409)
+
+**UI & Feinschliff**
+- **sidebar** Schriftart, Farbe, Einrückung, rechtsseitigen Pfeil und rahmenlose Abstände der Gruppe Ungelesen / Aktiv an die native Seitenleiste angeglichen (#416)
+- **progress** Werkzeug-Verlauf in der Fortschrittskarte auch ohne Aufgabenliste standardmäßig eingeklappt und per Klick aufklappbar (PR #415)
+- **composer** Feste Breitenlimits der Git-Leiste im Eingabefeld entfernt und natives `flex-wrap`-Umbruchverhalten übernommen (PR #414)
+- **events** Quell-Labels `App`, `CLI` und `T3 Code` in Übersicht und Anfrageereignissen unverfälscht beibehalten
+
 ### v2.20.0-beta.17
 
 **Neue Funktionen**
@@ -338,22 +353,10 @@ Die folgenden Erweiterungen werden unabhängig von Community-Autoren gepflegt un
 **Dokumentation & In-App-Hinweise**
 - Lokalisierte Update-Hinweise auf Thailändisch (`docs/README_TH.md`) unter **Einstellungen -> Über** ergänzt, echte Client-Screenshots in allen 13 Sprachversionen aktualisiert sowie Hinweise zu Stabil vs. Beta und einen Link zum Leitfaden für Begleit-Plugins hinzugefügt.
 
-### v2.20.0-beta.15
-
-**Zuverlässigkeit & Korrekturen**
-- Startverfahren des Hintergrund-Workers im Windows-In-App-Updater geändert, um Antiviren-Fehlalarme zu reduzieren (#382, #396).
-- Fehler bei der Windows-Deinstallation behoben, wenn ein Terminal oder Prozess den Plugin-Ordner sperrt: Der Deinstaller wechselt zuerst aus dem Ordner heraus, entfernt Registrierungen vor dem Löschen von Dateien und listet verbleibende gesperrte Reste klar auf.
-- Behoben, dass **Öffnen mit >** unter Windows beim Starten von VS Code oder anderen Electron-Editoren still fehlschlug (#394).
-- Periodisches Polling in der automatischen Titelübersetzung der Seitenleiste durch Datei- und Sitzungsereignisse ersetzt, um hohe CPU-Last im Leerlauf zu beheben (#388); blockweise Übertragungen und das Überspringen unveränderter Daten ergänzt, damit das Nutzungs-Dashboard bei sehr großen Verläufen reaktionsfähig bleibt (#387, PR #386).
-- Hover-Tooltips an der nativen Gesprächsgliederungsleiste wiederhergestellt, wenn schmale Layouts oder eine geöffnete Übersicht die integrierten Hover-Karten ausblenden (#390).
-
-**Funktionen & Verbesserungen**
-- Kompakte Reset-Countdowns unter jedem Balken im Schnell-Kontowechsler der Seitenleiste ergänzt und Offline-Zeitstempel an der E-Mail-Zeile ausgerichtet (#393); Schalter **Claude-/GPT-Kontingent ausblenden** samt Schnell-Symbolschaltfläche hinzugefügt, damit Multi-Konto-Ansichten Gemini-5-Stunden- und Wochenkontingent nebeneinander anzeigen.
-- Beobachtung der tatsächlichen Antwortmodelle und Routing-Varianten in Sitzungsstatistiken, Rundenmetadaten, Subagenten-Karten und Anfrageereignissen in allen 13 Sprachen ergänzt (PR #391).
-
 <details>
-<summary>Frühere Beta-Versionen (v2.20.0-beta.1 - v2.20.0-beta.14)</summary>
+<summary>Frühere Beta-Versionen (v2.20.0-beta.1 - v2.20.0-beta.15)</summary>
 
+- **v2.20.0-beta.15**: Statischer Batch-Starter für Windows-Updates gegen Antivirus-Fehlalarme (#382, #396); Windows-Deinstallation bei gesperrtem Ordner und **Öffnen mit** für Electron-Editoren behoben (#394); Leerlauf-CPU der Titelübersetzung gesenkt (#388), Datenübertragung in Blöcken (#387), Gliederungs-Tooltips wiederhergestellt (#390), Schnellwechsel-Countdowns, Ausblenden des Claude-/GPT-Kontingents (#393) und Routing-Varianten in 13 Sprachen (PR #391).
 - **v2.20.0-beta.14**: Fortschrittsberichte, parallele Suche und Kontextlimits bei Neuinstallationen standardmäßig deaktiviert; lokales Claude Code CLI (PR #372), Git-Branch-Leiste (PR #380), T3 Code ACP (PR #335), Offline-Kontingent-Snapshots (#375), Begleiterweiterungen und Markdown-Export ergänzt (#336, PR #343, #367, #373).
 - **v2.20.0-beta.13**: Phase 1 der WebDAV-Synchronisierung für nicht vertrauliche Einstellungen, Designs, Wörterbücher und Kontonotizen (PR #331), vereinheitlichte mehrspaltige Modell- und Denkintensitäts-Auswahl, optionale Sicherheits-Vorprüfungserfassung (#332), eigene Prompts für Titelübersetzungen (PR #329) und 13-sprachige Startseitenbegrüßung (PR #333) ergänzt; an das Seitenleisten-Layout von Antigravity v2.38.0 angepasst und eine Sidecar-Wiederherstellungsschaltfläche hinzugefügt (#338, #341, #351, #360).
 - **v2.20.0-beta.12**: Prozessisolation beim Windows-Hot-Update mit automatischem Rollback bei Unterbrechung verbessert (#319); Windows-Anmeldedatenprüfungen vom Hauptthread verlagert (#318); Leerlauf-SSH-Sync-Verkehr reduziert (#324); optionale lokale Codex-Kontingent-Badges in der Übersicht ergänzt (#316); Seitenleisten-Überwachung mit nativer Größe, Beibehalten gelesener Einträge und `/btw`-Unterzeilen aktualisiert (#315, #317, #321); integrierte CSS-Vorlage `pixel-mascots` ergänzt (#322).

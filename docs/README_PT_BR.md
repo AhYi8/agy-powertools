@@ -316,6 +316,21 @@ As extensões abaixo são mantidas e publicadas de forma independente por autore
 
 ## Registro de alterações
 
+### v2.20.0-beta.18
+
+**Correções**
+- **overview** Corrigido erro de ordem dos React Hooks (erro `#310`, tela em branco) na inicialização a frio de Visão geral e Uso por projeto introduzido em `v2.20.0-beta.17` (#412, PR #410, PR #419)
+- **subagents** Corrigido loop de remoção do cache de assinaturas com >400 subagentes e sobrecarga do cache do Sidecar em conversas Swarm longas (PR #411)
+- **accounts** Quarentena automática de credenciais trocadas após alternância adiada, bloqueio de conflitos entre e-mail externo e JWT e texto ajustado para **Usar conta atual** (#405)
+- **progress** Limpeza de estados `running` obsoletos após reinicialização e marcação em disco como concluídos dos turnos bloqueantes `notify_user` (#389)
+- **i18n** Prioridade para `custom-i18n.json` sobre entradas chinesas internas e refinamento de termos Git (`Local Checkout`, `Worktree`, `Diff`) (#409)
+
+**Melhorias de interface**
+- **sidebar** Alinhamento de tipografia, cores, recuo horizontal, seta à direita e espaçamento sem bordas do grupo Não lidas / Em andamento com a barra lateral nativa (#416)
+- **progress** Rastro de ferramentas recolhido por padrão no cartão de progresso mesmo sem lista de tarefas, expansível ao clicar (PR #415)
+- **composer** Removidos limites fixos de largura da barra Git no compositor para seguir o layout nativo `flex-wrap` (PR #414)
+- **events** Mantidos intactos os rótulos de origem `App`, `CLI` e `T3 Code` em Visão geral e Eventos de solicitação
+
 ### v2.20.0-beta.17
 
 **Novidades**
@@ -338,22 +353,10 @@ As extensões abaixo são mantidas e publicadas de forma independente por autore
 **Documentação e notas de versão no aplicativo**
 - Adicionado suporte às notas de versão localizadas em tailandês (`docs/README_TH.md`) em **Configurações -> Sobre**, atualizadas as capturas de tela reais nos guias de todos os 13 idiomas e adicionadas orientações de Estável vs Beta junto ao link para o Guia de criação de plugins complementares.
 
-### v2.20.0-beta.15
-
-**Confiabilidade e correções**
-- Alterada a forma como o atualizador interno do Windows inicia seu processo auxiliar em segundo plano para reduzir falsos positivos de antivírus (#382, #396).
-- Corrigidos erros de desinstalação no Windows quando um terminal ou processo mantém a pasta do plugin aberta: o desinstalador agora sai da pasta primeiro, remove registros antes de excluir arquivos e lista claramente quaisquer itens bloqueados.
-- Corrigida a falha silenciosa de **Abrir com >** no Windows ao iniciar o VS Code ou outros editores baseados em Electron (#394).
-- Substituída a sondagem periódica na tradução automática de títulos da barra lateral por gatilhos de eventos de arquivo e sessão para corrigir alto uso de CPU ocioso (#388); adicionadas transferências em blocos e salto de dados inalterados para manter o painel de uso responsivo em históricos muito grandes (#387, PR #386).
-- Restauradas as dicas ao passar o ponteiro na trilha nativa de estrutura da conversa quando layouts estreitos ou a Visão geral aberta ocultam os cartões integrados (#390).
-
-**Recursos e melhorias**
-- Adicionadas contagens regressivas compactas de redefinição abaixo de cada barra no alternador rápido de contas da barra lateral e alinhados os horários offline à linha de e-mail (#393); adicionados o alternador **Ocultar cota de Claude / GPT** e um botão rápido para que a exibição de múltiplas contas mostre as cotas Gemini de 5 horas e semanal lado a lado.
-- Adicionada observação do modelo real de resposta e da variante de roteamento nas estatísticas de sessão, metadados de turno, cartões de subagentes e Eventos de solicitação nos 13 idiomas (PR #391).
-
 <details>
-<summary>Lançamentos Beta anteriores (v2.20.0-beta.1 - v2.20.0-beta.14)</summary>
+<summary>Lançamentos Beta anteriores (v2.20.0-beta.1 - v2.20.0-beta.15)</summary>
 
+- **v2.20.0-beta.15**: Lançador batch estático nas atualizações do Windows para reduzir falsos positivos de antivírus (#382, #396); correções de desinstalação com pasta bloqueada e **Abrir com** (#394); menos CPU ociosa na tradução de títulos (#388), transferências em blocos (#387), tooltips de contorno restauradas (#390), contagens regressivas rápidas, ocultação da cota Claude / GPT (#393) e rastreamento de variantes de roteamento em 13 idiomas (PR #391).
 - **v2.20.0-beta.14**: Relatórios de etapa, busca paralela e limite de contexto desativados por padrão em novas instalações; adicionados Claude Code CLI local (PR #372), barra Git (PR #380), T3 Code ACP (PR #335), snapshots offline de cota (#375), diretório de complementos e exportação em Markdown (#336, PR #343, #367, #373).
 - **v2.20.0-beta.13**: Adicionados Fase 1 da sincronização WebDAV para configurações não sigilosas, temas, dicionários e notas de conta (PR #331), seletor unificado em várias colunas de modelo e raciocínio, acompanhamento opcional de pré-verificação de segurança (#332), prompts personalizados de tradução de títulos (PR #329) e saudações iniciais nos 13 idiomas (PR #333); adaptação ao layout da barra lateral do Antigravity v2.38.0 e botão de recuperação do Sidecar (#338, #341, #351, #360).
 - **v2.20.0-beta.12**: Melhorado o isolamento do processo de atualização a quente no Windows com reversão automática em interrupções (#319); sondagens de credenciais no Windows movidas para fora da thread principal (#318); reduzido o tráfego ocioso de sincronização SSH (#324); adicionados selos opcionais de cota local do Codex na Visão geral (#316); atualizado o monitoramento da barra lateral com tamanho nativo, opção de manter lidos e sublinhas `/btw` (#315, #317, #321); adicionada a predefinição de tema CSS `pixel-mascots` (#322).

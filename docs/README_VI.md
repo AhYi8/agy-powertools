@@ -316,6 +316,21 @@ Các tiện ích dưới đây do tác giả cộng đồng duy trì và phát h
 
 ## Lịch sử phiên bản
 
+### v2.20.0-beta.18
+
+**Sửa lỗi**
+- **overview** Sửa lỗi thứ tự React Hooks (lỗi `#310`, màn hình trắng) khi khởi động lạnh trang Tổng quan và Sử dụng theo dự án từ `v2.20.0-beta.17` (#412, PR #410, PR #419)
+- **subagents** Sửa vòng lặp tự xóa bộ nhớ đệm chữ ký khi vượt 400 tác tử con và tình trạng quá tải bộ nhớ đệm Sidecar trong hội thoại Swarm dài (PR #411)
+- **accounts** Tự động cách ly khe thông tin đăng nhập bị lẫn sau khi chuyển tài khoản trễ, chặn xung đột email ngoài và JWT, đồng thời làm rõ nút thành **Dùng tài khoản hiện tại** (#405)
+- **progress** Xóa trạng thái `running` tồn đọng sau khi khởi động lại và đánh dấu hoàn tất trên đĩa cho các lượt `notify_user` chặn (#389)
+- **i18n** Cho phép `custom-i18n.json` ghi đè mục tiếng Trung tích hợp và tinh chỉnh thuật ngữ Git (`Local Checkout`, `Worktree`, `Diff`) (#409)
+
+**Cải thiện giao diện**
+- **sidebar** Đồng bộ phông chữ, màu chữ, lề ngang, mũi tên bên phải và khoảng cách không viền của nhóm Chưa đọc / Đang chạy với thanh bên gốc (#416)
+- **progress** Thu gọn mặc định chuỗi gọi công cụ trong thẻ tiến độ ngay cả khi không có danh sách tác vụ, có thể bấm để mở rộng (PR #415)
+- **composer** Gỡ bỏ giới hạn chiều rộng cố định của thanh Git trên ô nhập và chuyển sang bố cục `flex-wrap` như gốc (PR #414)
+- **events** Giữ nguyên nhãn nguồn `App`, `CLI` và `T3 Code` trong Tổng quan và Sự kiện yêu cầu mà không dịch nhầm
+
 ### v2.20.0-beta.17
 
 **Tính năng mới**
@@ -338,22 +353,10 @@ Các tiện ích dưới đây do tác giả cộng đồng duy trì và phát h
 **Tài liệu và ghi chú phát hành trong ứng dụng**
 - Bổ sung hỗ trợ ghi chú phát hành tiếng Thái (`docs/README_TH.md`) trong **Cài đặt -> Giới thiệu**, làm mới ảnh chụp màn hình thực tế trên cả 13 hướng dẫn ngôn ngữ, đồng thời bổ sung hướng dẫn Stable và Beta cùng liên kết Hướng dẫn phát triển plugin đồng hành.
 
-### v2.20.0-beta.15
-
-**Độ tin cậy và sửa lỗi**
-- Thay đổi cách trình cập nhật trong ứng dụng trên Windows khởi chạy tiến trình nền để giảm cảnh báo nhầm từ phần mềm diệt virus (#382, #396).
-- Sửa lỗi gỡ cài đặt trên Windows khi terminal hoặc tiến trình khác đang giữ thư mục plugin: trình gỡ cài đặt nay chuyển ra ngoài thư mục trước, xóa đăng ký trước khi xóa tệp và liệt kê rõ các tệp còn bị khóa.
-- Sửa lỗi **Mở bằng >** trên Windows không phản hồi khi mở VS Code hoặc các trình soạn thảo Electron khác (#394).
-- Thay cơ chế thăm dò định kỳ trong tính năng tự dịch tiêu đề thanh bên bằng bộ kích hoạt theo sự kiện tệp và phiên để khắc phục mức sử dụng CPU cao khi rảnh (#388); bổ sung truyền dữ liệu theo khối và bỏ qua dữ liệu không đổi để bảng thống kê vẫn mượt khi lịch sử rất lớn (#387, PR #386).
-- Khôi phục chú giải khi di chuột trên thanh mục lục hội thoại gốc khi bố cục hẹp hoặc bảng Tổng quan đang mở che mất thẻ xem trước gốc (#390).
-
-**Tính năng và cải tiến**
-- Thêm bộ đếm ngược đặt lại gọn gàng bên dưới mỗi thanh hạn mức trong bộ chuyển tài khoản nhanh ở thanh bên và căn thời gian cập nhật của tài khoản ngoại tuyến ngang hàng email (#393); thêm tùy chọn **Ẩn hạn mức Claude / GPT** cùng nút biểu tượng nhanh để chế độ nhiều tài khoản hiển thị song song hạn mức Gemini 5 giờ và tuần.
-- Bổ sung theo dõi mô hình phản hồi thực tế và biến thể định tuyến trong thống kê phiên, thông tin lượt, thẻ tác nhân phụ và Sự kiện yêu cầu trên cả 13 ngôn ngữ (PR #391).
-
 <details>
-<summary>Các bản Beta trước đó (v2.20.0-beta.1 - v2.20.0-beta.14)</summary>
+<summary>Các bản Beta trước đó (v2.20.0-beta.1 - v2.20.0-beta.15)</summary>
 
+- **v2.20.0-beta.15**: Chuyển trình cập nhật Windows sang tập lệnh batch tĩnh giảm cảnh báo nhầm từ phần mềm diệt virus (#382, #396); sửa gỡ cài đặt khi thư mục bị khóa và **Mở bằng** (#394); giảm CPU nhàn rỗi khi dịch tiêu đề (#388), truyền dữ liệu theo khối (#387), khôi phục chú giải dàn ý (#390), thêm đếm ngược chuyển nhanh, ẩn hạn mức Claude / GPT (#393) và theo dõi biến thể định tuyến ở 13 ngôn ngữ (PR #391).
 - **v2.20.0-beta.14**: Tắt mặc định báo cáo giai đoạn, tìm kiếm song song và giới hạn ngữ cảnh cho lần cài mới; thêm Claude Code CLI cục bộ (PR #372), thanh nhánh Git (PR #380), thống kê T3 Code ACP (PR #335), ảnh chụp hạn mức ngoại tuyến (#375), danh mục tiện ích đồng hành và xuất Markdown (#336, PR #343, #367, #373).
 - **v2.20.0-beta.13**: Thêm đồng bộ WebDAV giai đoạn 1 cho cài đặt không chứa bí mật, chủ đề, từ điển và ghi chú tài khoản (PR #331), bộ chọn mô hình và mức độ suy luận nhiều cột thống nhất, tùy chọn theo dõi mô hình kiểm tra an toàn (#332), lời nhắc dịch tiêu đề tùy chỉnh (PR #329) và lời chào trang chủ 13 ngôn ngữ (PR #333); thích ứng với bố cục thanh bên Antigravity v2.38.0 và thêm nút khôi phục Sidecar (#338, #341, #351, #360).
 - **v2.20.0-beta.12**: Cải thiện cô lập tiến trình cập nhật nóng trên Windows kèm tự động hoàn tác khi gián đoạn (#319); chuyển truy vấn chứng thực Windows khỏi luồng chính (#318); giảm lưu lượng đồng bộ SSH khi rảnh (#324); thêm huy hiệu hạn mức Codex cục bộ tùy chọn trong Tổng quan (#316); cập nhật nhóm theo dõi ở thanh bên với cỡ chữ gốc, giữ mục đã đọc và dòng con `/btw` (#315, #317, #321); thêm mẫu chủ đề CSS `pixel-mascots` tích hợp (#322).
