@@ -314,15 +314,17 @@ test('Issue #417 native-ui: ContextDetails segmented capsule, composer badge, LR
   assert.ok(lastRingEl, 'NativeEntry composer ring must mount');
   slotKey = 'ring'; hIdx = 0;
   let ringTree = expand(lastRingEl);
-  assert.equal(findAll(ringTree, n => n.props?.['data-testid'] === 'agy-context-session-limit-badge').length, 0, 'no badge while following global');
+  assert.equal(findAll(ringTree, n => n.props?.['data-testid'] === 'agy-context-session-limit-badge').length, 0, 'composer ring must never render extra target badge');
+  assert.equal(findAll(ringTree, n => n.props?.['data-testid'] === 'agy-session-context-limit-hint').length, 0, 'no redundant follows-global hint when following global');
   assert.equal(collectText(ringTree).includes('70.3%'), true);
   assert.equal(collectText(ringTree).includes('全局 (256K)'), true);
   assert.equal(FORBIDDEN_DOTS.test(collectText(ringTree)), false);
 
-  // Click 500K override button
+  // Click 500K override button: updates adapter + localStorage, keeps composer ring & breakdown stable (no layout jump), shows neutral hint
   const btn500k = findAll(ringTree, n => n.props?.['data-testid'] === 'agy-session-context-limit-500k')[0];
   assert.ok(btn500k);
   assert.equal(btn500k.props.disabled, false);
+  assert.equal(btn500k.props['data-override'], undefined, 'override button uses neutral active styling without blue override state');
   btn500k.props.onClick();
 
   assert.deepEqual(sessionLimitCalls.at(-1), ['conv-main', 500000]);
@@ -330,25 +332,29 @@ test('Issue #417 native-ui: ContextDetails segmented capsule, composer badge, LR
   assert.equal(persisted['conv-main'].limit, 500000);
   assert.equal(Object.keys(persisted).length, 200, 'LRU cap stays <= 200 after insertion');
 
-  // Re-render ring & popover: denominator/percent update to 180K / 500K (36%) + compact 500K micro-badge appears
+  // Re-render ring & popover: NO badge next to ring, live server contextWindow stays untouched (no jump/mismatch), neutral '下次发消息生效' hint shows
   slotKey = 'ring'; hIdx = 0;
   ringTree = expand(lastRingEl);
-  const badge = findAll(ringTree, n => n.props?.['data-testid'] === 'agy-context-session-limit-badge')[0];
-  assert.ok(badge, 'override badge must show beside context ring');
-  assert.equal(collectText(badge).trim(), '500K');
-  assert.equal(badge.props.translate, 'no');
+  assert.equal(findAll(ringTree, n => n.props?.['data-testid'] === 'agy-context-session-limit-badge').length, 0, 'no target badge next to composer ring');
+  const hintNode = findAll(ringTree, n => n.props?.['data-testid'] === 'agy-session-context-limit-hint')[0];
+  assert.ok(hintNode, 'applies-on-next-message hint must show when overridden');
+  assert.equal(hintNode.props['data-active'], undefined, 'hint must use neutral color, not primary blue');
   const ringText = collectText(ringTree);
-  assert.match(ringText, /36%/);
-  assert.match(ringText, /180\.0k \/ 500\.0k/);
+  assert.match(ringText, /70\.3%/);
+  assert.match(ringText, /180\.0k \/ 256\.0k/);
   assert.match(ringText, /下次发消息生效/);
+  assert.equal(ringText.includes('跟随全局设置'), false);
   assert.equal(FORBIDDEN_DOTS.test(ringText), false);
 
-  // Clicking Global clears the override from adapter and localStorage
+  // Clicking Global clears the override from adapter and localStorage and hides the hint again
   const btnGlobal = findAll(ringTree, n => n.props?.['data-testid'] === 'agy-session-context-limit-global')[0];
   btnGlobal.props.onClick();
   assert.deepEqual(sessionLimitCalls.at(-1), ['conv-main', 0]);
   const afterClear = JSON.parse(storage.get('agy-powertools:session-context-limits'));
   assert.equal(afterClear['conv-main'], undefined);
+  slotKey = 'ring'; hIdx = 0;
+  ringTree = expand(lastRingEl);
+  assert.equal(findAll(ringTree, n => n.props?.['data-testid'] === 'agy-session-context-limit-hint').length, 0, 'hint clears when returning to Global');
 
   // Blank conversation disables all buttons and shows first-message hint; subagent hides the box completely
   const popup = findAll(lastRingEl.type(lastRingEl.props), n => n.props?.['data-testid'] === 'agy-context-popup')[0];
