@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { getLocalePack, SUPPORTED_LANGUAGES } from '../lib/locales/index.mjs';
+import { DEFAULT_SETTINGS, exportSettingsPayload, sanitizeImportedSettings } from '../lib/settings.mjs';
 import { toZhTw } from '../lib/zh-tw.mjs';
 
 const packLanguages = SUPPORTED_LANGUAGES.filter(l => !['zh-CN', 'zh-TW', 'en'].includes(l));
@@ -242,7 +243,7 @@ test('Issue #417 native-ui: ContextDetails segmented capsule, composer badge, LR
       createElement: tag => makeEl(tag),
       addEventListener() {}
     },
-    __agyInitialSettings: { enabled: true, language: 'zh-CN', contextRing: true, contextLimit: 256000 },
+    __agyInitialSettings: { enabled: true, language: 'zh-CN', contextRing: true, contextLimit: 256000, sessionContextLimit: true },
     __agyNativeAdapter: {
       composerCascadeId: () => 'conv-main',
       wrap: el => el,
@@ -261,7 +262,7 @@ test('Issue #417 native-ui: ContextDetails segmented capsule, composer badge, LR
     __agyPowertoolsHost: raw => {
       const msg = JSON.parse(raw);
       if (msg.method === 'settings.get') {
-        ctx.__agyPowertoolsReceive(msg.id, { enabled: true, language: 'zh-CN', contextRing: true, contextLimit: 256000 });
+        ctx.__agyPowertoolsReceive(msg.id, { enabled: true, language: 'zh-CN', contextRing: true, contextLimit: 256000, sessionContextLimit: true });
       } else if (msg.method === 'state') {
         ctx.__agyPowertoolsReceive(msg.id, {
           conversationId: 'conv-main',
@@ -366,6 +367,143 @@ test('Issue #417 native-ui: ContextDetails segmented capsule, composer badge, LR
   ctx.__agyPowertools.dispose();
 });
 
+test('Issue #417 sessionContextLimit switch defaults off, stays portable, hides UI and clears overrides when off', async () => {
+  assert.equal(DEFAULT_SETTINGS.sessionContextLimit, false);
+  const exported = exportSettingsPayload({ sessionContextLimit: true });
+  assert.equal(exported.settings.sessionContextLimit, true);
+  const imported = sanitizeImportedSettings(exported);
+  assert.equal(imported.patch.sessionContextLimit, true);
+
+  // Run native-ui with sessionContextLimit: false (default) and a pre-seeded override for conv-main
+  const storage = new Map([
+    ['agy-powertools:session-context-limits', JSON.stringify({ 'conv-main': { limit: 1000000, updatedAt: Date.now() } })]
+  ]);
+  const hydratedBatches = [];
+  let lastRingEl = null;
+  const makeEl = (tag, attrs = {}) => ({
+    tagName: tag.toUpperCase(),
+    attrs: { ...attrs },
+    dataset: {},
+    style: { setProperty() {}, removeProperty() {}, display: 'flex' },
+    className: '',
+    textContent: '',
+    childNodes: [],
+    isConnected: true,
+    parentElement: null,
+    nextSibling: null,
+    getAttribute(k) { return this.attrs[k] ?? null; },
+    setAttribute(k, v) { this.attrs[k] = String(v); },
+    removeAttribute(k) { delete this.attrs[k]; },
+    toggleAttribute(k, force) {
+      const on = force === undefined ? !(k in this.attrs) : Boolean(force);
+      if (on) this.setAttribute(k, ''); else this.removeAttribute(k);
+      return on;
+    },
+    append(...nodes) { for (const n of nodes) { if (n && typeof n === 'object') n.parentElement = this; this.childNodes.push(n); } },
+    insertBefore(n) { if (n && typeof n === 'object') n.parentElement = this; this.childNodes.push(n); return n; },
+    remove() { this.isConnected = false; },
+    closest: sel => (sel === '.surface-composer-card' ? cardEl : null),
+    querySelector: () => null,
+    querySelectorAll: () => []
+  });
+  const cardEl = makeEl('div');
+  const flexParent = makeEl('div');
+  const modelBtn = makeEl('button', { 'data-testid': 'model-selector-trigger' });
+  flexParent.append(modelBtn);
+  cardEl.append(flexParent);
+
+  const ctx = vm.createContext({
+    console, setTimeout: () => 1, clearTimeout: () => {}, setInterval: () => 1, clearInterval: () => {},
+    AbortController,
+    location: { pathname: '/c/conv-main' },
+    getComputedStyle: () => ({ display: 'flex' }),
+    localStorage: {
+      getItem: k => (storage.has(k) ? storage.get(k) : null),
+      setItem: (k, v) => { storage.set(k, String(v)); },
+      removeItem: k => { storage.delete(k); }
+    },
+    React: {
+      Fragment: Symbol.for('react.fragment'),
+      Component: class { constructor(p) { this.props = p; } },
+      createElement: (type, props, ...children) => ({ type, props: props || {}, children: children.flat() }),
+      useState: init => [typeof init === 'function' ? init() : init, () => {}],
+      useEffect: () => {}, useLayoutEffect: () => {}, useRef: v => ({ current: v }), useMemo: fn => fn(),
+      useSyncExternalStore: (_, get) => get()
+    },
+    ReactDOM: {
+      createRoot: () => {
+        const findComposer = node => {
+          if (!node || typeof node !== 'object') return null;
+          if (node.props?.placement === 'composer') return node;
+          const kids = Array.isArray(node.children) ? node.children : (node.children ? [node.children] : []);
+          for (const c of kids) { const hit = findComposer(c); if (hit) return hit; }
+          return null;
+        };
+        return { render(el) { const hit = findComposer(el); if (hit) lastRingEl = hit; }, unmount() {} };
+      }
+    },
+    HC: ({ children }) => ({ type: 'HC', props: {}, children }),
+    IC: ({ children }) => ({ type: 'IC', props: {}, children }),
+    JC: ({ children, ...props }) => ({ type: 'JC', props, children }),
+    Uy: ({ children, ...props }) => ({ type: 'button', props, children }),
+    k0: ({ children, ...props }) => ({ type: 'disclosure', props, children }),
+    MutationObserver: class { observe() {} disconnect() {} },
+    window: { addEventListener() {}, removeEventListener() {} },
+    document: {
+      head: makeEl('head'), body: makeEl('body'), documentElement: makeEl('html'), title: '',
+      querySelector: () => null,
+      querySelectorAll: sel => (sel === '[data-testid="model-selector-trigger"]' ? [modelBtn] : []),
+      createElement: tag => makeEl(tag), addEventListener() {}
+    },
+    __agyInitialSettings: { enabled: true, language: 'zh-CN', contextRing: true, contextLimit: 256000, sessionContextLimit: false },
+    __agyNativeAdapter: {
+      composerCascadeId: () => 'conv-main', wrap: el => el, executionState: () => null, capabilities: () => ({}), subagents: () => [],
+      setEnabled() {}, setStageUpdates() {}, setEfficientIO() {}, setContextLimit() {},
+      setSessionContextLimit() {},
+      hydrateSessionContextLimits(entries) { hydratedBatches.push(entries); },
+      setSidebarProjectLimit() {}, dispose() {}
+    },
+    __agyPowertoolsHost: raw => {
+      const msg = JSON.parse(raw);
+      if (msg.method === 'settings.get') {
+        ctx.__agyPowertoolsReceive(msg.id, { enabled: true, language: 'zh-CN', contextRing: true, contextLimit: 256000, sessionContextLimit: false });
+      } else if (msg.method === 'state') {
+        ctx.__agyPowertoolsReceive(msg.id, {
+          conversationId: 'conv-main',
+          contextWindow: { usedTokens: 180000, maxTokens: 256000, reportedMaxTokens: 256000, usedPercent: 70.3, categories: [] },
+          telemetry: { tps: 50 }
+        });
+      } else {
+        ctx.__agyPowertoolsReceive(msg.id, {});
+      }
+    }
+  });
+  ctx.globalThis = ctx;
+  vm.runInContext(uiSource, ctx);
+  await new Promise(r => setImmediate(r));
+  await new Promise(r => setImmediate(r));
+
+  // When switch is OFF, adapter gets empty hydration (no per-session override active)
+  assert.deepEqual(Array.from(hydratedBatches.at(-1) || []), []);
+  const expand = node => {
+    if (!node || typeof node !== 'object') return node;
+    if (Array.isArray(node)) return node.map(expand);
+    if (typeof node.type === 'function') return expand(node.type({ ...(node.props || {}), children: node.children }));
+    return { ...node, children: Array.isArray(node.children) ? node.children.map(expand) : node.children };
+  };
+  const findAll = (node, pred, out = []) => {
+    if (!node || typeof node !== 'object') return out;
+    if (Array.isArray(node)) { for (const c of node) findAll(c, pred, out); return out; }
+    if (pred(node)) out.push(node);
+    findAll(node.children, pred, out);
+    return out;
+  };
+  const ringTree = expand(lastRingEl);
+  assert.equal(findAll(ringTree, n => n.props?.['data-testid'] === 'agy-session-context-limit-box').length, 0, 'popover switcher must be hidden when off');
+  assert.equal(findAll(ringTree, n => n.props?.['data-testid'] === 'agy-context-session-limit-badge').length, 0, 'composer micro-badge must be hidden when off');
+  ctx.__agyPowertools.dispose();
+});
+
 test('Issue #417 localization parity across all 13 languages without forbidden middle dots', () => {
   const keys = [
     ['当前会话上限', 'Session context target'],
@@ -373,7 +511,9 @@ test('Issue #417 localization parity across all 13 languages without forbidden m
     ['下次发消息生效', 'Applies on next message'],
     ['跟随全局设置', 'Follows global setting'],
     ['全局 (默认)', 'Global (Auto)'],
-    ['全局', 'Global']
+    ['全局', 'Global'],
+    ['单会话上下文切换', 'Per-session context target'],
+    ['在输入框上下文圆环浮窗中显示当前会话上限切换器，可单独覆盖全局目标且不影响后台任务。', 'Show a per-session context target switcher inside the composer context ring popover without affecting background tasks.']
   ];
   for (const [zh, en] of keys) {
     assert.equal(FORBIDDEN_DOTS.test(zh), false, zh);
