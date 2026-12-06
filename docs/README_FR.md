@@ -316,6 +316,17 @@ Les extensions ci-dessous sont maintenues et publiées indépendamment par des a
 
 ## Historique des versions
 
+### v2.20.0-beta.19
+
+**Nouveautés**
+- **context** Ajout du réglage optionnel **Limite de contexte par session** (**Paramètres -> Système et mises à jour -> Contexte (Expérimental)**, désactivé par défaut) affichant un sélecteur `Global / 256K / 500K / 1M` dans la fenêtre du cercle de contexte, isolé par `cascadeId` sans affecter les tâches Swarm en arrière-plan (#417)
+- **subagents** Ajout du protocole v1 d'adaptateur de sous-agent compagnon (`subagent-adapter.json` via NDJSON stdio) permettant aux extensions communautaires de brancher Cursor CLI, Aider, OpenCode ou d'autres agents locaux dans Sous-agents et le MCP officiel ; aucune exécution tant que l'extension n'est pas approuvée dans **Plugins pour Powertools** (voir `docs/COMPANION_PLUGINS.md`, #406)
+- **usage** Ajout de la source d'utilisation Orca ACP en lecture seule (**Paramètres -> Aperçu et utilisation**, désactivée par défaut) avec décodage protobuf field-7 et correction de l'attribution des archives externes orphelines (PR #413)
+
+**Corrections et améliorations**
+- **windows** Renforcement du module de mise à jour Windows : fermeture immédiate de la fenêtre `cmd.exe`, supervision détachée résistant à `taskkill /T` sur Antigravity 2.38+, vérification de Node >= 22.13 et bascule propre sur les candidats suivants (PR #418)
+- **settings** Réservation d'un emplacement fixe pour les boutons de réinitialisation de section afin d'éliminer tout décalage de mise en page lors du basculement d'options
+
 ### v2.20.0-beta.18
 
 **Corrections**

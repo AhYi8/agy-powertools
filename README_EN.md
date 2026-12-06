@@ -316,6 +316,17 @@ The extensions below are maintained and published independently by community aut
 
 ## Changelog
 
+### v2.20.0-beta.19
+
+**Features**
+- **context** Added an opt-in **Per-session context target** switch (**Settings -> System & Updates -> Context (Experimental)**, off by default) that adds a `Global / 256K / 500K / 1M` selector inside the composer context ring popover, strictly scoped by `cascadeId` so background Swarm workers stay untouched (#417)
+- **subagents** Added Companion Subagent Adapter Protocol v1 (`subagent-adapter.json` over NDJSON stdio) so community mods can plug Cursor CLI, Aider, OpenCode, or other local agents into Subagents and official MCP; zero auto-probe/auto-exec until explicitly trusted under **Plugins for Powertools** (see `docs/COMPANION_PLUGINS.md`, #406)
+- **usage** Added opt-in read-only Orca ACP usage tracking (**Settings -> Overview & Usage**) with protobuf field-7 workspace decoding and fixed orphaned external archive attribution (PR #413)
+
+**Fixes & Polish**
+- **windows** Hardened the Windows in-app updater to detach cleanly so the black `cmd.exe` window closes immediately, survive Antigravity 2.38+ `taskkill /T` via double-fork supervision, guard Node >= 22.13, and fall through failed candidates safely (PR #418)
+- **settings** Reserved a fixed slot for section reset buttons so toggling settings never causes layout shift across the Settings page
+
 ### v2.20.0-beta.18
 
 **Bug Fixes**

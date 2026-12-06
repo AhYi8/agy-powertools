@@ -316,6 +316,17 @@ sh ./install.sh
 
 ## 更新日志
 
+### v2.20.0-beta.19
+
+**新功能**
+- **context** 新增「单会话上下文切换」开关（**设置 -> 系统与更新 -> 上下文（实验性）**，默认关闭），开启后可在输入框上下文圆环浮窗内按当前会话独立切换 `全局 / 256K / 500K / 1M`，按 `cascadeId` 严格隔离不影响后台 Swarm，下次发消息生效（#417）
+- **subagents** 新增伴生子智能体适配器协议 v1（`subagent-adapter.json` 与 NDJSON stdio），支持社区伴生插件将 Cursor CLI、Aider、OpenCode 等本地 Agent 接入子智能体面板与官方 MCP；默认零探测零执行，需在「插件的插件」中显式开启信任后生效，完整开发规范见 `docs/COMPANION_PLUGINS.md`（#406）
+- **usage** 新增 Orca ACP 用量来源支持（**设置 -> 概览与用量**，默认关闭只读读取）与 Protobuf field-7 工作区解析，并修复孤立外部归档的来源归因（PR #413）
+
+**问题修复与优化**
+- **windows** 加固 Windows 应用内更新器：隐藏后台监控进程即时关闭黑色 `cmd.exe` 窗口，通过双层派生避免被 Antigravity 2.38+ `taskkill /T` 误杀，提前校验 Node >= 22.13 并在候选失败时自动回退（PR #418）
+- **settings** 为设置分组的恢复默认按钮常驻同尺寸占位，消除切换开关时恢复按钮显隐引起的整体布局跳动
+
 ### v2.20.0-beta.18
 
 **问题修复**

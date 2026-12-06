@@ -316,6 +316,17 @@ Las extensiones siguientes son mantenidas y publicadas de forma independiente po
 
 ## Registro de cambios
 
+### v2.20.0-beta.19
+
+**Novedades**
+- **context** Se añadió el interruptor opcional **Límite de contexto por sesión** (**Ajustes -> Sistema y actualizaciones -> Contexto (Experimental)**, desactivado por defecto) que muestra un selector `Global / 256K / 500K / 1M` en la ventana del anillo de contexto, aislado por `cascadeId` sin afectar tareas Swarm en segundo plano (#417)
+- **subagents** Se incorporó el Protocolo v1 de adaptadores complementarios de subagente (`subagent-adapter.json` sobre NDJSON stdio) para conectar Cursor CLI, Aider, OpenCode u otros agentes locales a Subagentes y al MCP oficial; cero sondeo o ejecución automática hasta habilitar la confianza en **Plugins para Powertools** (ver `docs/COMPANION_PLUGINS.md`, #406)
+- **usage** Se añadió soporte opcional de solo lectura para la fuente de uso Orca ACP (**Ajustes -> Resumen y uso**) con decodificación protobuf field-7 y se corrigió la atribución de archivos externos huérfanos (PR #413)
+
+**Correcciones y mejoras**
+- **windows** Se reforzó el actualizador de Windows para cerrar de inmediato la ventana `cmd.exe`, resistir `taskkill /T` en Antigravity 2.38+ mediante supervisión con doble fork, validar Node >= 22.13 y continuar con candidatos alternativos al fallar (PR #418)
+- **settings** Se reservó un espacio fijo para los botones de restablecimiento por sección para evitar saltos de diseño al cambiar ajustes
+
 ### v2.20.0-beta.18
 
 **Correcciones**

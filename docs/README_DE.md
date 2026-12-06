@@ -316,6 +316,17 @@ Die folgenden Erweiterungen werden unabhängig von Community-Autoren gepflegt un
 
 ## Changelog
 
+### v2.20.0-beta.19
+
+**Neue Funktionen**
+- **context** Optionalen Schalter **Kontextziel pro Sitzung** hinzugefügt (**Einstellungen -> System & Updates -> Kontext (Experimentell)**, standardmäßig aus): zeigt im Kontextring-Popover einen Umschalter für `Global / 256K / 500K / 1M`, strikt nach `cascadeId` isoliert ohne Einfluss auf Hintergrund-Swarms (#417)
+- **subagents** Companion-Subagent-Adapter-Protokoll v1 (`subagent-adapter.json` über NDJSON stdio) eingeführt, damit Community-Begleitplugins Cursor CLI, Aider, OpenCode oder andere lokale Agenten in Subagents und den offiziellen MCP einbinden können; keinerlei automatische Ausführung ohne explizite Freigabe unter **Plugins für Powertools** (siehe `docs/COMPANION_PLUGINS.md`, #406)
+- **usage** Optionale schreibgeschützte Orca-ACP-Nutzungsquelle (**Einstellungen -> Übersicht & Nutzung**) samt Protobuf-Field-7-Workspace-Dekodierung hinzugefügt und die Zuordnung verwaister externer Archive korrigiert (PR #413)
+
+**Fehlerbehebungen und Feinschliff**
+- **windows** Windows-In-App-Updater gehärtet: schließt das schwarze `cmd.exe`-Fenster sofort durch Entkopplung, übersteht Antigravity-2.38+ `taskkill /T` per Double-Fork-Supervision, prüft Node >= 22.13 und fällt bei fehlgeschlagenen Kandidaten sauber zurück (PR #418)
+- **settings** Festen Platzhalter für Abschnitts-Zurücksetzen-Schaltflächen reserviert, sodass das Ein- und Ausblenden kein Layout-Springen mehr verursacht
+
 ### v2.20.0-beta.18
 
 **Fehlerbehebungen**

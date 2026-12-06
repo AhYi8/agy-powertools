@@ -316,6 +316,17 @@ Các tiện ích dưới đây do tác giả cộng đồng duy trì và phát h
 
 ## Lịch sử phiên bản
 
+### v2.20.0-beta.19
+
+**Tính năng mới**
+- **context** Bổ sung công tắc tùy chọn **Đổi giới hạn ngữ cảnh theo phiên** (**Cài đặt -> Hệ thống & Cập nhật -> Ngữ cảnh (Thử nghiệm)**, mặc định tắt), hiển thị bộ chọn `Chung / 256K / 500K / 1M` trong cửa sổ vòng ngữ cảnh và cách ly chặt theo `cascadeId` để không ảnh hưởng Swarm nền (#417)
+- **subagents** Ra mắt Giao thức Bộ điều hợp Tác nhân phụ Đồng hành v1 (`subagent-adapter.json` qua NDJSON stdio) giúp plugin cộng đồng kết nối Cursor CLI, Aider, OpenCode hoặc agent cục bộ khác vào Tác nhân phụ và MCP chính thức; tuyệt đối không tự dò hay chạy cho đến khi người dùng bật tin cậy trong **Plugin cho Powertools** (xem `docs/COMPANION_PLUGINS.md`, #406)
+- **usage** Bổ sung nguồn thống kê Orca ACP chỉ đọc (**Cài đặt -> Tổng quan & Mức dùng**, mặc định tắt) cùng giải mã workspace protobuf field-7 và sửa lỗi gán nguồn bản lưu ngoài mồ côi (PR #413)
+
+**Sửa lỗi và cải thiện**
+- **windows** Gia cố trình cập nhật trên Windows: tách tiến trình nền để đóng ngay cửa sổ `cmd.exe` đen, tránh bị Antigravity 2.38+ `taskkill /T` ngắt nhầm bằng cơ chế double-fork, kiểm tra sớm Node >= 22.13 và tự lùi sang phương án kế tiếp khi lỗi (PR #418)
+- **settings** Giữ chỗ cố định cho nút khôi phục mặc định của từng nhóm cài đặt để giao diện không còn bị giật nhảy khi bật tắt tùy chọn
+
 ### v2.20.0-beta.18
 
 **Sửa lỗi**

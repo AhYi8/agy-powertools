@@ -316,6 +316,17 @@ Aşağıdaki uzantılar topluluk yazarları tarafından bağımsız olarak geli�
 
 ## Sürüm Notları
 
+### v2.20.0-beta.19
+
+**Yeni Özellikler**
+- **context** İsteğe bağlı **Oturum başına bağlam hedefi** anahtarı eklendi (**Ayarlar -> Sistem ve Güncellemeler -> Bağlam (Deneysel)**, varsayılan kapalı); açıldığında bağlam halkası açılır penceresinde yalnızca ilgili `cascadeId` için `Genel / 256K / 500K / 1M` seçici gösterir ve arka plan Swarm görevlerini etkilemez (#417)
+- **subagents** Topluluk yardımcı eklentilerinin Cursor CLI, Aider, OpenCode veya diğer yerel ajanları Alt Ajanlar ve resmi MCP ile bağlayabilmesi için Yardımcı Alt Ajan Bağdaştırıcı Protokolü v1 (`subagent-adapter.json` ve NDJSON stdio) eklendi; **Powertools için Eklentiler** altında açıkça güvenilmedikçe hiçbir tarama veya çalıştırma yapılmaz (bkz. `docs/COMPANION_PLUGINS.md`, #406)
+- **usage** Salt okunur Orca ACP kullanım kaynağı (**Ayarlar -> Genel Bakış ve Kullanım**, varsayılan kapalı) ve protobuf field-7 çalışma alanı çözümlemesi eklendi; sahipsiz dış arşiv kaynak ataması düzeltildi (PR #413)
+
+**Düzeltmeler ve İyileştirmeler**
+- **windows** Windows uygulama içi güncelleyici güçlendirildi: siyah `cmd.exe` penceresi anında kapanır, çift çatallı gözetim ile Antigravity 2.38+ `taskkill /T` kesintisine dayanır, Node >= 22.13 denetimi yapar ve başarısız adaylardan sonraki seçeneğe temiz geçiş sağlar (PR #418)
+- **settings** Bölüm sıfırlama düğmeleri için sabit yer tutucu ayrılarak ayar değiştirirken oluşan düzen kayması giderildi
+
 ### v2.20.0-beta.18
 
 **Hata Düzeltmeleri**
