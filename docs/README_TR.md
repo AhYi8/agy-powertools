@@ -316,6 +316,22 @@ Aşağıdaki uzantılar topluluk yazarları tarafından bağımsız olarak geli�
 
 ## Sürüm Notları
 
+### v2.20.0-beta.20
+
+**Yeni Özellikler**
+- **accounts** Kenar çubuğu, hesap değiştirici, otomatik geçiş bildirimleri ve genel bakışta e-posta ile adları gizleyen gizlilik maskeleme anahtarı (**Ayarlar -> Hesaplar ve Kotalar**) eklendi; Google AI Ultra 5x / 20x algılaması iyileştirildi (PR #433)
+- **subagents** Yapılandırılmış harici alt ajan modeli ve düşünme düzeyi varsayılan olarak kilitlendi, **Ayarlar -> Gelişmiş -> Alt Ajanlar** altına isteğe bağlı geçersiz kılma anahtarı eklendi ve model seçicideki `Codex CLI` / `Claude Code` etiketleri sadeleştirildi (#422)
+- **updates** Beta güncelleme denetimi GitHub API `403 / 429` sınırına takıldığında tokensız `releases.atom` yedeği eklendi (#430)
+
+**Düzeltmeler ve İyileştirmeler**
+- **perf** `/state` yükü küçültüldü ve tur başına araç ayrıntıları isteğe bağlı yüklendi (PR #425); tek geçişli capabilities, aktif veritabanı önbellek koruması ve Boundary kendi kendini onarma eklendi (PR #429); portal i18n taramaları atlandı, compact decode içinde V8 hızlı özellikleri korundu ve kapalı QuickPopover bileşenleri kaldırıldı (PR #423)
+- **sidebar** `/btw` alt satırları okunmuşları koruma, tek tek kaldırma ve okunmuşları temizleme ile uyumlu hâle getirildi (#442)
+- **explorer** Windows, macOS ve Linux dosya konumunu gösterme işlevi PowerShell P/Invoke yanlış uyarılarını önlemek için yerel Electron `revealInFilePicker` kanalına geçirildi (#427)
+- **macos** macOS 15.2 arm64 üzerinde çoklu hesap geçişi ve yeniden başlatma hataları taşınabilir BSD `ps -axww` ve double-fork ile düzeltildi (#432)
+- **ui** `GeminiSparkleIcon` içinde erken dönüş sonrası `useId` çağrısının yol açtığı React Error #310 (#436), `/onboarding` sürükleme bölgesinin yüzen şeritleri engellemesi (#441), `antigravity-pulse` gibi eklentilerle kenar çubuğu uyumu (#434) ve istem geliştirici düğmesinin ana düğme dışına alınması (PR #424) düzeltildi
+- **conversations** `updateConversationAnnotations` ve konuşma silme RPC konumsal parametreleri düzeltildi (#440); geçici özet atlama kilidi ertelenerek gereksiz yeniden çeviri döngüleri önlendi (#438 / PR #439)
+- **subagents** Codex yerel araç süreleri hariç tutularak akış hızı ölçümü düzeltildi (PR #428) ve Windows Direct API `edit_file` içinde CRLF / LF satır sonları korundu (#435)
+
 ### v2.20.0-beta.19
 
 **Yeni Özellikler**

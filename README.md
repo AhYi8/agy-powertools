@@ -316,6 +316,22 @@ sh ./install.sh
 
 ## 更新日志
 
+### v2.20.0-beta.20
+
+**新功能**
+- **accounts** 新增账号隐私脱敏开关（**设置 -> 账号与额度**），对侧边栏、切换浮窗、自动切号横幅/提示和概览视图中的邮箱与姓名脱敏；细化 Google AI Ultra 5x / 20x 档位识别（PR #433）
+- **subagents** 默认锁定已配置的外部子智能体模型与挡位防止主会话覆写，并在**设置 -> 高级功能 -> 子智能体**新增「允许主会话覆写模型与挡位」开关；统一精简模型选择器中的 `Codex CLI` 与 `Claude Code` 标签（#422）
+- **updates** Beta 通道检查更新遭遇 GitHub API `403 / 429` 限流时自动回退至公开的 `releases.atom`（免 GitHub Token），校验资产后再提示更新（#430）
+
+**问题修复与优化**
+- **perf** 精简 `/state` 负载并按需懒加载每轮工具详情（PR #425）；优化 capabilities 单次遍历、活动数据库缓存保护与 Boundary 自愈（PR #429）；跳过弹窗 i18n 扫描、保持 compact 解码 V8 快速属性并卸载已关闭的快捷浮窗（PR #423）
+- **sidebar** `/btw` 侧边子行接入「已读保留」设置，支持单条清除与「清除已读」统一清理，点击父会话时不再丢失 `/btw` 记录（#442）
+- **explorer** Windows、macOS、Linux 文件目录定位改用 Electron 原生 `revealInFilePicker` 通道，避免 PowerShell P/Invoke 误报风险（#427）
+- **macos** 修复 macOS 15.2 arm64 多账号切号失败与客户端未自动拉起的问题，改用便携 BSD `ps -axww` 与双层派生重启（#432）
+- **ui** 修复 `GeminiSparkleIcon` 在条件返回后调用 `useId` 的 React Error #310（#436）、新手指引页浮动横幅被拖拽区拦截（#441）、侧边栏注入锚点与 `antigravity-pulse` 等插件的共存（#434），以及将提示词优化按钮移出原生主按钮外壳（PR #424）
+- **conversations** 修复 `updateConversationAnnotations` 与删除会话等 RPC 传参格式不匹配（#440），延迟锁定临时摘要跳过状态并处理摘要转标题竞态（#438 / PR #439）
+- **subagents** 修复外部子智能体实时解码测速（排除 Codex 本地工具耗时，PR #428），并修复直连 API `edit_file` 在 Windows 上保持 CRLF / LF 行尾一致（#435）
+
 ### v2.20.0-beta.19
 
 **新功能**

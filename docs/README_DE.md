@@ -316,6 +316,22 @@ Die folgenden Erweiterungen werden unabhängig von Community-Autoren gepflegt un
 
 ## Changelog
 
+### v2.20.0-beta.20
+
+**Neue Funktionen**
+- **accounts** Schalter zum Maskieren von Kontodaten (**Einstellungen -> Konten & Kontingente**) für Seitenleiste, Umschalt-Popover, Auto-Switch-Banner/Toasts und Übersichten hinzugefügt sowie Erkennung für Google AI Ultra 5x / 20x verfeinert (PR #433)
+- **subagents** Konfigurierte externe Subagent-Modelle und Stufen werden standardmäßig gesperrt; optionaler Schalter unter **Einstellungen -> Erweitert -> Subagenten** ergänzt und die Bezeichnungen `Codex CLI` / `Claude Code` im Modellwähler vereinfacht (#422)
+- **updates** Tokenfreier Fallback auf `releases.atom`, wenn Beta-Updateprüfungen auf GitHub-API-Limits (`403 / 429`) treffen (#430)
+
+**Fehlerbehebungen und Feinschliff**
+- **perf** `/state`-Nutzlast verschlankt und Tool-Details pro Runde bei Bedarf nachgeladen (PR #425); Capabilities in einem Durchlauf gelesen, aktiven DB-Cache geschützt und Boundary-Abstürze selbst geheilt (PR #429); Portal-i18n-Scans übersprungen, V8-Fast-Properties beim Compact-Decode erhalten und geschlossene QuickPopovers ausgehängt (PR #423)
+- **sidebar** `/btw`-Unterzeilen an die Einstellung zum Behalten gelesener Einträge, Einzelentfernung und „Gelesene leeren“ angebunden (#442)
+- **explorer** Datei-Anzeige unter Windows, macOS und Linux auf natives Electron `revealInFilePicker` umgestellt, ohne PowerShell-P/Invoke-Fehlalarme (#427)
+- **macos** Kontowechsel und Neustart unter macOS 15.2 arm64 mit portablen BSD-`ps -axww`-Aufrufen und Double-Fork-Relaunch behoben (#432)
+- **ui** React-Fehler #310 durch `useId` nach frühem Return in `GeminiSparkleIcon` behoben (#436), schwebende Banner aus dem `/onboarding`-Drag-Bereich herausgenommen (#441), Seitenleisten-Anker für Koexistenz mit Drittanbieter-Erweiterungen wie `antigravity-pulse` gehärtet (#434) und Prompt-Verbesserer-Schaltfläche aus der nativen Primärschaltfläche gelöst (PR #424)
+- **conversations** Positionale RPC-Parameter für `updateConversationAnnotations` und Gesprächslöschung korrigiert (#440) sowie vorläufiges Überspringen und Summary-zu-Titel-Wettläufe bei der Titelübersetzung behoben (#438 / PR #439)
+- **subagents** Streaming-Geschwindigkeitsmessung für externe Subagenten ohne lokale Codex-Toolzeiten korrigiert (PR #428) und CRLF/LF-Zeilenenden bei Direct-API-`edit_file` unter Windows erhalten (#435)
+
 ### v2.20.0-beta.19
 
 **Neue Funktionen**

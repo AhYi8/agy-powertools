@@ -316,6 +316,22 @@ The extensions below are maintained and published independently by community aut
 
 ## Changelog
 
+### v2.20.0-beta.20
+
+**Features**
+- **accounts** Added an **Account privacy masking** switch (**Settings -> Accounts & Quotas**) masking emails and names across the sidebar, switcher popover, auto-switch banners/toasts, and overview views, and refined Google AI Ultra 5x / 20x tier detection (PR #433)
+- **subagents** Locked configured external subagent models and effort levels by default to prevent main-chat overrides, added an opt-in **Allow main chat to override model & effort** toggle under **Settings -> Advanced -> Subagents**, and streamlined `Codex CLI` / `Claude Code` labels in the model picker (#422)
+- **updates** Added a zero-token `releases.atom` fallback when Beta update checks hit GitHub API `403 / 429` rate limits, validating release assets before prompting (#430)
+
+**Fixes & Polish**
+- **perf** Slimmed `/state` payloads and lazy-loaded per-turn tool details on demand (PR #425); single-walk capabilities, guarded unchanged active DB cache, and self-healed Boundary crashes (PR #429); skipped portal i18n scans, preserved V8 fast properties in compact decode, and unmounted closed QuickPopovers (PR #423)
+- **sidebar** Synced `/btw` side-question sub-rows with **Keep read** retention, single-row dismiss, and **Clear read**, preserving unread and read `/btw` items when opening their parent conversation (#442)
+- **explorer** Switched file reveal on Windows, macOS, and Linux to Electron native `revealInFilePicker`, eliminating antivirus false positives from PowerShell P/Invoke (#427)
+- **macos** Fixed macOS 15.2 arm64 multi-account switching and relaunch failures using portable BSD `ps -axww` and double-fork relaunching (#432)
+- **ui** Fixed React Error #310 from calling `useId` after an early return in `GeminiSparkleIcon` (#436), opted floating banners out of the `/onboarding` drag region (#441), hardened sidebar nav anchor placement for coexistence with third-party extensions such as `antigravity-pulse` (#434), and moved the prompt enhancer button outside the native primary button shell (PR #424)
+- **conversations** Fixed positional RPC payload arguments for `updateConversationAnnotations` and conversation deletion (#440), and deferred finalizing provisional summary skips and summary-to-title races to prevent idle re-translation loops (#438 / PR #439)
+- **subagents** Fixed external subagent streaming speed measurement by excluding Codex local tool time (PR #428), and preserved CRLF / LF line endings in direct-API `edit_file` on Windows (#435)
+
 ### v2.20.0-beta.19
 
 **Features**

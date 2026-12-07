@@ -316,6 +316,22 @@ sh ./install.sh
 
 ## 변경 이력
 
+### v2.20.0-beta.20
+
+**새 기능**
+- **accounts** 사이드바, 계정 전환 팝오버, 자동 전환 배너/토스트 및 개요 화면의 이메일과 이름을 가리는 개인정보 마스킹 토글(**설정 -> 계정 및 할당량**)을 추가하고 Google AI Ultra 5x / 20x 등급 감지를 정교화했습니다 (PR #433)
+- **subagents** 설정된 외부 서브에이전트 모델과 추론 강도를 기본 잠금으로 보호하고 **설정 -> 고급 -> 서브에이전트**에 덮어쓰기 허용 토글을 추가했으며, 모델 선택기의 `Codex CLI` / `Claude Code` 라벨을 간결하게 정리했습니다 (#422)
+- **updates** Beta 업데이트 확인 시 GitHub API `403 / 429` 제한에 걸리면 토큰 없이 공개 `releases.atom`으로 자동 폴백하도록 개선했습니다 (#430)
+
+**버그 수정 및 개선**
+- **perf** `/state` 페이로드를 경량화하고 턴별 도구 상세를 지연 로드하며 (PR #425), capabilities 단일 순회와 활성 DB 캐시 보호 및 Boundary 자가 복구 (PR #429), 포털 i18n 스캔 생략과 compact decode V8 빠른 속성 유지 및 닫힌 QuickPopover 언마운트를 적용했습니다 (PR #423)
+- **sidebar** `/btw` 하위 행이 읽음 유지 설정, 개별 삭제, 읽은 항목 지우기와 연동되도록 수정해 부모 대화 클릭 시 `/btw` 항목이 사라지지 않게 했습니다 (#442)
+- **explorer** Windows, macOS, Linux 파일 위치 열기를 Electron 네이티브 `revealInFilePicker`로 전환해 PowerShell P/Invoke 오탐 위험을 제거했습니다 (#427)
+- **macos** macOS 15.2 arm64 다중 계정 전환 및 재실행 실패를 호환 BSD `ps -axww`와 이중 포크 재실행으로 해결했습니다 (#432)
+- **ui** `GeminiSparkleIcon` 조기 반환 뒤 `useId` 호출로 발생하는 React Error #310 (#436), `/onboarding` 드래그 영역의 플로팅 배너 클릭 차단 (#441), `antigravity-pulse` 등 확장과의 사이드바 공존 앵커 (#434), 프롬프트 개선 버튼의 기본 버튼 셸 분리 (PR #424)를 수정했습니다
+- **conversations** `updateConversationAnnotations` 및 대화 삭제 RPC 위치 인자 불일치를 수정하고 (#440), 임시 요약 건너뛰기 확정 지연과 요약-제목 경합 처리로 유휴 재번역 루프를 방지했습니다 (#438 / PR #439)
+- **subagents** Codex 로컬 도구 시간을 제외해 스트리밍 디코드 속도를 정확히 측정하고 (PR #428), Windows Direct API `edit_file`의 CRLF / LF 줄바꿈 유지를 수정했습니다 (#435)
+
 ### v2.20.0-beta.19
 
 **새 기능**

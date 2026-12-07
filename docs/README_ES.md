@@ -316,6 +316,22 @@ Las extensiones siguientes son mantenidas y publicadas de forma independiente po
 
 ## Registro de cambios
 
+### v2.20.0-beta.20
+
+**Novedades**
+- **accounts** Se añadió un interruptor de enmascarado de privacidad de cuentas (**Ajustes -> Cuentas y cuotas**) para ocultar correos y nombres en la barra lateral, selector, avisos de cambio automático y resúmenes, junto con detección refinada de Google AI Ultra 5x / 20x (PR #433)
+- **subagents** Los modelos y niveles configurados de subagentes externos quedan bloqueados por defecto con un interruptor opcional en **Ajustes -> Avanzado -> Subagentes**; además se simplificaron las etiquetas `Codex CLI` y `Claude Code` en el selector (#422)
+- **updates** Se añadió respaldo sin token a `releases.atom` cuando las comprobaciones Beta alcanzan límites `403 / 429` de la API de GitHub (#430)
+
+**Correcciones y mejoras**
+- **perf** Se aligeró `/state` con carga diferida de detalles de herramientas por turno (PR #425); recorrido único de capabilities, protección de caché de BD activa y autorrecuperación de Boundary (PR #429); omisión de escaneos i18n en portales, propiedades rápidas de V8 en compact decode y desmontaje de QuickPopover cerrados (PR #423)
+- **sidebar** Las subfilas `/btw` ahora respetan la retención de leídos, permiten descarte individual y se limpian con «Limpiar leídos» (#442)
+- **explorer** La apertura en el explorador en Windows, macOS y Linux ahora usa el canal nativo `revealInFilePicker` de Electron sin falsos positivos de PowerShell P/Invoke (#427)
+- **macos** Se corrigieron el cambio multicuenta y el reinicio en macOS 15.2 arm64 mediante `ps -axww` BSD portable y relanzamiento con doble fork (#432)
+- **ui** Se corrigió React Error #310 por llamar a `useId` tras un retorno anticipado en `GeminiSparkleIcon` (#436), se excluyeron los banners flotantes de la zona de arrastre en `/onboarding` (#441), se endureció el anclaje lateral para convivir con `antigravity-pulse` (#434) y se sacó el botón de mejora de prompts del contenedor primario nativo (PR #424)
+- **conversations** Se corrigieron los argumentos posicionales RPC de `updateConversationAnnotations` y eliminación de conversaciones (#440), y se evitaron retraducciones repetidas ante resúmenes provisionales (#438 / PR #439)
+- **subagents** Se corrigió la medición de velocidad en streaming excluyendo el tiempo de herramientas locales de Codex (PR #428) y se conservaron saltos CRLF / LF en `edit_file` de API directa en Windows (#435)
+
 ### v2.20.0-beta.19
 
 **Novedades**

@@ -316,6 +316,22 @@ As extensões abaixo são mantidas e publicadas de forma independente por autore
 
 ## Registro de alterações
 
+### v2.20.0-beta.20
+
+**Novidades**
+- **accounts** Adicionada opção de mascaramento de privacidade de contas (**Configurações -> Contas e cotas**) na barra lateral, seletor, avisos de troca automática e visão geral, além de detecção refinada de Google AI Ultra 5x / 20x (PR #433)
+- **subagents** Modelos e níveis configurados de subagentes externos agora ficam travados por padrão, com opção de substituição em **Configurações -> Avançado -> Subagentes** e rótulos simplificados `Codex CLI` / `Claude Code` no seletor (#422)
+- **updates** Adicionado fallback sem token para `releases.atom` quando a checagem Beta atinge limite `403 / 429` da API do GitHub (#430)
+
+**Correções e melhorias**
+- **perf** Payload de `/state` reduzido com carregamento sob demanda dos detalhes de ferramentas por turno (PR #425); varredura única de capabilities, proteção de cache ativo de BD e autorrecuperação do Boundary (PR #429); remoção de varredura i18n em portais, propriedades rápidas do V8 no compact decode e desmontagem de QuickPopover fechados (PR #423)
+- **sidebar** Sublinhas `/btw` integradas à retenção de lidos, descarte individual e ação «Limpar lidos» (#442)
+- **explorer** Abertura de arquivos no Windows, macOS e Linux migrada para o canal nativo `revealInFilePicker` do Electron, eliminando falsos positivos de PowerShell P/Invoke (#427)
+- **macos** Corrigidas falhas de troca de conta e reinício no macOS 15.2 arm64 usando `ps -axww` BSD portável e relançamento com double-fork (#432)
+- **ui** Corrigido React Error #310 por chamar `useId` após retorno antecipado em `GeminiSparkleIcon` (#436), banners flutuantes liberados da área de arraste em `/onboarding` (#441), âncora lateral endurecida para conviver com `antigravity-pulse` (#434) e botão de melhoria de prompt movido para fora do botão primário nativo (PR #424)
+- **conversations** Corrigidos argumentos posicionais de RPC em `updateConversationAnnotations` e exclusão de conversas (#440), além de evitar retraduções repetidas em resumos provisórios (#438 / PR #439)
+- **subagents** Corrigida medição de velocidade em streaming excluindo o tempo de ferramentas locais do Codex (PR #428) e preservadas quebras CRLF / LF no `edit_file` de API direta no Windows (#435)
+
 ### v2.20.0-beta.19
 
 **Novidades**

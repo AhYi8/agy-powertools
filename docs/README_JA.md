@@ -316,6 +316,22 @@ sh ./install.sh
 
 ## 変更履歴
 
+### v2.20.0-beta.20
+
+**新機能**
+- **accounts** サイドバー、切替ポップオーバー、自動切替バナー/トースト、概要画面のメールと氏名を伏せ字にするプライバシーマスク設定（**設定 -> アカウントとクォータ**）を追加し、Google AI Ultra 5x / 20x 判定を精緻化しました（PR #433）
+- **subagents** 外部サブエージェントで設定済みのモデルと推論レベルを既定でロックし、**設定 -> 高度な機能 -> サブエージェント**に上書き許可トグルを追加しました。モデル選択の `Codex CLI` / `Claude Code` 表示も簡潔化しました（#422）
+- **updates** Beta 更新確認が GitHub API の `403 / 429` レート制限に達した際、トークン不要で公開 `releases.atom` へ自動フォールバックするようにしました（#430）
+
+**不具合修正と改善**
+- **perf** `/state` ペイロードを軽量化しターンごとのツール詳細を遅延読込化（PR #425）、capabilities の単一走査とアクティブ DB キャッシュ保護および Boundary 自己修復（PR #429）、ポータル i18n スキャン省略と compact decode の V8 高速プロパティ維持および閉じた QuickPopover のアンマウントを実施しました（PR #423）
+- **sidebar** `/btw` サブ行を既読保持設定、個別削除、「既読をクリア」に対応させ、親会話クリック時に `/btw` 項目が消えないよう修正しました（#442）
+- **explorer** Windows、macOS、Linux のファイル表示を Electron ネイティブの `revealInFilePicker` に統一し、PowerShell P/Invoke の誤検知リスクを解消しました（#427）
+- **macos** macOS 15.2 arm64 でのマルチアカウント切替および自動再起動の失敗を、可搬な BSD `ps -axww` とダブルフォーク再起動で修正しました（#432）
+- **ui** `GeminiSparkleIcon` の早期リターン後 `useId` による React Error #310（#436）、`/onboarding` ドラッグ領域によるフローティングバナーのクリック阻害（#441）、`antigravity-pulse` 等とのサイドバー共存アンカー（#434）、プロンプト改善ボタンのネイティブ主ボタン枠外配置（PR #424）を修正しました
+- **conversations** `updateConversationAnnotations` と会話削除 RPC の引数形式を修正し（#440）、暫定サマリーのスキップ確定遅延とタイトル競合対策で不要な再翻訳ループを防止しました（#438 / PR #439）
+- **subagents** Codex のローカルツール実行時間を除外してストリーミング速度を正確に計測し（PR #428）、Windows での Direct API `edit_file` の CRLF / LF 改行保持を修正しました（#435）
+
 ### v2.20.0-beta.19
 
 **新機能**
