@@ -3195,3 +3195,194 @@ test('Issue #416: RunningGroup places chevron after title and syncs native sideb
   monitor.dispose();
   assert.equal(cssVars.size, 0, 'dispose must clean up all synced --pt-run-* CSS variables');
 });
+
+test('PR #440 sibling: NativeConversationMenuItems resolves flat __agyNativeBindings.convActions and closure-scoped convActions', async () => {
+  const uiSrc = readFileSync(new URL('../lib/native-ui.js', import.meta.url), 'utf8');
+  for (const mode of ['flat', 'closure']) {
+    const actionCalls = [];
+    const renderedMenus = [];
+    const docListeners = new Map();
+    const makeEl = tag => ({
+      tagName: String(tag || 'div').toUpperCase(),
+      dataset: {},
+      style: { setProperty() {}, removeProperty() {} },
+      isConnected: true,
+      children: [],
+      appendChild(c) { this.children.push(c); return c; },
+      append(...cs) { this.children.push(...cs); },
+      remove() { this.isConnected = false; },
+      setAttribute() {},
+      removeAttribute() {},
+      toggleAttribute() {},
+      contains: () => false,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      closest: () => null,
+      addEventListener() {},
+      removeEventListener() {}
+    });
+    const pDoc = {
+      readyState: 'complete',
+      head: makeEl('head'),
+      body: makeEl('body'),
+      documentElement: makeEl('html'),
+      createElement: tag => makeEl(tag),
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      addEventListener(type, fn) {
+        if (!docListeners.has(type)) docListeners.set(type, []);
+        docListeners.get(type).push(fn);
+      },
+      removeEventListener() {},
+      hasFocus: () => true
+    };
+    const winObj = {
+      innerWidth: 1280,
+      innerHeight: 800,
+      location: { pathname: '/' },
+      addEventListener() {},
+      removeEventListener() {},
+      getComputedStyle: () => ({})
+    };
+    const convActionsFn = id => ({
+      isPinned: false,
+      handlePin: () => actionCalls.push([mode, 'pin', id]),
+      handleUnpin: () => actionCalls.push([mode, 'unpin', id]),
+      handleMarkAsRead: () => actionCalls.push([mode, 'mark-read', id]),
+      handleMarkAsUnread: () => actionCalls.push([mode, 'mark-unread', id]),
+      handleArchive: () => actionCalls.push([mode, 'archive', id]),
+      handleRestore: () => actionCalls.push([mode, 'restore', id]),
+      handleStop: () => actionCalls.push([mode, 'stop', id]),
+      handleDelete: () => actionCalls.push([mode, 'delete', id]),
+      handleRename: title => actionCalls.push([mode, 'rename', id, title])
+    });
+    const uiCtx = vm.createContext({
+      document: pDoc,
+      window: winObj,
+      location: winObj.location,
+      navigator: { platform: 'Win32', userAgent: 'Antigravity/2.38.0', clipboard: { writeText: async () => {} } },
+      MutationObserver: class { observe() {} disconnect() {} },
+      AbortController,
+      setTimeout,
+      clearTimeout,
+      setInterval: () => 1,
+      clearInterval() {},
+      Date, Math, Map, Set, WeakMap, Array, Object, String, Number, Boolean, Promise, RegExp, JSON, Error,
+      __agyPlatform: 'win32',
+      __agyInitialSettings: { enabled: true, sidebarRunningGroup: true, language: 'zh-CN' },
+      __agyNativeBindings: mode === 'flat'
+        ? { names: { menu: 'lHc' }, convActions: convActionsFn }
+        : { names: { menu: 'lHc' } },
+      lHc: (_id, opts) => [
+        { id: 'pin', label: 'Pin', onClick: opts.onPinClick },
+        { id: 'delete', label: 'Delete', destructive: true, onClick: opts.onDeleteClick }
+      ],
+      React: {
+        createElement: (type, props, ...children) => ({ type, props: props || {}, children: children.flat() }),
+        Fragment: 'fragment',
+        useState: init => [typeof init === 'function' ? init() : init, () => {}],
+        useEffect: () => {},
+        useLayoutEffect: fn => { try { fn(); } catch {} },
+        useRef: init => ({ current: init }),
+        useSyncExternalStore: (_, getSnap) => getSnap()
+      },
+      ReactDOM: {
+        createRoot: host => ({
+          render(tree) { renderedMenus.push({ host, tree }); },
+          unmount() {}
+        })
+      },
+      HC: props => ({ type: 'HC', props, children: props.children }),
+      IC: props => ({ type: 'IC', props, children: props.children }),
+      JC: props => ({ type: 'JC', props, children: props.children }),
+      KC: props => ({ type: 'KC', props, children: props.children }),
+      GC: props => ({ type: 'GC', props, children: props.children }),
+      dq: props => ({ type: 'dq', props, children: [] }),
+      __agySidebarMonitor: () => ({
+        sync() {},
+        RunningGroup: () => null,
+        dispose() {},
+        getRunningItems: () => [],
+        getGroupItems: () => [],
+        clearRetained: () => true,
+        hideHoverCard() {}
+      }),
+      __agyNativeAdapter: {
+        version: '2.20.0-beta.19',
+        active: true,
+        wrap: el => el,
+        installPage: () => true,
+        capabilities: () => ({}),
+        conversationSummary: id => ({ id, title: 'Live Task', status: 'running', archived: false, pinned: false }),
+        unreadConversations: () => [],
+        runningConversations: () => [{ id: 'conv-1', status: 'running' }],
+        setConversationPinned: async () => { actionCalls.push([mode, 'fallback-pin']); return { ok: true }; },
+        deleteConversation: async () => { actionCalls.push([mode, 'fallback-delete']); return { ok: true }; },
+        dispose() {}
+      },
+      __agyPowertoolsHost: raw => {
+        const req = JSON.parse(raw);
+        queueMicrotask(() => uiCtx.__agyPowertoolsReceive?.(req.id, { ok: true }));
+      }
+    });
+    if (mode === 'closure') {
+      uiCtx.__closureConvActions = convActionsFn;
+      vm.runInContext(`(function(convActions) {\n${uiSrc}\n})(globalThis.__closureConvActions);`, uiCtx);
+      delete uiCtx.__closureConvActions;
+    } else {
+      vm.runInContext(uiSrc, uiCtx);
+    }
+
+    const expand = node => {
+      if (!node || typeof node !== 'object') return node;
+      if (Array.isArray(node)) return node.map(expand);
+      if (typeof node.type === 'function') {
+        return expand(node.type({ ...(node.props || {}), children: node.children }));
+      }
+      return { ...node, children: (node.children || []).map(expand) };
+    };
+    const walkNodes = (node, list = []) => {
+      if (!node || typeof node !== 'object') return list;
+      if (Array.isArray(node)) { node.forEach(n => walkNodes(n, list)); return list; }
+      list.push(node);
+      if (node.children) walkNodes(node.children, list);
+      if (node.props?.children) walkNodes(node.props.children, list);
+      return list;
+    };
+
+    const rowEl = {
+      closest: sel => (sel && sel.includes('.pt-run-item') ? { getAttribute: () => 'conv-1' } : null)
+    };
+    for (const fn of docListeners.get('contextmenu') || []) {
+      fn({ target: rowEl, clientX: 80, clientY: 120, preventDefault() {}, stopPropagation() {} });
+    }
+    assert.ok(renderedMenus.length >= 1, `${mode}: context menu should render`);
+    const expanded = expand(renderedMenus[renderedMenus.length - 1].tree);
+    const nodes = walkNodes(expanded);
+    const pinItem = nodes.find(n => n.props?.['data-testid'] === 'agy-conv-item-pin');
+    const delItem = nodes.find(n => n.props?.['data-testid'] === 'agy-conv-item-delete');
+    assert.ok(pinItem, `${mode}: pin item must render`);
+    assert.ok(delItem, `${mode}: delete item must render`);
+
+    pinItem.props.onClick({ preventDefault() {}, stopPropagation() {} });
+    await new Promise(r => setTimeout(r, 10));
+    assert.deepEqual(actionCalls, [[mode, 'pin', 'conv-1']], `${mode}: pin must invoke native convActions.handlePin`);
+
+    const countBeforeDel = renderedMenus.length;
+    delItem.props.onClick({ preventDefault() {}, stopPropagation() {} });
+    await new Promise(r => setTimeout(r, 10));
+    assert.ok(renderedMenus.length > countBeforeDel, `${mode}: delete click must open confirm modal`);
+    const modalNodes = walkNodes(expand(renderedMenus[renderedMenus.length - 1].tree));
+    const confirmBtn = modalNodes.find(n => n.props?.['data-testid'] === 'agy-conv-delete-confirm');
+    assert.ok(confirmBtn, `${mode}: delete confirm button must render`);
+    confirmBtn.props.onClick({ preventDefault() {}, stopPropagation() {} });
+    await new Promise(r => setTimeout(r, 10));
+    assert.deepEqual(
+      actionCalls,
+      [[mode, 'pin', 'conv-1'], [mode, 'delete', 'conv-1']],
+      `${mode}: delete confirm must invoke native convActions.handleDelete`
+    );
+
+    uiCtx.__agyPowertools?.dispose();
+  }
+});

@@ -1145,3 +1145,37 @@ test('startNativeIntegration compacts state RPC replies and serves turn.toolDeta
   assert.equal(sshDetails.toolCount, 2);
   assert.deepEqual(remoteCalls, [{ host: { host: 'dev-box', configFile: '' }, params: { conversationId: cid, stepIndexStart: 0 } }]);
 });
+
+test('Issue #427: file.revealUri verifies local file existence and safety checks and blocks SSH or disabled menu', async t => {
+  const { rpc, localFile } = await startHost(t, {
+    evaluateProbe: () => ({ result: { value: { isHub: true } } })
+  });
+
+  const valid = await rpc('file.revealUri', `${pathToFileURL(localFile).href}#L12`);
+  assert.deepEqual(valid, {
+    ok: true,
+    path: localFile,
+    uri: pathToFileURL(localFile).href
+  });
+
+  const missing = await rpc('file.revealUri', pathToFileURL(`${localFile}.missing`).href);
+  assert.match(missing.error, /文件或文件夹不存在/);
+
+  const badProto = await rpc('file.revealUri', 'https://example.com/file.txt');
+  assert.match(badProto.error, /仅支持本地文件链接/);
+
+  const publicIp = await rpc('file.revealUri', 'file://8.8.8.8/share/file.txt');
+  assert.match(publicIp.error, /仅支持本机或局域网文件路径/);
+
+  const { rpc: sshRpc } = await startHost(t, {
+    platform: 'linux',
+    evaluateProbe: () => ({ result: { value: { isHub: true, sshKind: 'ssh' } } })
+  });
+  assert.match((await sshRpc('file.revealUri')).error, /SSH/);
+
+  const { rpc: disabledRpc } = await startHost(t, {
+    settings: { fileContextMenu: false },
+    evaluateProbe: () => ({ result: { value: { isHub: true } } })
+  });
+  assert.match((await disabledRpc('file.revealUri')).error, /文件右键菜单已关闭/);
+});

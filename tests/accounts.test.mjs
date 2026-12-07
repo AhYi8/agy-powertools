@@ -18,6 +18,7 @@ import {
   selectAutoSwitchCandidate
 } from '../lib/account-helpers.mjs';
 import { createAccountsStore } from '../lib/accounts.mjs';
+import { createSshHostAccountsManager } from '../lib/ssh-accounts-store.mjs';
 import { createQuotaTracker } from '../lib/quota.mjs';
 import { toZhTw } from '../lib/zh-tw.mjs';
 import { getLocalePack, SUPPORTED_LANGUAGES } from '../lib/locales/index.mjs';
@@ -321,20 +322,33 @@ test('QuickPopover portals the risk, add-account and switch-account dialogs and 
 
 function createPanelHarness(accountsData, opts = {}, hooks = {}) {
   const componentStates = new Map();
+  const prevHookSignatures = new Map();
+  const currentHookCalls = new Map();
   let activeComponent = 'default';
   let hookIdx = 0;
+  const recordHook = name => {
+    if (!hooks.strictHooks) return;
+    let list = currentHookCalls.get(activeComponent);
+    if (!list) { list = []; currentHookCalls.set(activeComponent, list); }
+    list.push(name);
+  };
   const React = {
     Component: class Component {
       constructor(props) { this.props = props; this.state = {}; }
     },
     createElement: (type, props, ...children) => ({ type, props: props || {}, children }),
     Fragment: 'fragment',
-    useId: () => 'tip-1',
+    useId: () => {
+      recordHook('useId');
+      return 'tip-1';
+    },
     useRef: initial => {
+      recordHook('useRef');
       if (!componentStates.has(activeComponent)) componentStates.set(activeComponent, []);
       return componentStates.get(activeComponent)[hookIdx++] ??= { current: initial };
     },
     useState: init => {
+      recordHook('useState');
       if (!componentStates.has(activeComponent)) componentStates.set(activeComponent, []);
       const states = componentStates.get(activeComponent);
       const i = hookIdx++;
@@ -342,9 +356,13 @@ function createPanelHarness(accountsData, opts = {}, hooks = {}) {
       return [states[i], val => { states[i] = typeof val === 'function' ? val(states[i]) : val; }];
     },
     useEffect: (fn, deps) => {
+      recordHook('useEffect');
       if (typeof hooks.useEffect === 'function') hooks.useEffect(fn, deps);
     },
-    useSyncExternalStore: (_, getSnap) => getSnap()
+    useSyncExternalStore: (_, getSnap) => {
+      recordHook('useSyncExternalStore');
+      return getSnap();
+    }
   };
   const dashboardCode = readFileSync(new URL('../lib/dashboard.mjs', import.meta.url), 'utf8').replaceAll('export function', 'function');
   const helperCode = readFileSync(new URL('../lib/account-helpers.mjs', import.meta.url), 'utf8').replaceAll('export function', 'function');
@@ -487,6 +505,7 @@ function createPanelHarness(accountsData, opts = {}, hooks = {}) {
     const prevIdx = hookIdx;
     activeComponent = `${prevComp}>${node.type.name || 'fn'}:${node.props?.key ?? ''}`;
     hookIdx = 0;
+    if (hooks.strictHooks) currentHookCalls.set(activeComponent, []);
     try {
       const props = { ...node.props, children: node.children };
       if (node.type.prototype && typeof node.type.prototype.render === 'function') {
@@ -503,7 +522,15 @@ function createPanelHarness(accountsData, opts = {}, hooks = {}) {
         }
         return inst.render();
       }
-      return node.type(props);
+      const rendered = node.type(props);
+      if (hooks.strictHooks) {
+        const sig = (currentHookCalls.get(activeComponent) || []).join(',');
+        if (prevHookSignatures.has(activeComponent) && prevHookSignatures.get(activeComponent) !== sig) {
+          throw new Error(`Minified React error #310 (${activeComponent}): hooks changed from [${prevHookSignatures.get(activeComponent)}] to [${sig}]`);
+        }
+        prevHookSignatures.set(activeComponent, sig);
+      }
+      return rendered;
     } finally {
       activeComponent = prevComp;
       hookIdx = prevIdx;
@@ -558,6 +585,7 @@ function createPanelHarness(accountsData, opts = {}, hooks = {}) {
     setOptions: patch => Object.assign(currentOpts, patch),
     renderSidebar: props => { activeComponent = 'sidebar'; hookIdx = 0; return panels.Sidebar(props); },
     renderProgress: () => { activeComponent = 'progress'; hookIdx = 0; return panels.Progress(); },
+    hookSignatures: () => new Map(prevHookSignatures),
     renderAbout: () => { activeComponent = 'about'; hookIdx = 0; return panels.About(); },
     unmountComponent: name => { for (const k of [...componentStates.keys()]) if (k === name || k.startsWith(`${name}>`)) componentStates.delete(k); },
     collectText,
@@ -8990,5 +9018,306 @@ test('accountPrivacyMode & Ultra 5x/20x tier persistence: eye toggles mask email
     }
   } finally {
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('Issue #436: GeminiSparkleIcon keeps identical hook count and order before and after img onError fallback', () => {
+  const now = Date.now();
+  const accounts = [{
+    id: 'acct-1',
+    email: 'alpha@example.com',
+    name: 'Alpha',
+    tier: { id: 'g1-ultra-tier', name: 'Google AI Ultra' },
+    groups: [{ displayName: 'Gemini Models', buckets: [{ bucketId: 'gemini-5h', window: '5h', remainingFraction: 0.9, resetTimeMs: now + 3600_000 }] }]
+  }];
+  const ui = createPanelHarness(
+    { activeId: 'acct-1', accounts },
+    { multiAccount: true, accountViewMode: 'list', language: 'zh-CN' },
+    { strictHooks: true, account: { groups: accounts[0].groups } }
+  );
+
+  // Render 1: renders gstatic <img> and invokes [useState, useId]
+  const tree1 = ui.renderQuotas();
+  const toggleBtn1 = ui.find(tree1, 'agy-hide-claude-quota-toggle');
+  assert.ok(toggleBtn1);
+  const img1 = ui.findAll(toggleBtn1, n => n.type === 'img')[0];
+  assert.ok(img1, 'Initial GeminiSparkleIcon render must emit <img>');
+  assert.equal(typeof img1.props.onError, 'function');
+  const iconSigKey = [...ui.hookSignatures().keys()].find(k => k.includes('GeminiSparkleIcon'));
+  assert.ok(iconSigKey, 'Strict hook tracker must record GeminiSparkleIcon');
+  assert.equal(ui.hookSignatures().get(iconSigKey), 'useState,useId');
+
+  // Trigger image load failure (e.g. offline/SSH window without gstatic access)
+  img1.props.onError();
+
+  // Render 2: switches to inline <svg> fallback with identical [useState, useId] hooks (no React Error #310)
+  const tree2 = ui.renderQuotas();
+  const toggleBtn2 = ui.find(tree2, 'agy-hide-claude-quota-toggle');
+  const svg2 = ui.findAll(toggleBtn2, n => n.type === 'svg')[0];
+  assert.ok(svg2, 'Fallback GeminiSparkleIcon render must emit <svg>');
+  const clipPath = ui.findAll(svg2, n => n.type === 'clipPath')[0];
+  assert.ok(clipPath?.props?.id && clipPath.props.id.startsWith('pt-gem-c-'));
+  assert.equal(ui.hookSignatures().get(iconSigKey), 'useState,useId');
+});
+
+test('PR #433 audit edge cases: partial syncActive preserves enrichment, 5x->20x fuseActiveAccount/activePlanContext clears stale 5x fields, and agy-request-account hides email tooltip under privacy mode', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'agy-pr433-audit-'));
+  try {
+    // 1. Local accounts store: partial syncActive preserves enrichment; new enrichment or changed tier replaces it cleanly
+    const vault = createFakeVault({ 'gemini:antigravity': 'token-A' });
+    const store = createAccountsStore(dir, { vault });
+    store.syncActive({
+      email: 'alpha@example.com',
+      name: 'Alpha',
+      tier: {
+        id: 'g1-ultra-tier',
+        name: 'Google AI Ultra',
+        upgradeSubscriptionText: 'You can upgrade to a higher Google AI Ultra plan to receive the highest rate limits.',
+        upgradeSubscriptionUri: 'https://one.google.com/explore-plan/gemini-advanced',
+        multiplier: 5
+      }
+    });
+    // Partial update omitting enrichment fields must preserve existing enrichment
+    const afterPartial = store.syncActive({
+      email: 'alpha@example.com',
+      name: 'Alpha',
+      tier: { id: 'g1-ultra-tier', name: 'Google AI Ultra' }
+    });
+    assert.equal(afterPartial.accounts[0].tier.upgradeSubscriptionUri, 'https://one.google.com/explore-plan/gemini-advanced');
+    assert.equal(afterPartial.accounts[0].tier.multiplier, 5);
+    assert.match(afterPartial.accounts[0].tier.upgradeSubscriptionText, /upgrade to a higher/i);
+
+    // Upgrade 5x -> 20x provides new enrichment without uri/multiplier -> must replace stale 5x fields
+    const afterUpgrade = store.syncActive({
+      email: 'alpha@example.com',
+      name: 'Alpha',
+      tier: {
+        id: 'g1-ultra-tier',
+        name: 'Google AI Ultra',
+        upgradeSubscriptionText: 'You are subscribed to the best Google AI plan.'
+      }
+    });
+    assert.equal(afterUpgrade.accounts[0].tier.upgradeSubscriptionText, 'You are subscribed to the best Google AI plan.');
+    assert.equal(afterUpgrade.accounts[0].tier.upgradeSubscriptionUri, undefined);
+    assert.equal(afterUpgrade.accounts[0].tier.multiplier, undefined);
+
+    // Plan downgrade to Pro changes id/name -> must clear old Ultra enrichment
+    const afterPlanChange = store.syncActive({
+      email: 'alpha@example.com',
+      name: 'Alpha',
+      tier: { id: 'g1-pro-tier', name: 'Google AI Pro' }
+    });
+    assert.deepEqual(afterPlanChange.accounts[0].tier, { id: 'g1-pro-tier', name: 'Google AI Pro' });
+
+    // 2. SSH accounts store (Scheme B managed + Scheme A unmanaged): same tier enrichment merge semantics
+    const sshSlots = new Map();
+    const sshVault = {
+      supported: true,
+      backend: 'win32-credman',
+      probe: () => ({ supported: true, backend: 'win32-credman', reason: '' }),
+      sshTargetFor: (h, id) => `ssh:${h}:${id}`,
+      has: t => sshSlots.has(t),
+      inspect: t => sshSlots.has(t) ? { exists: true, hash: 'H_SSH_A', email: 'alpha@example.com', refreshHash: 'R_SSH_A' } : { exists: false, hash: '' },
+      writeTargetEnvelope: (t, env) => { sshSlots.set(t, env); return { ok: true, hash: 'H_SSH_A', email: 'alpha@example.com', refreshHash: 'R_SSH_A' }; }
+    };
+    const sshRemote = {
+      accountInspect: async () => ({
+        exists: true,
+        fileSupported: true,
+        safeToSwitch: true,
+        platform: 'linux',
+        email: 'alpha@example.com',
+        hash: 'H_SSH_A',
+        refreshHash: 'R_SSH_A',
+        lsPids: [101]
+      }),
+      accountReadEnvelope: async () => ({ ok: true, envelope: '{}', hash: 'H_SSH_A', refreshHash: 'R_SSH_A' })
+    };
+    const sshStore = createSshHostAccountsManager(dir, { vault: sshVault, remote: sshRemote });
+    await sshStore.syncActive('devbox', {
+      email: 'alpha@example.com',
+      name: 'Alpha',
+      tier: {
+        id: 'g1-ultra-tier',
+        name: 'Google AI Ultra',
+        upgradeSubscriptionText: 'You are subscribed to the best Google AI plan.'
+      }
+    });
+    const sshAfterPartial = await sshStore.syncActive('devbox', {
+      email: 'alpha@example.com',
+      name: 'Alpha',
+      tier: { id: 'g1-ultra-tier', name: 'Google AI Ultra' }
+    });
+    assert.equal(sshAfterPartial.accounts[0].tier.upgradeSubscriptionText, 'You are subscribed to the best Google AI plan.');
+    // Scheme A unmanaged fallback also preserves enrichment on partial syncActive
+    const sshUnmanaged = createSshHostAccountsManager(dir, { vault: { supported: false, probe: () => ({ supported: false, reason: 'no-vault' }) } });
+    const schemeAPartial = await sshUnmanaged.syncActive('devbox', {
+      email: 'alpha@example.com',
+      name: 'Alpha',
+      tier: { id: 'g1-ultra-tier', name: 'Google AI Ultra' }
+    });
+    assert.equal(schemeAPartial.accounts[0].tier.upgradeSubscriptionText, 'You are subscribed to the best Google AI plan.');
+
+    // 3. fuseActiveAccount & activePlanContext: upgrading persisted Ultra 5x -> live Ultra 20x clears stale 5x uri/multiplier
+    const now = Date.now();
+    const stale5xAcct = {
+      id: 'acct-upgraded',
+      email: 'upgraded@example.com',
+      name: 'Upgraded User',
+      alias: '主力大号',
+      tier: {
+        id: 'g1-ultra-tier',
+        name: 'Google AI Ultra',
+        upgradeSubscriptionText: 'You can upgrade to a higher Google AI Ultra plan to receive the highest rate limits.',
+        upgradeSubscriptionUri: 'https://one.google.com/explore-plan/gemini-advanced',
+        multiplier: 5
+      },
+      syncedAtMs: now - 10_000,
+      groups: [{ displayName: 'Gemini Models', buckets: [{ bucketId: 'gemini-5h', window: '5h', remainingFraction: 0.9, resetTimeMs: now + 3600_000 }] }]
+    };
+    const live20xTier = {
+      id: 'g1-ultra-tier',
+      name: 'Google AI Ultra',
+      upgradeSubscriptionText: 'You are subscribed to the best Google AI plan.'
+    };
+    const ui = createPanelHarness(
+      {
+        activeId: 'acct-upgraded',
+        accounts: [
+          stale5xAcct,
+          { id: 'acct-other', email: 'other@example.com', name: 'Other', alias: '小号', tier: { id: 'g1-pro-tier', name: 'Google AI Pro' }, groups: [] }
+        ]
+      },
+      { multiAccount: true, accountViewMode: 'list', accountPrivacyMode: false, language: 'zh-CN' },
+      {
+        account: { groups: stale5xAcct.groups },
+        capabilities: {
+          email: 'upgraded@example.com',
+          name: 'Upgraded User',
+          planId: 'g1-ultra-tier',
+          plan: 'Google AI Ultra',
+          tier: live20xTier
+        }
+      }
+    );
+    let swTree = ui.renderSwitcher();
+    ui.find(swTree, 'agy-account-switcher-trigger').props.onClick();
+    swTree = ui.renderSwitcher();
+    const rowText = ui.collectText(ui.find(swTree, 'agy-account-row-acct-upgraded'));
+    assert.ok(rowText.includes('Ultra 20x'), `Expected fused account row to show Ultra 20x, got: ${rowText}`);
+    assert.equal(rowText.includes('Ultra 5x'), false, `Stale Ultra 5x must be cleared on upgrade, got: ${rowText}`);
+
+    const quotasTree = ui.renderQuotas();
+    assert.equal(ui.collectText(ui.find(quotasTree, 'agy-subscription-badge')).trim(), 'Google AI Ultra 20x');
+    const tabsText = ui.collectText(ui.find(quotasTree, 'agy-account-tier-tabs'));
+    assert.ok(tabsText.includes('Ultra 20x 1'));
+    assert.equal(tabsText.includes('Ultra 5x'), false);
+
+    // activePlanContext() in EventTable cost header tooltip reflects live Ultra 20x over stale persisted 5x
+    const dash = {
+      activeAccountEmail: 'upgraded@example.com',
+      accountEmails: ['upgraded@example.com', 'other@example.com'],
+      requests: [
+        { id: 'r1', model: 'Gemini 4 Neon', timestampMs: now - 20_000, status: 'success', inputTokens: 1000, cacheReadTokens: 0, outputTokens: 200, costUsd: 0.01, accountEmail: 'upgraded@example.com' },
+        { id: 'r2', model: 'Claude Opus 5.5', timestampMs: now - 10_000, status: 'error', error: 'timeout', inputTokens: 0, cacheReadTokens: 0, outputTokens: 0, accountEmail: 'other@example.com' },
+        { id: 'r3', model: 'Gemini 4 Neon', timestampMs: now - 5_000, status: 'success', inputTokens: 500, cacheReadTokens: 0, outputTokens: 100, costUsd: 0.005, accountEmail: '' }
+      ]
+    };
+    const reqTreeInitial = ui.renderEventTable(dash, false);
+    const costHeader = ui.findAll(reqTreeInitial, n => n.type === 'th' && typeof n.props?.className === 'string' && n.props.className.includes('pt-cost-th'))[0];
+    assert.ok(String(costHeader?.props?.['data-pt-tip'] || '').includes('Google AI Ultra 20x'), 'activePlanContext must prefer live Ultra 20x over stale persisted Ultra 5x');
+
+    // 4. EventTable agy-request-account tooltip omits raw email under accountPrivacyMode=true
+    ui.find(reqTreeInitial, 'agy-account-filter-all').props.onClick();
+    const reqAllPublic = ui.renderEventTable(dash, false);
+    const publicBadges = ui.findAll(reqAllPublic, n => n.props?.['data-testid'] === 'agy-request-account');
+    assert.equal(publicBadges.length, 3);
+    assert.equal(publicBadges[0].props['data-pt-tip'], 'upgraded@example.com');
+    assert.equal(publicBadges[1].props['data-pt-tip'], 'other@example.com');
+    assert.ok(String(publicBadges[2].props['data-pt-tip'] || '').includes('历史请求'));
+
+    ui.setOptions({ accountPrivacyMode: true });
+    const reqAllPrivate = ui.renderEventTable(dash, false);
+    const privateBadges = ui.findAll(reqAllPrivate, n => n.props?.['data-testid'] === 'agy-request-account');
+    assert.equal(privateBadges.length, 3);
+    assert.equal(privateBadges[0].props['data-pt-tip'], undefined, 'Attributed request row must not leak raw email in data-pt-tip under privacy mode');
+    assert.equal(privateBadges[1].props['data-pt-tip'], undefined, 'Attributed error/request row must not leak raw email in data-pt-tip under privacy mode');
+    assert.ok(String(privateBadges[2].props['data-pt-tip'] || '').includes('历史请求'), 'Unattributed historical tooltip remains intact');
+    assert.equal(ui.collectText(reqAllPrivate).includes('upgraded@example.com'), false);
+    assert.equal(ui.collectText(reqAllPrivate).includes('other@example.com'), false);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('Issue #422: Settings renders externalAllowModelOverride toggle under ExternalSubagentsSection, updates option, resets via beta-assist, and localizes across all 13 languages', () => {
+  const changes = [];
+  const defaults = {
+    enabled: true,
+    language: 'zh-CN',
+    externalSubagents: false,
+    externalWorkerTarget: '',
+    externalPermission: 'read-only',
+    externalAllowModelOverride: false,
+    externalWorkerEffort: '',
+    externalCodexEffort: '',
+    externalClaudeEffort: '',
+    externalCodexServiceTier: ''
+  };
+  const ui = createPanelHarness(null, { ...defaults, externalSubagents: false }, {
+    defaults,
+    onChange: patch => changes.push(patch)
+  });
+
+  // Hidden when externalSubagents is off
+  let tree = ui.renderSettings();
+  ui.find(tree, 'agy-settings-cat-beta').props.onClick();
+  tree = ui.renderSettings();
+  assert.equal(ui.find(tree, 'agy-setting-row-externalAllowModelOverride'), null);
+
+  // Visible right under externalPermission when externalSubagents is on
+  ui.setOptions({ externalSubagents: true });
+  tree = ui.renderSettings();
+  const row = ui.find(tree, 'agy-setting-row-externalAllowModelOverride');
+  const sw = ui.find(tree, 'agy-setting-externalAllowModelOverride');
+  assert.ok(row, 'externalAllowModelOverride row must render inside ExternalSubagentsSection');
+  assert.ok(sw, 'externalAllowModelOverride switch must render');
+  assert.equal(sw.props.checked, false);
+  assert.ok(ui.collectText(row).includes('允许主会话覆写模型与挡位'));
+  assert.ok(ui.collectText(row).includes('关闭时锁定上方所选模型与挡位'));
+
+  // Toggle ON invokes env.change({ externalAllowModelOverride: true })
+  sw.props.onCheckedChange(true);
+  assert.deepEqual({ ...changes.at(-1) }, { externalAllowModelOverride: true });
+  tree = ui.renderSettings();
+  assert.equal(ui.find(tree, 'agy-setting-externalAllowModelOverride').props.checked, true);
+
+  // Section reset button on Assistance & agents resets externalAllowModelOverride back to false
+  changes.length = 0;
+  ui.setOptions({ externalSubagents: false, externalAllowModelOverride: true });
+  tree = ui.renderSettings();
+  const resetBtn = ui.find(tree, 'agy-section-reset-beta-assist');
+  assert.ok(resetBtn, 'Assistance & agents section must detect externalAllowModelOverride as dirty');
+  resetBtn.props.onClick();
+  assert.deepEqual(changes.map(c => ({ ...c })), [{ externalAllowModelOverride: false }]);
+
+  // All 13 languages translate both new keys without forbidden middle dots
+  const titleZh = '允许主会话覆写模型与挡位';
+  const descZh = '关闭时锁定上方所选模型与挡位，防止主会话擅自切换其他模型；开启后允许主会话按任务动态指定。';
+  assert.equal(toZhTw(titleZh), '允許主會話覆寫模型與擋位');
+  assert.equal(toZhTw(descZh), '關閉時鎖定上方所選模型與擋位，防止主會話擅自切換其他模型；開啟後允許主會話按任務動態指定。');
+  const keys = [
+    'Allow main chat to override model & effort',
+    'When off, locks the selected model and effort above so the main chat cannot switch models on its own; turn on to let it choose dynamically.'
+  ];
+  for (const lang of SUPPORTED_LANGUAGES) {
+    if (lang === 'en' || lang === 'zh-CN' || lang === 'zh-TW') continue;
+    const pack = getLocalePack(lang);
+    for (const key of keys) {
+      const val = pack?.uiEntries?.[key];
+      assert.ok(typeof val === 'string' && val.trim().length > 0, `Missing ${lang} translation for ${key}`);
+      assert.notEqual(val, key, `Untranslated ${lang} key: ${key}`);
+      assert.equal(/[\u00b7\u2022\u2027\u30fb]/.test(val), false, `Forbidden dot in ${lang}: ${val}`);
+    }
   }
 });

@@ -2142,3 +2142,52 @@ test('updateConversationAnnotationsRpc resolves closure-scoped YF and Wb binding
   ]]);
   context.__agyNativeAdapter.dispose();
 });
+
+test('deleteConversation calls deleteCascadeTrajectory with positional string conversationId and clears optimistic state', async () => {
+  const deleteCalls = [];
+  const summaries = {
+    'conv-del-1': { summary: 'Original Title', lastModifiedTime: { seconds: 1700000100n } }
+  };
+  let notifyCount = 0;
+  const reduxStore = {
+    getState: () => ({ trajectorySummaries: { summaries } }),
+    subscribe: () => () => {},
+    dispatch() {}
+  };
+  const service = {
+    forkConversation() {},
+    async updateConversationAnnotations() {},
+    async deleteCascadeTrajectory(...args) {
+      deleteCalls.push(args);
+    }
+  };
+  const element = {
+    '__reactFiber$fixture': {
+      tag: 10, type: {}, memoizedProps: { value: { store: reduxStore } },
+      return: { tag: 10, type: {}, memoizedProps: { value: service }, return: null }
+    }
+  };
+  const context = vm.createContext({ document: { querySelector: () => element } });
+  vm.runInContext(readFileSync(new URL('../lib/native-client.js', import.meta.url), 'utf8'), context);
+  const adapter = context.__agyNativeAdapter;
+  const unsub = adapter.subscribeStore(() => { notifyCount++; });
+
+  await adapter.renameConversation('conv-del-1', 'Optimistic Title');
+  await adapter.setConversationUnread('conv-del-1', true);
+  assert.equal(adapter.conversationSummary('conv-del-1')?.title, 'Optimistic Title');
+
+  const badRes = await adapter.deleteConversation('');
+  assert.equal(badRes.ok, false);
+  assert.equal(deleteCalls.length, 0);
+
+  const beforeNotify = notifyCount;
+  const delRes = await adapter.deleteConversation('conv-del-1');
+  assert.deepEqual(JSON.parse(JSON.stringify(delRes)), { ok: true });
+  assert.deepEqual(JSON.parse(JSON.stringify(deleteCalls)), [['conv-del-1']]);
+  assert.equal(typeof deleteCalls[0][0], 'string');
+  assert.ok(notifyCount > beforeNotify);
+  assert.equal(adapter.conversationSummary('conv-del-1')?.title, 'Original Title');
+
+  unsub?.();
+  adapter.dispose();
+});

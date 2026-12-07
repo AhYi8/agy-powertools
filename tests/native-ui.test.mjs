@@ -17167,3 +17167,672 @@ test('Completion lazy-loads turn.toolDetails only when expanded and SpeedStats h
 
   p.context.__agyPowertools.dispose();
 });
+
+test('Issue #434: sidebar nav coexists with sibling third-party plugin at anchor.nextSibling without flicker while keeping native items after Powertools', () => {
+  const p = page(true);
+  const children = [];
+  const syncSiblings = () => {
+    for (let i = 0; i < children.length; i++) children[i].nextSibling = children[i + 1] || null;
+  };
+  let insertCount = 0;
+  let navIdentified = true;
+  const navContainer = {
+    id: 'sidebar-nav',
+    nodeType: 1,
+    isConnected: true,
+    insertBefore(node, before) {
+      insertCount++;
+      const existingIdx = children.indexOf(node);
+      if (existingIdx >= 0) children.splice(existingIdx, 1);
+      node.isConnected = true;
+      node.parentElement = navContainer;
+      if (before && children.includes(before)) children.splice(children.indexOf(before), 0, node);
+      else children.push(node);
+      syncSiblings();
+    }
+  };
+  const makeItem = (id, { href = '', testId = '', hasChildHref = false } = {}) => ({
+    id,
+    nodeType: 1,
+    dataset: {},
+    isConnected: true,
+    parentElement: navContainer,
+    nextSibling: null,
+    matches: sel => sel === 'a[href]' && Boolean(href),
+    querySelector: sel => (sel === 'a[href]' && hasChildHref ? { href: '/nested' } : null),
+    getAttribute: attr => (attr === 'data-testid' ? testId : null),
+    closest: sel => (sel === '[data-testid="sidebar-navigation-items"]' && navIdentified ? navContainer : null)
+  });
+  const newChat = makeItem('new-chat', { href: '/new' });
+  const custLink = makeItem('cust', { href: '/customizations' });
+  const settingsLink = makeItem('settings', { href: '/settings' });
+  const sidebarNativeBtn = makeItem('sidebar-native', { testId: 'sidebar-automations' });
+  const pulseBtn = makeItem('pulse-plugin');
+  children.push(newChat, custLink, settingsLink, sidebarNativeBtn);
+  syncSiblings();
+
+  let observerCb = null;
+  let scheduled = null;
+  p.context.MutationObserver = class {
+    constructor(cb) { observerCb = cb; }
+    observe() {}
+    disconnect() {}
+  };
+  p.context.setTimeout = cb => { scheduled = cb; return 1; };
+  p.context.ReactDOM = { createRoot() { return { render() {}, unmount() {} }; } };
+  p.context.__agyNativeAdapter.installPage = () => true;
+  p.context.__agyPanels = () => ({ Page: () => null, Sidebar: () => null, dispose() {} });
+  p.context.__agySidebarMonitor = () => ({ sync() {}, RunningGroup: () => null, dispose() {} });
+  p.document.querySelector = sel => {
+    if (sel === 'a[href="/customizations"]') return custLink;
+    if (sel === '[data-testid="sidebar-navigation-items"]' && navIdentified) return navContainer;
+    return null;
+  };
+  p.context.__agyInitialSettings = { enabled: true, sidebarRunningGroup: true };
+  vm.runInContext(source, p.context);
+
+  assert.deepEqual(
+    children.map(c => c.id || c.dataset?.agyPowertoolsRoot),
+    ['new-chat', 'cust', 'management', 'sidebar-running-group', 'settings', 'sidebar-native']
+  );
+
+  // Third-party plugin (antigravity-pulse) inserts itself directly after /customizations
+  children.splice(children.indexOf(custLink) + 1, 0, pulseBtn);
+  syncSiblings();
+  const countBeforeTick = insertCount;
+
+  // Trigger multiple observer ticks on navContainer path: zero insertBefore swaps
+  for (let i = 0; i < 3; i++) {
+    observerCb?.([{ target: { closest: () => null } }]);
+    scheduled?.();
+  }
+  assert.equal(insertCount, countBeforeTick, 'navContainer path must not swap or flicker against sibling plugin');
+  assert.deepEqual(
+    children.map(c => c.id || c.dataset?.agyPowertoolsRoot),
+    ['new-chat', 'cust', 'pulse-plugin', 'management', 'sidebar-running-group', 'settings', 'sidebar-native']
+  );
+
+  // Fallback path (when sidebar-navigation-items marker is absent): still zero swaps
+  navIdentified = false;
+  observerCb?.([{ target: { closest: () => null } }]);
+  scheduled?.();
+  assert.equal(insertCount, countBeforeTick, 'fallback parent path must not swap or flicker against sibling plugin');
+  assert.deepEqual(
+    children.map(c => c.id || c.dataset?.agyPowertoolsRoot),
+    ['new-chat', 'cust', 'pulse-plugin', 'management', 'sidebar-running-group', 'settings', 'sidebar-native']
+  );
+
+  p.context.__agyPowertools.dispose();
+
+  // Also verify initial mount when sibling plugin is already mounted before Powertools
+  const p2 = page(true);
+  const c2 = [];
+  const sync2 = () => { for (let i = 0; i < c2.length; i++) c2[i].nextSibling = c2[i + 1] || null; };
+  const nav2 = {
+    id: 'sidebar-nav-2',
+    nodeType: 1,
+    isConnected: true,
+    insertBefore(node, before) {
+      const idx = c2.indexOf(node);
+      if (idx >= 0) c2.splice(idx, 1);
+      node.isConnected = true;
+      node.parentElement = nav2;
+      if (before && c2.includes(before)) c2.splice(c2.indexOf(before), 0, node);
+      else c2.push(node);
+      sync2();
+    }
+  };
+  const mk2 = (id, opts = {}) => ({
+    id, nodeType: 1, dataset: {}, isConnected: true, parentElement: nav2, nextSibling: null,
+    matches: sel => sel === 'a[href]' && Boolean(opts.href),
+    querySelector: sel => (sel === 'a[href]' && opts.hasChildHref ? { href: '/nested' } : null),
+    getAttribute: attr => (attr === 'data-testid' ? (opts.testId || '') : null),
+    closest: sel => (sel === '[data-testid="sidebar-navigation-items"]' ? nav2 : null)
+  });
+  const cust2 = mk2('cust', { href: '/customizations' });
+  const pulse2 = mk2('pulse-plugin');
+  const settings2 = mk2('settings', { href: '/settings' });
+  c2.push(cust2, pulse2, settings2);
+  sync2();
+  p2.context.ReactDOM = { createRoot() { return { render() {}, unmount() {} }; } };
+  p2.context.__agyNativeAdapter.installPage = () => true;
+  p2.context.__agyPanels = () => ({ Page: () => null, Sidebar: () => null, dispose() {} });
+  p2.document.querySelector = sel => sel === 'a[href="/customizations"]' ? cust2 : sel === '[data-testid="sidebar-navigation-items"]' ? nav2 : null;
+  p2.context.__agyInitialSettings = { enabled: true };
+  vm.runInContext(source, p2.context);
+  assert.deepEqual(c2.map(c => c.id || c.dataset?.agyPowertoolsRoot), ['cust', 'pulse-plugin', 'management', 'settings']);
+  p2.context.__agyPowertools.dispose();
+});
+
+test('Issue #427: reveal prefers electronNative.revealInFilePicker on local windows, guards SSH, falls back on error, and uses openExternal for update links', async () => {
+  const flush = async () => {
+    await new Promise(r => setImmediate(r));
+    await new Promise(r => setImmediate(r));
+  };
+  const p = page(true);
+  const hostCalls = [];
+  const nativeReveals = [];
+  const nativeExternals = [];
+  const windowOpens = [];
+  const toasts = [];
+  const renderedRoots = [];
+  let revealImpl = async uri => { nativeReveals.push(uri); };
+  let openExternalImpl = async url => { nativeExternals.push(url); };
+  let revealUriReply = req => ({ ok: true, path: 'C:\\Work\\demo.txt', uri: req.uri });
+  let env = null;
+  let officeCtx = null;
+
+  const makeEl = () => {
+    const listeners = new Map();
+    const el = {
+      dataset: {},
+      children: [],
+      style: {},
+      isConnected: true,
+      textContent: '',
+      append(...items) {
+        for (const item of items) {
+          if (item && typeof item === 'object') { item.isConnected = true; this.children.push(item); }
+        }
+      },
+      appendChild(child) { child.isConnected = true; this.children.push(child); return child; },
+      setAttribute() {},
+      removeAttribute() {},
+      addEventListener(type, fn) { listeners.set(type, fn); },
+      removeEventListener() {},
+      click() { listeners.get('click')?.(); },
+      remove() { this.isConnected = false; }
+    };
+    return el;
+  };
+  p.document.createElement = () => makeEl();
+  p.document.body = makeEl();
+  p.document.head = makeEl();
+  const sidebarNav = {
+    isConnected: true,
+    insertBefore(node) { node.isConnected = true; }
+  };
+  p.document.querySelector = sel => (sel === '[data-testid="sidebar-navigation-items"]' ? sidebarNav : null);
+  p.context.um = () => payload => { toasts.push(payload); };
+  p.context.window = {
+    innerWidth: 1280,
+    innerHeight: 800,
+    open: (url, target, features) => { windowOpens.push({ url, target, features }); },
+    addEventListener() {},
+    removeEventListener() {}
+  };
+  p.context.electronNative = {
+    revealInFilePicker: uri => revealImpl(uri),
+    openExternal: url => openExternalImpl(url)
+  };
+  p.context.__agyPlatform = 'win32';
+  p.context.__agyInitialSettings = { enabled: true, fileContextMenu: true, officePreview: true, language: 'en' };
+  p.context.React = {
+    createElement: (type, props, ...children) => ({ type, props: props || {}, children: children.flat() }),
+    Fragment: 'fragment',
+    useState: init => {
+      const val = typeof init === 'function' ? init() : init;
+      return [val, () => {}];
+    },
+    useEffect: fn => { try { fn(); } catch {} },
+    useLayoutEffect: fn => { try { fn(); } catch {} },
+    useRef: init => ({ current: init }),
+    useSyncExternalStore: (_, getSnap) => getSnap()
+  };
+  p.context.ReactDOM = {
+    createRoot: host => ({
+      render(tree) {
+        renderedRoots.push({ host, tree });
+        if (tree && typeof tree.type === 'function' && host.dataset?.agyPowertoolsRoot === 'management') {
+          try { tree.type({ ...(tree.props || {}), children: tree.children }); } catch {}
+        }
+      },
+      unmount() {}
+    })
+  };
+  p.context.HC = props => ({ type: 'HC', props, children: props.children });
+  p.context.IC = props => ({ type: 'IC', props, children: props.children });
+  p.context.JC = props => ({ type: 'JC', props, children: props.children });
+  p.context.KC = props => ({ type: 'KC', props, children: props.children });
+  p.context.GC = props => ({ type: 'GC', props, children: props.children });
+  p.context.dq = props => ({ type: 'dq', props, children: [] });
+  p.context.__agyNativeAdapter = {
+    wrap: el => el,
+    installPage: () => true,
+    capabilities: () => ({}),
+    dispose() {}
+  };
+  p.context.__agyPanels = e => {
+    env = e;
+    return {
+      Page: () => null,
+      Sidebar: () => null,
+      notify: payload => { toasts.push(payload); },
+      dispose() {}
+    };
+  };
+  p.context.__agyOfficePreview = {
+    sync(ctx) { officeCtx = ctx; return true; },
+    openNativeTabOrSync(ctx) { officeCtx = ctx; return true; },
+    dispose() {}
+  };
+  p.context.__agyPowertoolsHost = raw => {
+    const req = JSON.parse(raw);
+    hostCalls.push(req);
+    queueMicrotask(() => {
+      if (req.method === 'file.revealUri') {
+        p.context.__agyPowertoolsReceive?.(req.id, revealUriReply(req));
+      } else if (req.method === 'file.reveal') {
+        p.context.__agyPowertoolsReceive?.(req.id, { ok: true, path: 'C:\\Work\\demo.txt' });
+      } else if (req.method === 'file.openWithList') {
+        p.context.__agyPowertoolsReceive?.(req.id, { ok: true, apps: [{ id: 'explorer', label: 'File Explorer', kind: 'system', icon: 'explorer' }] });
+      } else if (req.method === 'launcher.windowsDirectStatus') {
+        p.context.__agyPowertoolsReceive?.(req.id, { supported: true, installed: true, shortcutPath: 'C:\\Desktop\\Antigravity.lnk' });
+      } else if (req.method === 'launcher.windowsDirectReveal') {
+        p.context.__agyPowertoolsReceive?.(req.id, { ok: true, revealed: true });
+      } else if (req.method === 'update.autoCheck') {
+        p.context.__agyPowertoolsReceive?.(req.id, {
+          status: 'available',
+          version: '2.99.0',
+          canInstall: false,
+          releaseUrl: 'https://github.com/WhiteBr1ck/agy-powertools/releases/tag/v2.99.0'
+        });
+      } else {
+        p.context.__agyPowertoolsReceive?.(req.id, { enabled: true, fileContextMenu: true, officePreview: true, language: 'en' });
+      }
+    });
+  };
+  vm.runInContext(source, p.context);
+  await flush();
+
+  const expand = node => {
+    if (!node || typeof node !== 'object') return node;
+    if (Array.isArray(node)) return node.map(expand);
+    if (typeof node.type === 'function') return expand(node.type({ ...(node.props || {}), children: node.children }));
+    return { ...node, children: (node.children || []).map(expand) };
+  };
+  const walk = (node, acc = []) => {
+    if (!node || typeof node !== 'object') return acc;
+    if (Array.isArray(node)) { node.forEach(n => walk(n, acc)); return acc; }
+    acc.push(node);
+    if (node.children) walk(node.children, acc);
+    if (node.props?.children) walk(node.props.children, acc);
+    return acc;
+  };
+  const openFileMenu = uri => {
+    const fileNode = {
+      getAttribute: attr => (attr === 'data-uri' ? uri : null),
+      closest: sel => (sel && sel.includes('data-uri') ? fileNode : null)
+    };
+    for (const fn of p.callbacks.get('contextmenu') || []) {
+      fn({ target: fileNode, clientX: 40, clientY: 60, preventDefault() {}, stopPropagation() {} });
+    }
+    return walk(expand(renderedRoots[renderedRoots.length - 1].tree));
+  };
+
+  // 1. Local file context menu reveal prefers file.revealUri -> electronNative.revealInFilePicker (no file.reveal)
+  const menu1 = openFileMenu('file:///C:/Work/demo.txt');
+  const openFolderBtn1 = menu1.find(n => n.props?.['data-testid'] === 'agy-file-open-folder');
+  assert.ok(openFolderBtn1);
+  openFolderBtn1.props.onClick();
+  await flush();
+  assert.deepEqual(nativeReveals, ['file:///C:/Work/demo.txt']);
+  assert.equal(hostCalls.some(c => c.method === 'file.reveal'), false, 'must not spawn host file.reveal when electronNative succeeds');
+
+  // 1b. Open With -> File Explorer (app.id === 'explorer') also uses file.revealUri -> revealInFilePicker without file.openWith
+  const origUseState = p.context.React.useState;
+  const openWithApps = [{ id: 'explorer', label: 'File Explorer', kind: 'system', icon: 'explorer' }];
+  let stateSlot = 0;
+  p.context.React.useState = init => {
+    const idx = stateSlot++;
+    if (idx === 1) return [true, () => {}];
+    if (idx === 2) return [{ left: 100, top: 60 }, () => {}];
+    if (idx === 3) return [openWithApps, () => {}];
+    return origUseState(init);
+  };
+  const menu1b = openFileMenu('file:///C:/Work/explorer-target.txt');
+  p.context.React.useState = origUseState;
+  const explorerBtn = menu1b.find(n => n.props?.['data-testid'] === 'agy-file-open-with-explorer');
+  assert.ok(explorerBtn, 'Open With explorer button should render');
+  explorerBtn.props.onClick();
+  await flush();
+  assert.equal(nativeReveals[nativeReveals.length - 1], 'file:///C:/Work/explorer-target.txt');
+  assert.equal(hostCalls.some(c => c.method === 'file.openWith'), false, 'Open With explorer must not spawn host file.openWith when electronNative succeeds');
+
+  // 2. When electronNative.revealInFilePicker throws, falls back to host file.reveal
+  revealImpl = async () => { throw new Error('ipc failed'); };
+  const menu2 = openFileMenu('file:///C:/Work/demo.txt');
+  menu2.find(n => n.props?.['data-testid'] === 'agy-file-open-folder').props.onClick();
+  await flush();
+  assert.equal(hostCalls.filter(c => c.method === 'file.reveal').length, 1, 'must fall back to host file.reveal when revealInFilePicker throws');
+
+  // 3. When host file.revealUri rejects (missing file), propagates error without calling revealInFilePicker or file.reveal
+  revealImpl = async uri => { nativeReveals.push(uri); };
+  revealUriReply = () => ({ error: '文件或文件夹不存在' });
+  const revealsBeforeMissing = nativeReveals.length;
+  const hostRevealsBeforeMissing = hostCalls.filter(c => c.method === 'file.reveal').length;
+  const menu3 = openFileMenu('file:///C:/Work/missing.txt');
+  menu3.find(n => n.props?.['data-testid'] === 'agy-file-open-folder').props.onClick();
+  await flush();
+  assert.equal(nativeReveals.length, revealsBeforeMissing);
+  assert.equal(hostCalls.filter(c => c.method === 'file.reveal').length, hostRevealsBeforeMissing);
+  assert.ok(toasts.some(t => t.tag === 'agy-file-action-error' && /文件或文件夹不存在/.test(t.message)));
+
+  // 4. SSH window skips electronNative.revealInFilePicker no-op and delegates directly to host file.reveal
+  revealUriReply = req => ({ ok: true, path: 'C:\\Work\\demo.txt', uri: req.uri });
+  p.context.sshRemote = { kind: 'ssh' };
+  const revealsBeforeSsh = nativeReveals.length;
+  const revealUriCountBeforeSsh = hostCalls.filter(c => c.method === 'file.revealUri').length;
+  const menu4 = openFileMenu('file:///remote/demo.txt');
+  menu4.find(n => n.props?.['data-testid'] === 'agy-file-open-folder').props.onClick();
+  await flush();
+  assert.equal(nativeReveals.length, revealsBeforeSsh, 'SSH window must never invoke electronNative.revealInFilePicker no-op');
+  assert.equal(hostCalls.filter(c => c.method === 'file.revealUri').length, revealUriCountBeforeSsh);
+  assert.equal(hostCalls.filter(c => c.method === 'file.reveal').length, hostRevealsBeforeMissing + 1);
+  delete p.context.sshRemote;
+
+  // 5. Windows direct launcher reveal prefers file.revealUri -> revealInFilePicker, falls back to launcher.windowsDirectReveal on error
+  await env.refreshWindowsDirectLauncher();
+  await flush();
+  const winRevealRes = await env.revealWindowsDirectLauncher();
+  assert.equal(winRevealRes.ok, true);
+  assert.equal(winRevealRes.revealed, true);
+  assert.equal(nativeReveals[nativeReveals.length - 1], 'file:///C:/Desktop/Antigravity.lnk');
+  assert.equal(hostCalls.some(c => c.method === 'launcher.windowsDirectReveal'), false);
+
+  revealImpl = async () => { throw new Error('picker error'); };
+  const winFallbackRes = await env.revealWindowsDirectLauncher();
+  assert.equal(winFallbackRes.ok, true);
+  assert.equal(hostCalls.some(c => c.method === 'launcher.windowsDirectReveal'), true);
+  revealImpl = async uri => { nativeReveals.push(uri); };
+
+  // 6. Office preview receives revealFile wired to revealLocalUriViaNative
+  assert.equal(typeof officeCtx?.revealFile, 'function');
+  await officeCtx.revealFile('file:///C:/Work/report.xlsx');
+  assert.equal(nativeReveals[nativeReveals.length - 1], 'file:///C:/Work/report.xlsx');
+
+  // 7. Update banner View release prefers electronNative.openExternal and falls back to window.open on rejection
+  await env.checkForUpdateNotice({ force: true });
+  await flush();
+  const findDom = (node, pred) => {
+    if (!node || typeof node !== 'object') return null;
+    if (pred(node)) return node;
+    for (const c of node.children || []) {
+      const hit = findDom(c, pred);
+      if (hit) return hit;
+    }
+    return null;
+  };
+  const releaseBtn = findDom(p.document.body, n => n.dataset?.testid === 'agy-update-banner-release');
+  assert.ok(releaseBtn);
+  releaseBtn.click();
+  await flush();
+  assert.deepEqual(nativeExternals, ['https://github.com/WhiteBr1ck/agy-powertools/releases/tag/v2.99.0']);
+  assert.equal(windowOpens.length, 0);
+
+  openExternalImpl = async () => { throw new Error('openExternal failed'); };
+  releaseBtn.click();
+  await flush();
+  assert.equal(windowOpens.length, 1);
+  assert.equal(windowOpens[0].url, 'https://github.com/WhiteBr1ck/agy-powertools/releases/tag/v2.99.0');
+
+  p.context.__agyPowertools.dispose();
+});
+
+test('PR #433 polish: defaults include accountPrivacyMode & externalAllowModelOverride, localStorage writes post-RPC only, and banners/toasts mask raw email/alias', async () => {
+  const flush = async () => {
+    await new Promise(r => setImmediate(r));
+    await new Promise(r => setImmediate(r));
+  };
+  const p = page(true);
+  const storage = new Map();
+  const storageWrites = [];
+  const toasts = [];
+  let env = null;
+  let setFailMode = 'none';
+  let currentSettings = { enabled: true, multiAccount: true, autoSwitchAccount: true, accountPrivacyMode: false, language: 'en' };
+  const makeEl = () => {
+    const listeners = new Map();
+    const el = {
+      dataset: {},
+      children: [],
+      style: {},
+      isConnected: true,
+      textContent: '',
+      append(...items) {
+        for (const item of items) {
+          if (item && typeof item === 'object') { item.isConnected = true; this.children.push(item); }
+        }
+      },
+      setAttribute() {},
+      removeAttribute() {},
+      addEventListener(type, fn) { listeners.set(type, fn); },
+      removeEventListener() {},
+      contains: () => false,
+      remove() { this.isConnected = false; }
+    };
+    return el;
+  };
+  p.document.createElement = () => makeEl();
+  p.document.body = makeEl();
+  p.document.head = makeEl();
+  const sidebarNav2 = {
+    isConnected: true,
+    insertBefore(node) { node.isConnected = true; }
+  };
+  p.document.querySelector = sel => (sel === '[data-testid="sidebar-navigation-items"]' ? sidebarNav2 : null);
+  p.context.um = () => payload => { toasts.push(payload); };
+  p.context.React = {
+    createElement: (type, props, ...children) => ({ type, props: props || {}, children: children.flat() }),
+    useEffect: fn => { try { fn(); } catch {} }
+  };
+  p.context.ReactDOM = {
+    createRoot: () => ({
+      render(tree) {
+        if (tree && typeof tree.type === 'function') {
+          try { tree.type({ ...(tree.props || {}), children: tree.children }); } catch {}
+        }
+      },
+      unmount() {}
+    })
+  };
+  p.context.localStorage = {
+    getItem: key => (storage.has(key) ? storage.get(key) : null),
+    setItem: (key, value) => { storageWrites.push([key, value]); storage.set(key, String(value)); }
+  };
+  const intervals = [];
+  p.context.setInterval = (cb, ms) => { intervals.push({ cb, ms }); return intervals.length; };
+  p.context.clearInterval = () => {};
+  let capEmail = 'owner.secret@example.com';
+  p.context.__agyNativeAdapter = {
+    wrap: el => el,
+    installPage: () => true,
+    capabilities: () => ({ email: capEmail, name: 'Secret Owner', model: 'Claude Sonnet' }),
+    startAccountLogin: async () => { capEmail = 'newbie.secret@example.com'; },
+    executionState: () => ({ conversationId: 'conv-priv', status: 1, notFullyIdle: false }),
+    service: () => ({
+      retrieveUserQuotaSummary: async () => ({
+        response: {
+          groups: [
+            { displayName: 'Gemini Models', buckets: [{ bucketId: 'gemini-5h', window: '5h', remainingFraction: 0.9, resetTimeMs: Date.now() + 3600_000 }] },
+            { displayName: 'Claude and GPT models', buckets: [{ bucketId: '3p-5h', window: '5h', remainingFraction: 0, resetTimeMs: Date.now() + 3600_000 }] }
+          ]
+        }
+      })
+    }),
+    dispose() {}
+  };
+  p.context.__agyPanels = e => {
+    env = e;
+    return {
+      Page: () => null,
+      Sidebar: () => null,
+      notify: payload => { toasts.push(payload); },
+      dispose() {}
+    };
+  };
+  p.context.__agyInitialSettings = { ...currentSettings };
+  let switchReplyMode = 'manual';
+  let pendingSwitchSync = false;
+  const mockAccountsList = [
+    { id: 'a1', email: 'owner.secret@example.com', name: 'Secret Owner', hasCredential: true },
+    { id: 'a2', alias: 'Secret VIP Alias', name: 'Alice Hidden', email: 'alice.secret@example.com', hasCredential: true },
+    { id: 'a3', alias: 'Backup Alias', name: 'Bob Hidden', email: 'bob.hidden@corp.io', hasCredential: true }
+  ];
+  p.context.__agyPowertoolsHost = raw => {
+    const req = JSON.parse(raw);
+    queueMicrotask(() => {
+      if (req.method === 'settings.get') {
+        p.context.__agyPowertoolsReceive?.(req.id, { ...currentSettings });
+      } else if (req.method === 'settings.set') {
+        if (setFailMode === 'reject') {
+          p.context.__agyPowertoolsReceive?.(req.id, { error: 'disk full' });
+        } else if (setFailMode === 'ok-false') {
+          p.context.__agyPowertoolsReceive?.(req.id, { ok: false, error: 'validation failed' });
+        } else {
+          currentSettings = { ...currentSettings, ...(req.settings || {}) };
+          p.context.__agyPowertoolsReceive?.(req.id, { ...currentSettings });
+        }
+      } else if (req.method === 'accounts.autoSwitchCandidate') {
+        p.context.__agyPowertoolsReceive?.(req.id, {
+          candidate: mockAccountsList[1],
+          candidates: [mockAccountsList[1], mockAccountsList[2]],
+          cooldownRemainingMs: 0
+        });
+      } else if (req.method === 'accounts.switch') {
+        p.context.__agyPowertoolsReceive?.(req.id, switchReplyMode === 'relaunch'
+          ? {
+              ok: true,
+              relaunching: true,
+              manualRestartRequired: false,
+              accounts: mockAccountsList,
+              account: { id: 'a2', name: 'Alice Hidden', email: 'alice.secret@example.com' }
+            }
+          : {
+              ok: true,
+              relaunching: false,
+              manualRestartRequired: true,
+              accounts: mockAccountsList,
+              account: { id: 'a2', name: 'Alice Hidden', email: 'alice.secret@example.com' }
+            });
+      } else if (req.method === 'accounts.list') {
+        p.context.__agyPowertoolsReceive?.(req.id, {
+          activeId: 'a1',
+          accounts: mockAccountsList,
+          switchPending: pendingSwitchSync
+        });
+      } else if (req.method === 'accounts.prepareAdd') {
+        p.context.__agyPowertoolsReceive?.(req.id, { prevCredHash: 'h1', prevRefreshHash: 'r1' });
+      } else if (req.method === 'accounts.completeAdd') {
+        p.context.__agyPowertoolsReceive?.(req.id, {
+          ok: true,
+          relaunching: false,
+          manualRestartRequired: true,
+          accounts: mockAccountsList,
+          account: { id: 'a4', name: 'Newbie RealName', email: 'newbie.secret@example.com' }
+        });
+      } else if (req.method === 'accounts.syncActive') {
+        p.context.__agyPowertoolsReceive?.(req.id, {
+          activeId: 'a1',
+          accounts: mockAccountsList,
+          switchPending: false,
+          canRecordQuota: true,
+          confirmedQuotaEmail: 'confirmed.secret@example.com'
+        });
+      } else {
+        p.context.__agyPowertoolsReceive?.(req.id, { ok: true, accounts: mockAccountsList });
+      }
+    });
+  };
+  vm.runInContext(source, p.context);
+  await flush();
+
+  // 1. Defaults include accountPrivacyMode and externalAllowModelOverride
+  assert.equal(env.defaults.accountPrivacyMode, false);
+  assert.equal(env.defaults.externalAllowModelOverride, false);
+
+  // 2. Failed settings.set must NOT write agy-powertools-account-privacy to localStorage
+  storageWrites.length = 0;
+  setFailMode = 'reject';
+  await env.change({ accountPrivacyMode: true });
+  assert.equal(storageWrites.filter(([k]) => k === 'agy-powertools-account-privacy').length, 0);
+  assert.equal(env.options().accountPrivacyMode, false);
+
+  setFailMode = 'ok-false';
+  await env.change({ accountPrivacyMode: true });
+  assert.equal(storageWrites.filter(([k]) => k === 'agy-powertools-account-privacy').length, 0);
+  assert.equal(env.options().accountPrivacyMode, false);
+
+  // 3. Successful settings.set writes agy-powertools-account-privacy once post-RPC
+  setFailMode = 'none';
+  await env.change({ accountPrivacyMode: true });
+  assert.equal(env.options().accountPrivacyMode, true);
+  assert.deepEqual(storageWrites.filter(([k]) => k === 'agy-powertools-account-privacy'), [['agy-powertools-account-privacy', '1']]);
+
+  // 4. Auto-switch banner masks raw email and hides raw alias/name in banner text & target picker
+  await env.refreshAccountQuotas();
+  await flush();
+  const collectText = node => {
+    if (!node || typeof node !== 'object') return '';
+    return [node.textContent || '', ...(node.children || []).map(collectText)].join(' ');
+  };
+  const banner = p.document.body.children.find(c => c.dataset?.testid === 'agy-autoswitch-banner' && c.isConnected);
+  assert.ok(banner, 'auto-switch banner should mount');
+  const bannerText = collectText(banner);
+  assert.ok(bannerText.includes('al***@example.com'), `expected masked email in banner: ${bannerText}`);
+  assert.ok(bannerText.includes('bo***@corp.io'), `expected second masked email in banner: ${bannerText}`);
+  assert.equal(bannerText.includes('alice.secret@example.com'), false, 'raw email must not leak in auto-switch banner');
+  assert.equal(bannerText.includes('bob.hidden@corp.io'), false, 'second raw email must not leak in auto-switch banner');
+  assert.equal(bannerText.includes('Secret VIP Alias'), false, 'raw alias must not leak in auto-switch banner');
+  assert.equal(bannerText.includes('Backup Alias'), false, 'second raw alias must not leak in auto-switch banner');
+  assert.equal(bannerText.includes('Alice Hidden'), false, 'raw name must not leak in auto-switch banner');
+
+  // 5. switchAccount (manual + relaunch), checkPendingAccountSwitch, and startAddAccount toasts mask raw email/name
+  toasts.length = 0;
+  switchReplyMode = 'manual';
+  await env.switchAccount('a2');
+  await flush();
+  const switchToast = toasts.find(t => t.tag === 'agy-account-switch');
+  assert.ok(switchToast, 'manual restart switch toast should fire');
+  assert.ok(switchToast.message.includes('al***@example.com'), `expected masked email in switch toast: ${switchToast.message}`);
+  assert.equal(switchToast.message.includes('alice.secret@example.com'), false);
+  assert.equal(switchToast.message.includes('Alice Hidden'), false);
+
+  toasts.length = 0;
+  await env.startAddAccount();
+  await flush();
+  const addToast = toasts.find(t => t.tag === 'agy-account-add');
+  assert.ok(addToast, 'account add toast should fire');
+  assert.ok(addToast.message.includes('ne***@example.com'), `expected masked email in add toast: ${addToast.message}`);
+  assert.equal(addToast.message.includes('newbie.secret@example.com'), false);
+  assert.equal(addToast.message.includes('Newbie RealName'), false);
+
+  // Confirm switch-confirmed toast masks confirmedQuotaEmail
+  toasts.length = 0;
+  pendingSwitchSync = true;
+  await env.loadAccounts();
+  await flush();
+  for (const it of intervals) {
+    if (it.ms === 2000 || it.ms === 4000 || it.ms === 3000) it.cb();
+  }
+  await flush();
+  const confirmedToast = toasts.find(t => t.tag === 'agy-account-switch-confirmed');
+  assert.ok(confirmedToast, 'switch-confirmed toast should fire');
+  assert.ok(confirmedToast.message.includes('co***@example.com'), `expected masked email in confirmed toast: ${confirmedToast.message}`);
+  assert.equal(confirmedToast.message.includes('confirmed.secret@example.com'), false);
+
+  // Relaunching switch toast (notifySwitchRestarting) also masks raw email
+  pendingSwitchSync = false;
+  await env.loadAccounts();
+  await flush();
+  toasts.length = 0;
+  switchReplyMode = 'relaunch';
+  await env.switchAccount('a2');
+  await flush();
+  const relaunchToast = toasts.find(t => t.tag === 'agy-account-switch');
+  assert.ok(relaunchToast, 'relaunch switch toast should fire');
+  assert.ok(relaunchToast.message.includes('al***@example.com'), `expected masked email in relaunch toast: ${relaunchToast.message}`);
+  assert.equal(relaunchToast.message.includes('alice.secret@example.com'), false);
+
+  p.context.__agyPowertools.dispose();
+});

@@ -139,7 +139,19 @@ test('membership style uses explicit native tier identity and never guesses Ultr
   {family:'ultra',multiplier:20,style:'ultra20',label:'Google AI Ultra 20x',id:'g1-ultra-tier'}
  );
  assert.deepEqual(
+  subscriptionIdentity({name:'Google AI Ultra',id:'g1-ultra-tier',upgradeSubscriptionText:'You are subscribed to the best Google AI plan.',upgradeSubscriptionUri:'https://one.google.com/plans'}),
+  {family:'ultra',multiplier:20,style:'ultra20',label:'Google AI Ultra 20x',id:'g1-ultra-tier'}
+ );
+ assert.deepEqual(
+  subscriptionIdentity({name:'Google AI Ultra',id:'g1-ultra-tier',upgradeSubscriptionText:'You have the highest rate limits.'}),
+  {family:'ultra',multiplier:null,style:'ultra',label:'Google AI Ultra',id:'g1-ultra-tier'}
+ );
+ assert.deepEqual(
   subscriptionIdentity({name:'Google AI Ultra',id:'g1-ultra-tier',upgradeSubscriptionText:'You can upgrade to a higher Google AI Ultra plan to receive the highest rate limits.',upgradeSubscriptionUri:'https://one.google.com/explore-plan/gemini-advanced'}),
+  {family:'ultra',multiplier:5,style:'ultra5',label:'Google AI Ultra 5x',id:'g1-ultra-tier'}
+ );
+ assert.deepEqual(
+  subscriptionIdentity({name:'Google AI Ultra',id:'g1-ultra-tier',upgradeSubscriptionText:'Upgrade now for the highest rate limits.'}),
   {family:'ultra',multiplier:5,style:'ultra5',label:'Google AI Ultra 5x',id:'g1-ultra-tier'}
  );
  assert.deepEqual(
