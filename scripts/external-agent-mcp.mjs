@@ -16,6 +16,23 @@ import {
   parseExternalTarget,
   resolveParentConversationId
 } from '../lib/external-agent.mjs';
+import {
+  allocateBatchId,
+  allocateRunId,
+  createOrUpdateBatch,
+  dispatchWakeViaSidecarOrLocal,
+  evaluateBatchWakeup,
+  listArmedBatchesForSession,
+  markBatchAcked,
+  normalizeBatchId,
+  normalizeSafeSessionId,
+  probeWakeupCapability,
+  readBatch,
+  readExternalNativeWakeupSetting,
+  resolveVerifiedWakeOwner,
+  supersedeAutoSingleBatches,
+  suppressBatchesForShutdown
+} from '../lib/external-wakeup.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const PLUGIN_ROOT = join(__dirname, '..');
@@ -26,7 +43,7 @@ export const MAX_WAIT_MS = 150_000;
 export const MAX_FINISHED_BACKGROUND_JOBS = 64;
 
 const STILL_RUNNING_MESSAGE = 'Worker is still running in the background. Call external_worker_run({ sessionId, waitOnly: true }) to continue waiting without restarting.';
-const LIST_WORKERS_WAIT_HINT = 'Active workers continue running in the background across MCP calls. Call external_worker_run({ sessionId, waitOnly: true }) to continue waiting for any active worker without restarting it.';
+const LIST_WORKERS_WAIT_HINT = 'Active workers continue running in the background across MCP calls. Call external_wait_workers({ members, until: "all", waitMs: 0 }) to await a batch with coalesced native wakeup, or external_worker_run({ sessionId, waitOnly: true }) to continue waiting for any active worker without restarting it.';
 
 function readPluginVersion() {
   try {
@@ -71,7 +88,7 @@ export const SERVER_INFO = {
 export const TOOLS = [
   {
     name: 'external_list_workers',
-    description: 'Inspect whether Powertools external subagents (子智能体 (Powertools)) are enabled in Settings, view the user configured default target, effort, allowModelOverride lock state, and permission ceiling, inspect local OpenAI Codex and on-demand Claude Code CLI availability and model catalogs, list Direct-API providers, and check active/recent subagent sessions. When allowModelOverride is false (default), omit target and reasoningEffort on external_ask / external_worker_run because configured settings are locked. Active workers include stillRunning: true and can be awaited with external_worker_run({ sessionId, waitOnly: true }).',
+    description: 'Inspect whether Powertools external subagents (子智能体 (Powertools)) are enabled in Settings, view the user configured default target, effort, allowModelOverride lock state, permission ceiling, and native reactive wakeupCapability, inspect local OpenAI Codex and on-demand Claude Code CLI availability and model catalogs, list Direct-API providers, and check active/recent subagent sessions. When allowModelOverride is false (default), omit target and reasoningEffort on external_ask / external_worker_run because configured settings are locked. Active workers include stillRunning: true and can be awaited with external_wait_workers or external_worker_run({ sessionId, waitOnly: true }).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -153,7 +170,7 @@ export const TOOLS = [
   },
   {
     name: 'external_worker_run',
-    description: 'Delegate a local-codebase task to a Direct-API, Native OpenAI Codex, or native Claude Code external subagent (子智能体 (Powertools)). Always pass the absolute project cwd on launch or follow-up. Omit target and reasoningEffort by default to use the user configured Settings; when the user has not enabled model override in Settings, explicit target and reasoningEffort overrides are locked to the user configured settings. For parallel workers, launch each with waitMs: 0 (or async: true) so workers start even when Antigravity dispatches MCP calls serially. After launching them all, pass each returned sessionId with waitOnly: true to await its result, or add waitMs: 0 for a status check. Ordinary calls default to a 120s wait (max 150s). Background workers have a 30-minute default execution timeout (max 60 min). Codex defaults to a 15-minute inactivity watchdog, and Claude Code defaults to 90 seconds. Use idleTimeoutMs to override it. Pass sessionId with a new prompt after completion to continue the session with full history. Permissions respect the user configured ceiling.',
+    description: 'Delegate a local-codebase task to a Direct-API, Native OpenAI Codex, or native Claude Code external subagent (子智能体 (Powertools)). Always pass the absolute project cwd on launch or follow-up. Omit target and reasoningEffort by default to use the user configured Settings; when the user has not enabled model override in Settings, explicit target and reasoningEffort overrides are locked to the user configured settings. For parallel workers, launch each with waitMs: 0 (or async: true) so workers start even when Antigravity dispatches MCP calls serially, then group them with external_wait_workers({ members, until: "all", waitMs: 0 }). When a background call yields wakeArmed: true, stop polling and end your turn now because Antigravity will automatically wake you via <SYSTEM_MESSAGE> when finished; when wakeArmed is false, prefer Antigravity native schedule timer or bounded wait rather than tight polling. Ordinary calls default to a 120s wait (max 150s). Background workers have a 30-minute default execution timeout (max 60 min). Codex defaults to a 15-minute inactivity watchdog, and Claude Code defaults to 90 seconds. Use idleTimeoutMs to override it. Pass sessionId with a new prompt after completion to continue the session with full history. Permissions respect the user configured ceiling.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -224,9 +241,63 @@ export const TOOLS = [
           type: 'boolean',
           description: 'When true with sessionId, attach to an already-running background worker (or retrieve its completed result) without starting a new turn or requiring prompt.'
         },
+        batchId: {
+          type: 'string',
+          description: 'Optional batchId to group multiple background workers into a single coalesced completion wakeup.'
+        },
+        notifyOnComplete: {
+          type: 'boolean',
+          description: 'When true (default), arm native Antigravity reactive wakeup when this worker runs in the background so you can end your turn without polling.'
+        },
         parentConversationId: {
           type: 'string',
           description: 'ID of the owning Antigravity conversation. Pass it when known, especially for parallel dispatch. Without a unique owner, the session appears under Unattributed.'
+        }
+      },
+      additionalProperties: false
+    }
+  },
+  {
+    name: 'external_wait_workers',
+    description: 'Await or inspect a batch of one or more background external workers (until "all" or "any") and arm a single coalesced native Antigravity reactive wakeup when still pending. Pass batchId or members: [{ sessionId, runId? }] with until: "all" (default) or "any". With waitMs: 0 (default), returns immediately and arms native push wakeup if available (wakeArmed: true -> stop polling and end your turn now). When wakeArmed is false, prefer Antigravity native schedule timer or bounded wait rather than repeated polling.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        batchId: {
+          type: 'string',
+          description: 'Optional batchId previously returned by external_worker_run or external_wait_workers.'
+        },
+        members: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              sessionId: {
+                type: 'string',
+                description: 'Worker sessionId to include in this batch.'
+              },
+              runId: {
+                type: 'string',
+                description: 'Optional pinned runId for this worker.'
+              }
+            },
+            required: ['sessionId'],
+            additionalProperties: false
+          },
+          description: 'Optional list of background worker members to group and await in this batch.'
+        },
+        until: {
+          type: 'string',
+          enum: ['all', 'any'],
+          description: 'Wake/return condition: "all" (default, wait until every member is terminal) or "any" (wake/return as soon as at least one member finishes).'
+        },
+        waitMs: {
+          type: 'integer',
+          description: 'Per-call wait in milliseconds (default 0 to inspect/arm immediately; positive values clamped to 50..150000 for bounded synchronous waiting).'
+        },
+        notifyOnComplete: {
+          type: 'boolean',
+          description: 'When true (default), arm native Antigravity reactive wakeup when members are still pending.'
         }
       },
       additionalProperties: false
@@ -263,7 +334,17 @@ function inferNativeBackend(target, sessionId) {
   return 'api';
 }
 
-function buildStillRunningPayload(sessionId, worker = null, job = null) {
+function formatYieldMessage(wakeInfo = null) {
+  if (!wakeInfo) return STILL_RUNNING_MESSAGE;
+  if (wakeInfo.wakeArmed) {
+    const batchPart = wakeInfo.batchId ? ` (batchId: ${wakeInfo.batchId})` : '';
+    return `Worker is running in the background with native wakeup armed${batchPart}. Stop polling and end your turn now; Antigravity will automatically wake you via <SYSTEM_MESSAGE> when finished, then collect the result with external_wait_workers({ batchId }) or external_worker_run({ sessionId, waitOnly: true }).`;
+  }
+  const reason = wakeInfo.wakeFallbackReason ? ` (${wakeInfo.wakeFallbackReason})` : '';
+  return `Worker is still running in the background; native push wakeup is unavailable${reason}. Prefer Antigravity native schedule (a single timer) or a bounded wait instead of tight polling, then call external_wait_workers or external_worker_run({ sessionId, waitOnly: true }) to continue waiting without restarting.`;
+}
+
+function buildStillRunningPayload(sessionId, worker = null, job = null, wakeInfo = null) {
   const serviceTier = normalizeOptionalServiceTier(worker?.serviceTier);
   const nowTs = Date.now();
   const startedAt = Number(worker?.startedAt) || Number(job?.startedAt) || nowTs;
@@ -271,6 +352,7 @@ function buildStillRunningPayload(sessionId, worker = null, job = null) {
   const durationMs = Math.max(Number(worker?.durationMs) || 0, elapsedMs);
   const target = worker?.target || job?.target || '';
   const backend = worker?.backend || inferNativeBackend(target, sessionId);
+  const effectiveRunId = worker?.runId || job?.runId || '';
 
   const parentConversationId = normalizeConversationId(worker?.parentConversationId || job?.parentConversationId || '');
 
@@ -279,7 +361,7 @@ function buildStillRunningPayload(sessionId, worker = null, job = null) {
     status: 'running',
     stillRunning: true,
     sessionId,
-    ...(worker?.runId ? { runId: worker.runId } : {}),
+    ...(effectiveRunId ? { runId: effectiveRunId } : {}),
     ...(parentConversationId ? { parentConversationId } : {}),
     role: worker?.role || job?.role || 'External Worker',
     backend,
@@ -305,7 +387,13 @@ function buildStillRunningPayload(sessionId, worker = null, job = null) {
     ...(worker?.reasoningEffort ? { reasoningEffort: worker.reasoningEffort } : {}),
     ...(serviceTier ? { serviceTier } : {}),
     resumeCommand: worker?.ephemeral ? '' : (worker?.resumeCommand || ''),
-    message: STILL_RUNNING_MESSAGE
+    ...(wakeInfo ? {
+      ...(wakeInfo.batchId ? { batchId: wakeInfo.batchId } : {}),
+      wakeArmed: Boolean(wakeInfo.wakeArmed),
+      wakeMode: wakeInfo.wakeMode,
+      ...(wakeInfo.wakeFallbackReason ? { wakeFallbackReason: wakeInfo.wakeFallbackReason } : {})
+    } : {}),
+    message: formatYieldMessage(wakeInfo)
   };
 }
 
@@ -354,10 +442,12 @@ function normalizeDiskSessionResult(sessionId, session = null, worker = null) {
   const parentConversationId = normalizeConversationId(session?.parentConversationId || worker?.parentConversationId || '');
 
   const diskEffort = session?.reasoningEffort || worker?.reasoningEffort || '';
+  const diskRunId = session?.runId || worker?.runId || '';
   return {
     ok,
     backend,
     sessionId: session?.sessionId || worker?.sessionId || sessionId,
+    ...(diskRunId ? { runId: diskRunId } : {}),
     ...(parentConversationId ? { parentConversationId } : {}),
     ...(backend === 'codex' ? {
       codexSource: session?.codexSource || worker?.codexSource || '',
@@ -456,12 +546,21 @@ async function raceJobWithWait(job, { waitMs, signal, onProgress }) {
 export function createExternalAgentMcpServer({
   service: injectedService,
   dataDir = resolveDataDir(),
+  runtimeDir = join(dataDir, 'runtime'),
+  env = process.env,
+  fetchFn = globalThis.fetch,
+  execFileFn,
+  pluginRoot = PLUGIN_ROOT,
+  now = () => Date.now(),
   writeMessage: writeMessageFn,
   maxFinishedJobs = MAX_FINISHED_BACKGROUND_JOBS
 } = {}) {
   const service = injectedService || createExternalAgentService({ dataDir });
   const backgroundJobs = new Map();
   const inFlightRequests = new Map();
+  const ownedBatchIds = new Set();
+  const inFlightWakes = new Set();
+  let shuttingDown = false;
 
   const writeMessage = typeof writeMessageFn === 'function'
     ? writeMessageFn
@@ -531,27 +630,289 @@ export function createExternalAgentMcpServer({
     }
   }
 
-  async function waitOnBackgroundJob(job, { waitMs, signal, onProgress }) {
-    if (waitMs === 0) {
-      // Let an already-settled worker record its result without waiting on a timer.
-      await Promise.resolve();
-    } else {
-      const outcome = await raceJobWithWait(job, { waitMs, signal, onProgress });
-      if (outcome.settled) {
-        pruneBackgroundJobs();
-        return outcome.result;
-      }
-    }
-    if (job.done) {
-      pruneBackgroundJobs();
-      return job.result;
-    }
-    job.yielded = true;
-    const liveWorker = readLiveWorker(job.sessionId);
-    return buildStillRunningPayload(job.sessionId, liveWorker, job);
+  function attachRunId(res, fallbackRunId) {
+    if (!res || typeof res !== 'object' || Array.isArray(res)) return res;
+    if (res.runId || !fallbackRunId || !res.sessionId) return res;
+    return { ...res, runId: fallbackRunId };
   }
 
-  async function waitOnExternalDiskWorker(sessionId, initialWorker, { waitMs, signal, onProgress }) {
+  function collectMemberStatusForWake(member) {
+    const sid = normalizeSafeSessionId(member?.sessionId);
+    if (!sid) return null;
+    const job = backgroundJobs.get(sid);
+    if (job) {
+      if (job.done) {
+        const res = job.result || {};
+        const status = typeof res.status === 'string' && res.status
+          ? res.status
+          : (res.ok === true ? 'completed' : 'failed');
+        return {
+          sessionId: sid,
+          status,
+          runId: job.runId || res.runId || member.runId || '',
+          altRunId: job.serviceRunId || res.runId || '',
+          role: res.role || job.role || member.role || 'External Worker'
+        };
+      }
+      const live = readLiveWorker(sid);
+      return {
+        sessionId: sid,
+        status: 'running',
+        runId: live?.runId || job.runId || member.runId || '',
+        altRunId: job.serviceRunId || '',
+        role: live?.role || job.role || member.role || 'External Worker'
+      };
+    }
+
+    const live = readLiveWorker(sid);
+    if (live && live.status === 'running') {
+      return {
+        sessionId: sid,
+        status: 'running',
+        runId: live.runId || member.runId || '',
+        role: live.role || member.role || 'External Worker'
+      };
+    }
+    const disk = readDiskDetail(sid);
+    if (live || disk) {
+      const status = live?.status || disk?.status || 'completed';
+      return {
+        sessionId: sid,
+        status,
+        runId: disk?.runId || live?.runId || member.runId || '',
+        role: disk?.role || live?.role || member.role || 'External Worker'
+      };
+    }
+    return {
+      sessionId: sid,
+      status: 'missing',
+      runId: member.runId || '',
+      role: member.role || 'External Worker'
+    };
+  }
+
+  function scheduleWakeEvaluation(job) {
+    if (shuttingDown) return;
+    if (!job.yielded && !job.batchId && ownedBatchIds.size === 0) return;
+    const task = (async () => {
+      // Allow any active in-process waiter on job.promise to mark the batch acked first.
+      await Promise.resolve();
+      await Promise.resolve();
+      if (shuttingDown) return;
+      const armedBatches = listArmedBatchesForSession({
+        dataDir,
+        sessionId: job.sessionId,
+        runId: job.runId
+      });
+      if (!armedBatches.length) return;
+      for (const batch of armedBatches) {
+        if (shuttingDown) return;
+        const memberStatuses = {};
+        for (const m of Array.isArray(batch.members) ? batch.members : []) {
+          const st = collectMemberStatusForWake(m);
+          if (st) memberStatuses[st.sessionId] = st;
+        }
+        const evalRes = evaluateBatchWakeup({
+          dataDir,
+          batchId: batch.batchId,
+          memberStatuses,
+          now
+        });
+        if (!evalRes.shouldDispatch || shuttingDown) continue;
+        await dispatchWakeViaSidecarOrLocal({
+          dataDir,
+          runtimeDir,
+          batchId: evalRes.batchId,
+          generation: evalRes.generation,
+          wakeToken: evalRes.wakeToken,
+          env,
+          fetchFn,
+          execFileFn,
+          now
+        });
+      }
+    })().catch(() => {});
+    inFlightWakes.add(task);
+    task.finally(() => inFlightWakes.delete(task));
+  }
+
+  async function resolveWakePlan({
+    batchId = '',
+    members = [],
+    until = 'all',
+    ownerConversationId = '',
+    ownerVerified = false,
+    notifyOnComplete = true,
+    autoSingleWorker = false
+  }) {
+    const cleanBatchId = normalizeBatchId(batchId);
+    const settingEnabled = readExternalNativeWakeupSetting(dataDir);
+    let wakeFallbackReason = '';
+    let canPush = false;
+
+    if (notifyOnComplete === false) {
+      wakeFallbackReason = 'notify_disabled';
+    } else if (!settingEnabled) {
+      wakeFallbackReason = 'setting_disabled';
+    } else if (!ownerVerified || !ownerConversationId) {
+      wakeFallbackReason = 'owner_unverified';
+    } else {
+      const cap = await probeWakeupCapability({ dataDir, runtimeDir, env, fetchFn, pluginRoot });
+      if (cap.nativePushAvailable) {
+        canPush = true;
+      } else {
+        wakeFallbackReason = cap.sidecarAvailable ? 'agentapi_unavailable' : 'sidecar_unavailable';
+      }
+    }
+
+    if (canPush) {
+      const batch = createOrUpdateBatch({
+        dataDir,
+        batchId: cleanBatchId,
+        members,
+        until,
+        ownerConversationId,
+        ownerVerified: true,
+        notifyOnComplete: true,
+        autoSingleWorker,
+        now
+      });
+      ownedBatchIds.add(batch.batchId);
+      if (!autoSingleWorker) {
+        supersedeAutoSingleBatches({
+          dataDir,
+          excludeBatchId: batch.batchId,
+          sessionIds: members.map(m => m.sessionId),
+          now
+        });
+      }
+      return {
+        batchId: batch.batchId,
+        wakeArmed: true,
+        wakeMode: 'push',
+        wakeFallbackReason: ''
+      };
+    }
+
+    let fallbackBatchId = cleanBatchId;
+    if (!autoSingleWorker || cleanBatchId) {
+      const batch = createOrUpdateBatch({
+        dataDir,
+        batchId: cleanBatchId,
+        members,
+        until,
+        ownerConversationId,
+        ownerVerified: Boolean(ownerVerified && ownerConversationId),
+        notifyOnComplete: false,
+        autoSingleWorker,
+        now
+      });
+      fallbackBatchId = batch.batchId;
+      ownedBatchIds.add(batch.batchId);
+    }
+
+    return {
+      batchId: fallbackBatchId,
+      wakeArmed: false,
+      wakeMode: 'schedule_fallback',
+      wakeFallbackReason
+    };
+  }
+
+  async function waitOnBackgroundJob(job, { waitMs, signal, onProgress, waitOnly = false, notifyOnComplete, batchId = '' }) {
+    job.activeWaiters += 1;
+    let settledResult = null;
+    let didSettle = false;
+    try {
+      if (waitMs === 0) {
+        // Let an already-settled worker record its result without waiting on a timer.
+        await Promise.resolve();
+      } else {
+        const outcome = await raceJobWithWait(job, { waitMs, signal, onProgress });
+        if (outcome.settled) {
+          didSettle = true;
+          settledResult = outcome.result;
+        }
+      }
+      if (!didSettle && job.done) {
+        didSettle = true;
+        settledResult = job.result;
+      }
+    } finally {
+      job.activeWaiters = Math.max(0, job.activeWaiters - 1);
+    }
+
+    if (didSettle) {
+      if (waitOnly || job.yielded || job.batchId || ownedBatchIds.size > 0) {
+        try {
+          markBatchAcked({
+            dataDir,
+            batchId: normalizeBatchId(batchId) || '',
+            sessionId: job.sessionId,
+            runId: job.runId,
+            now
+          });
+        } catch {}
+      }
+      pruneBackgroundJobs();
+      return attachRunId(settledResult, job.runId);
+    }
+
+    job.yielded = true;
+    const liveWorker = readLiveWorker(job.sessionId);
+    if (liveWorker?.runId) {
+      job.serviceRunId = liveWorker.runId;
+      job.runId = liveWorker.runId;
+    }
+
+    const effectiveNotify = notifyOnComplete !== undefined
+      ? (notifyOnComplete !== false)
+      : (job.notifyOnComplete !== false);
+    const requestedBatchId = normalizeBatchId(batchId);
+
+    let wakeInfo = null;
+    if (waitOnly && !requestedBatchId && effectiveNotify) {
+      const existingArmed = listArmedBatchesForSession({
+        dataDir,
+        sessionId: job.sessionId,
+        runId: job.runId
+      });
+      if (existingArmed.length > 0) {
+        wakeInfo = {
+          batchId: existingArmed[0].batchId,
+          wakeArmed: true,
+          wakeMode: 'push',
+          wakeFallbackReason: ''
+        };
+      }
+    }
+
+    if (!wakeInfo) {
+      const targetBatchId = requestedBatchId || job.batchId || '';
+      const isExplicitBatch = Boolean(requestedBatchId || (job.batchId && !job.autoSingleBatch));
+      wakeInfo = await resolveWakePlan({
+        batchId: targetBatchId,
+        members: [{
+          sessionId: job.sessionId,
+          runId: job.runId,
+          role: liveWorker?.role || job.role
+        }],
+        until: 'all',
+        ownerConversationId: job.verifiedOwnerId || '',
+        ownerVerified: job.ownerVerified === true,
+        notifyOnComplete: effectiveNotify,
+        autoSingleWorker: !isExplicitBatch
+      });
+      if (wakeInfo.batchId && !job.batchId) {
+        job.batchId = wakeInfo.batchId;
+        job.autoSingleBatch = !isExplicitBatch;
+      }
+    }
+
+    return buildStillRunningPayload(job.sessionId, liveWorker, job, wakeInfo);
+  }
+
+  async function waitOnExternalDiskWorker(sessionId, initialWorker, { waitMs, signal, onProgress, wakeOwner = null, notifyOnComplete = true, batchId = '' }) {
     const deadline = Date.now() + waitMs;
     const pollIntervalMs = Math.min(250, Math.max(20, Math.floor(waitMs / 4)));
     let latestWorker = initialWorker;
@@ -569,6 +930,7 @@ export function createExternalAgentMcpServer({
       if (!statusRes?.found) {
         const diskDetail = readDiskDetail(sessionId);
         if (diskDetail && diskDetail.status !== 'running') {
+          try { markBatchAcked({ dataDir, sessionId, runId: diskDetail.runId || '', now }); } catch {}
           return normalizeDiskSessionResult(sessionId, diskDetail, null);
         }
         break;
@@ -577,6 +939,7 @@ export function createExternalAgentMcpServer({
       latestWorker = statusRes.worker;
       if (latestWorker?.status !== 'running') {
         const diskDetail = readDiskDetail(sessionId);
+        try { markBatchAcked({ dataDir, sessionId, runId: diskDetail?.runId || latestWorker?.runId || '', now }); } catch {}
         return normalizeDiskSessionResult(sessionId, diskDetail, latestWorker);
       }
 
@@ -599,16 +962,357 @@ export function createExternalAgentMcpServer({
       : null;
     if (finalStatus?.found && finalStatus.worker?.status !== 'running') {
       const diskDetail = readDiskDetail(sessionId);
+      try { markBatchAcked({ dataDir, sessionId, runId: diskDetail?.runId || finalStatus.worker?.runId || '', now }); } catch {}
       return normalizeDiskSessionResult(sessionId, diskDetail, finalStatus.worker);
     }
 
-    return buildStillRunningPayload(sessionId, finalStatus?.found ? finalStatus.worker : latestWorker, null);
+    const finalWorker = finalStatus?.found ? finalStatus.worker : latestWorker;
+    const existingArmed = listArmedBatchesForSession({
+      dataDir,
+      sessionId,
+      runId: finalWorker?.runId || ''
+    });
+    const wakeInfo = existingArmed.length > 0
+      ? {
+          batchId: existingArmed[0].batchId,
+          wakeArmed: true,
+          wakeMode: 'push',
+          wakeFallbackReason: ''
+        }
+      : {
+          batchId: normalizeBatchId(batchId),
+          wakeArmed: false,
+          wakeMode: 'schedule_fallback',
+          wakeFallbackReason: 'cross_process_worker'
+        };
+    return buildStillRunningPayload(sessionId, finalWorker, null, wakeInfo);
+  }
+
+  function snapshotBatchMembers(members, until = 'all') {
+    const results = [];
+    const pending = [];
+    const missing = [];
+
+    for (const member of members) {
+      const sid = member.sessionId;
+      const job = backgroundJobs.get(sid);
+      if (job) {
+        if (job.done) {
+          results.push(attachRunId(job.result, job.runId));
+        } else {
+          const live = readLiveWorker(sid);
+          if (live?.runId) {
+            job.serviceRunId = live.runId;
+            job.runId = live.runId;
+          }
+          pending.push(buildStillRunningPayload(sid, live, job, null));
+        }
+        continue;
+      }
+
+      const live = readLiveWorker(sid);
+      const disk = live?.status === 'running' ? null : readDiskDetail(sid);
+      if (!live && !disk) {
+        missing.push({
+          sessionId: sid,
+          ...(member.runId ? { runId: member.runId } : {}),
+          status: 'missing',
+          error: `Worker session not found: ${sid}`
+        });
+        continue;
+      }
+
+      const currentStatus = live?.status || disk?.status || 'completed';
+      if (currentStatus === 'running') {
+        pending.push(buildStillRunningPayload(sid, live || disk, null, null));
+      } else {
+        results.push(normalizeDiskSessionResult(sid, disk, live));
+      }
+    }
+
+    const completedCount = results.length;
+    const pendingCount = pending.length;
+    const terminalCount = results.length + missing.length;
+    const conditionMet = until === 'any'
+      ? terminalCount >= 1
+      : pendingCount === 0;
+
+    return {
+      results,
+      pending,
+      missing,
+      completedCount,
+      pendingCount,
+      conditionMet
+    };
+  }
+
+  async function waitForBatchCondition(members, { until, waitMs, signal }) {
+    const deadline = now() + waitMs;
+    const trackedJobs = [];
+    let hasDiskPending = false;
+    for (const m of members) {
+      const job = backgroundJobs.get(m.sessionId);
+      if (job && !job.done) {
+        trackedJobs.push(job);
+      } else if (!job) {
+        const live = readLiveWorker(m.sessionId);
+        const disk = live?.status === 'running' ? null : readDiskDetail(m.sessionId);
+        if ((live?.status || disk?.status) === 'running') {
+          hasDiskPending = true;
+        }
+      }
+    }
+
+    for (const job of trackedJobs) job.activeWaiters += 1;
+    let timer = null;
+    let onAbort = null;
+    try {
+      while (!signal?.aborted) {
+        const snap = snapshotBatchMembers(members, until);
+        if (snap.conditionMet) return snap;
+        const remaining = deadline - now();
+        if (remaining <= 0) return snap;
+
+        const activeInMem = members
+          .map(m => backgroundJobs.get(m.sessionId))
+          .filter(j => j && !j.done);
+
+        const waitSlice = (!hasDiskPending && activeInMem.length > 0)
+          ? remaining
+          : Math.min(remaining, Math.min(200, Math.max(20, Math.floor(waitMs / 4))));
+
+        await new Promise(resolvePromise => {
+          let finished = false;
+          const finish = () => {
+            if (finished) return;
+            finished = true;
+            if (timer) { clearTimeout(timer); timer = null; }
+            if (signal && onAbort) { signal.removeEventListener('abort', onAbort); onAbort = null; }
+            resolvePromise();
+          };
+          onAbort = finish;
+          if (signal) signal.addEventListener('abort', onAbort, { once: true });
+          timer = setTimeout(finish, waitSlice);
+          if (until === 'any' || hasDiskPending) {
+            for (const j of activeInMem) j.promise.then(finish, finish);
+          } else if (activeInMem.length > 0) {
+            Promise.allSettled(activeInMem.map(j => j.promise)).then(finish);
+          }
+        });
+      }
+      return snapshotBatchMembers(members, until);
+    } finally {
+      if (timer) clearTimeout(timer);
+      if (signal && onAbort) signal.removeEventListener('abort', onAbort);
+      for (const job of trackedJobs) {
+        job.activeWaiters = Math.max(0, job.activeWaiters - 1);
+      }
+    }
+  }
+
+  async function handleExternalWaitWorkers(args, { signal }) {
+    const cleanBatchId = normalizeBatchId(args.batchId || '');
+    if (args.batchId !== undefined && args.batchId !== null && String(args.batchId).trim() && !cleanBatchId) {
+      return {
+        ok: false,
+        code: 'invalid-batch-id',
+        error: 'Invalid batchId format'
+      };
+    }
+
+    const existingBatch = cleanBatchId ? readBatch({ dataDir, batchId: cleanBatchId }) : null;
+    const rawMembers = Array.isArray(args.members) ? args.members : [];
+    const bySession = new Map();
+
+    for (const m of Array.isArray(existingBatch?.members) ? existingBatch.members : []) {
+      const sid = normalizeSafeSessionId(m?.sessionId);
+      if (!sid) continue;
+      bySession.set(sid, {
+        sessionId: sid,
+        runId: normalizeSafeSessionId(m?.runId || ''),
+        role: m?.role || 'External Worker'
+      });
+    }
+    for (const m of rawMembers) {
+      const sid = normalizeSafeSessionId(m?.sessionId);
+      if (!sid) continue;
+      const prev = bySession.get(sid);
+      const job = backgroundJobs.get(sid);
+      const live = !job ? readLiveWorker(sid) : null;
+      bySession.set(sid, {
+        sessionId: sid,
+        runId: normalizeSafeSessionId(m?.runId || '') || prev?.runId || job?.runId || live?.runId || '',
+        role: job?.role || live?.role || prev?.role || 'External Worker'
+      });
+    }
+
+    // Refresh runId/role from live in-memory jobs when missing
+    for (const [sid, m] of bySession.entries()) {
+      const job = backgroundJobs.get(sid);
+      if (job) {
+        if (!m.runId && job.runId) m.runId = job.runId;
+        if (job.role) m.role = job.role;
+      }
+    }
+
+    const effectiveMembers = [...bySession.values()];
+    if (!effectiveMembers.length) {
+      if (cleanBatchId && !existingBatch) {
+        return {
+          ok: false,
+          code: 'batch-not-found',
+          error: `Batch not found: ${cleanBatchId}`
+        };
+      }
+      return {
+        ok: false,
+        code: 'members-required',
+        error: 'Provide batchId or a non-empty members array'
+      };
+    }
+
+    const until = args.until === 'any'
+      ? 'any'
+      : (args.until === 'all' ? 'all' : (existingBatch?.until === 'any' ? 'any' : 'all'));
+    const notifyOnComplete = args.notifyOnComplete !== false;
+    const waitMs = (args.waitMs === undefined || args.waitMs === null)
+      ? 0
+      : normalizeWaitMs(args.waitMs, false);
+
+    // Resolve verified wake owner from hook/env, existing verified batch, or unanimously verified member jobs
+    const directOwner = resolveVerifiedWakeOwner({
+      dataDir,
+      toolName: 'external_wait_workers',
+      batchId: cleanBatchId,
+      sessionId: effectiveMembers.length === 1 ? effectiveMembers[0].sessionId : '',
+      memberSessionIds: effectiveMembers.map(m => m.sessionId),
+      env,
+      now
+    });
+
+    let effectiveOwnerVerified = false;
+    let effectiveOwnerId = '';
+    if (directOwner.verified) {
+      effectiveOwnerVerified = true;
+      effectiveOwnerId = directOwner.conversationId;
+    } else if (existingBatch?.ownerVerified === true && existingBatch.ownerConversationId) {
+      effectiveOwnerVerified = true;
+      effectiveOwnerId = existingBatch.ownerConversationId;
+    } else {
+      const memberOwners = new Set();
+      let allMembersVerified = effectiveMembers.length > 0;
+      for (const m of effectiveMembers) {
+        const job = backgroundJobs.get(m.sessionId);
+        if (!job || job.ownerVerified !== true || !job.verifiedOwnerId) {
+          allMembersVerified = false;
+          break;
+        }
+        memberOwners.add(job.verifiedOwnerId);
+      }
+      if (allMembersVerified && memberOwners.size === 1) {
+        effectiveOwnerVerified = true;
+        effectiveOwnerId = [...memberOwners][0];
+      }
+    }
+
+    let snap = snapshotBatchMembers(effectiveMembers, until);
+    if (!snap.conditionMet && waitMs > 0) {
+      snap = await waitForBatchCondition(effectiveMembers, { until, waitMs, signal });
+    }
+
+    const finalBatchId = cleanBatchId || allocateBatchId();
+    ownedBatchIds.add(finalBatchId);
+
+    if (snap.conditionMet) {
+      if (!existingBatch) {
+        createOrUpdateBatch({
+          dataDir,
+          batchId: finalBatchId,
+          members: effectiveMembers,
+          until,
+          ownerConversationId: effectiveOwnerId,
+          ownerVerified: effectiveOwnerVerified,
+          notifyOnComplete: false,
+          autoSingleWorker: false,
+          now
+        });
+      }
+      markBatchAcked({ dataDir, batchId: finalBatchId, now });
+      for (const res of snap.results) {
+        if (res?.sessionId) {
+          try { markBatchAcked({ dataDir, sessionId: res.sessionId, runId: res.runId || '', now }); } catch {}
+        }
+      }
+      if (until === 'all') {
+        supersedeAutoSingleBatches({
+          dataDir,
+          excludeBatchId: finalBatchId,
+          sessionIds: effectiveMembers.map(m => m.sessionId),
+          now
+        });
+      }
+
+      const doneMsg = snap.pendingCount === 0
+        ? `All ${snap.completedCount} worker(s) in batch ${finalBatchId} have finished.`
+        : `${snap.completedCount} worker(s) finished and ${snap.pendingCount} remain pending in batch ${finalBatchId}. Call external_wait_workers({ batchId: "${finalBatchId}", until: "all", waitMs: 0 }) to await the rest.`;
+
+      return {
+        ok: true,
+        batchId: finalBatchId,
+        until,
+        ready: true,
+        pendingCount: snap.pendingCount,
+        completedCount: snap.completedCount,
+        results: snap.results,
+        pending: snap.pending,
+        missing: snap.missing,
+        wakeArmed: false,
+        wakeMode: 'completed',
+        wakeFallbackReason: '',
+        message: doneMsg
+      };
+    }
+
+    // Still pending: arm coalesced batch wakeup (superseding individual auto single-worker batches) or return schedule fallback
+    const wakeInfo = await resolveWakePlan({
+      batchId: finalBatchId,
+      members: effectiveMembers,
+      until,
+      ownerConversationId: effectiveOwnerId,
+      ownerVerified: effectiveOwnerVerified,
+      notifyOnComplete,
+      autoSingleWorker: false
+    });
+
+    const pendingMessage = wakeInfo.wakeArmed
+      ? `Batch ${wakeInfo.batchId} (${snap.pendingCount} pending, ${snap.completedCount} completed, until: "${until}") has native wakeup armed. Stop polling and end your turn now; Antigravity will automatically send one coalesced <SYSTEM_MESSAGE> when ready, then call external_wait_workers({ batchId: "${wakeInfo.batchId}" }).`
+      : `Batch ${wakeInfo.batchId} (${snap.pendingCount} pending, ${snap.completedCount} completed, until: "${until}") is running; native push wakeup is unavailable (${wakeInfo.wakeFallbackReason}). Use Antigravity native schedule (a single timer) or bounded wait, then call external_wait_workers({ batchId: "${wakeInfo.batchId}" }).`;
+
+    return {
+      ok: true,
+      batchId: wakeInfo.batchId || finalBatchId,
+      until,
+      ready: false,
+      pendingCount: snap.pendingCount,
+      completedCount: snap.completedCount,
+      results: snap.results,
+      pending: snap.pending,
+      missing: snap.missing,
+      wakeArmed: wakeInfo.wakeArmed,
+      wakeMode: wakeInfo.wakeMode,
+      wakeFallbackReason: wakeInfo.wakeFallbackReason,
+      message: pendingMessage
+    };
   }
 
   async function handleExternalWorkerRun(args, { signal, onProgress, meta = null }) {
     const waitOnly = args.waitOnly === true;
     const waitMs = normalizeWaitMs(args.waitMs, args.async === true);
     const cleanSessionId = typeof args.sessionId === 'string' ? args.sessionId.trim() : '';
+    const requestedBatchId = normalizeBatchId(args.batchId || '');
+    const hasNotifyArg = args.notifyOnComplete !== undefined;
+    const notifyOnComplete = args.notifyOnComplete !== false;
 
     if (waitOnly) {
       if (!cleanSessionId) {
@@ -619,9 +1323,32 @@ export function createExternalAgentMcpServer({
         };
       }
 
+      const waitOwner = resolveVerifiedWakeOwner({
+        dataDir,
+        toolName: 'external_worker_run',
+        sessionId: cleanSessionId,
+        batchId: requestedBatchId,
+        explicitId: args.parentConversationId || args.conversationId || '',
+        meta,
+        env,
+        now
+      });
+
       const existingJob = backgroundJobs.get(cleanSessionId);
       if (existingJob) {
-        return await waitOnBackgroundJob(existingJob, { waitMs, signal, onProgress });
+        if (waitOwner.verified && !existingJob.ownerVerified) {
+          existingJob.ownerVerified = true;
+          existingJob.verifiedOwnerId = waitOwner.conversationId;
+          existingJob.ownerSource = waitOwner.source;
+        }
+        return await waitOnBackgroundJob(existingJob, {
+          waitMs,
+          signal,
+          onProgress,
+          waitOnly: true,
+          notifyOnComplete: hasNotifyArg ? notifyOnComplete : undefined,
+          batchId: requestedBatchId
+        });
       }
 
       const statusRes = typeof service.getWorkerStatus === 'function'
@@ -640,13 +1367,47 @@ export function createExternalAgentMcpServer({
 
       const currentStatus = worker?.status || diskDetail?.status || 'completed';
       if (currentStatus !== 'running') {
+        try {
+          markBatchAcked({
+            dataDir,
+            batchId: requestedBatchId,
+            sessionId: cleanSessionId,
+            runId: diskDetail?.runId || worker?.runId || '',
+            now
+          });
+        } catch {}
         return normalizeDiskSessionResult(cleanSessionId, diskDetail, worker);
       }
       if (waitMs === 0) {
-        return buildStillRunningPayload(cleanSessionId, worker || diskDetail);
+        const existingArmed = listArmedBatchesForSession({
+          dataDir,
+          sessionId: cleanSessionId,
+          runId: (worker || diskDetail)?.runId || ''
+        });
+        const wakeInfo = existingArmed.length > 0
+          ? {
+              batchId: existingArmed[0].batchId,
+              wakeArmed: true,
+              wakeMode: 'push',
+              wakeFallbackReason: ''
+            }
+          : {
+              batchId: requestedBatchId,
+              wakeArmed: false,
+              wakeMode: 'schedule_fallback',
+              wakeFallbackReason: 'cross_process_worker'
+            };
+        return buildStillRunningPayload(cleanSessionId, worker || diskDetail, null, wakeInfo);
       }
 
-      return await waitOnExternalDiskWorker(cleanSessionId, worker || diskDetail, { waitMs, signal, onProgress });
+      return await waitOnExternalDiskWorker(cleanSessionId, worker || diskDetail, {
+        waitMs,
+        signal,
+        onProgress,
+        wakeOwner: waitOwner,
+        notifyOnComplete,
+        batchId: requestedBatchId
+      });
     }
 
     if (typeof args.prompt !== 'string' || !args.prompt.trim()) {
@@ -661,7 +1422,14 @@ export function createExternalAgentMcpServer({
     if (cleanSessionId) {
       const activeJob = backgroundJobs.get(cleanSessionId);
       if (activeJob && !activeJob.done) {
-        return await waitOnBackgroundJob(activeJob, { waitMs, signal, onProgress });
+        return await waitOnBackgroundJob(activeJob, {
+          waitMs,
+          signal,
+          onProgress,
+          waitOnly: false,
+          notifyOnComplete: hasNotifyArg ? notifyOnComplete : undefined,
+          batchId: requestedBatchId
+        });
       }
     }
 
@@ -677,25 +1445,55 @@ export function createExternalAgentMcpServer({
       ? args.role.trim().slice(0, 80)
       : 'External Worker';
     const jobTarget = typeof args.target === 'string' ? args.target.trim() : '';
+    const wakeOwner = resolveVerifiedWakeOwner({
+      dataDir,
+      toolName: 'external_worker_run',
+      prompt: args.prompt,
+      cwd,
+      role: jobRole,
+      sessionId: isResume ? cleanSessionId : '',
+      batchId: requestedBatchId,
+      explicitId: args.parentConversationId || args.conversationId || '',
+      meta,
+      env,
+      now
+    });
     const existingResumeParent = isResume
       ? normalizeConversationId(readLiveWorker(cleanSessionId)?.parentConversationId || readDiskDetail(cleanSessionId)?.parentConversationId || '')
       : '';
-    const resolvedParentConversationId = existingResumeParent || resolveParentConversationId({
-      explicitId: args.parentConversationId || args.conversationId || '',
-      meta,
-      toolName: 'external_worker_run',
-      prompt: args.prompt,
-      role: jobRole,
-      cwd,
-      allowActiveIdFallback: Boolean(cwd),
-      sessionId: isResume ? cleanSessionId : '',
-      dataDir
-    });
+    const resolvedParentConversationId = (wakeOwner.verified && wakeOwner.source === 'pre-tool-hook' ? wakeOwner.conversationId : '')
+      || existingResumeParent
+      || resolveParentConversationId({
+        explicitId: args.parentConversationId || args.conversationId || '',
+        meta,
+        toolName: 'external_worker_run',
+        prompt: args.prompt,
+        role: jobRole,
+        cwd,
+        allowActiveIdFallback: Boolean(cwd),
+        sessionId: isResume ? cleanSessionId : '',
+        dataDir,
+        env
+      });
+    const effectiveOwnerVerified = wakeOwner.verified === true && (
+      wakeOwner.source === 'pre-tool-hook' ||
+      resolvedParentConversationId === wakeOwner.conversationId
+    );
+    const effectiveVerifiedOwnerId = effectiveOwnerVerified ? wakeOwner.conversationId : '';
 
     const job = {
       sessionId: jobSessionId,
+      runId: allocateRunId(),
+      serviceRunId: '',
       parentConversationId: resolvedParentConversationId,
-      startedAt: Date.now(),
+      ownerVerified: effectiveOwnerVerified,
+      verifiedOwnerId: effectiveVerifiedOwnerId,
+      ownerSource: effectiveOwnerVerified ? (wakeOwner.source || '') : '',
+      batchId: requestedBatchId,
+      autoSingleBatch: !requestedBatchId,
+      notifyOnComplete,
+      activeWaiters: 0,
+      startedAt: now(),
       finishedAt: null,
       role: jobRole,
       target: jobTarget,
@@ -712,6 +1510,10 @@ export function createExternalAgentMcpServer({
     backgroundJobs.set(jobSessionId, job);
 
     const forwardProgress = evt => {
+      if (evt?.runId && !job.serviceRunId) {
+        job.serviceRunId = evt.runId;
+        job.runId = evt.runId;
+      }
       for (const listener of [...job.progressListeners]) {
         try { listener(evt); } catch {}
       }
@@ -746,33 +1548,48 @@ export function createExternalAgentMcpServer({
 
     job.promise = rawPromise.then(
       res => {
+        if (res?.runId) {
+          job.serviceRunId = res.runId;
+          if (!job.yielded) job.runId = res.runId;
+        }
+        const finalRes = attachRunId(res, job.runId);
         job.done = true;
-        job.finishedAt = Date.now();
-        job.result = res;
-        if (res?.ok === false && !res.sessionId && !job.yielded && backgroundJobs.get(jobSessionId) === job) {
+        job.finishedAt = now();
+        job.result = finalRes;
+        if (finalRes?.ok === false && !finalRes.sessionId && !job.yielded && backgroundJobs.get(jobSessionId) === job) {
           backgroundJobs.delete(jobSessionId);
         }
         pruneBackgroundJobs();
-        return res;
+        scheduleWakeEvaluation(job);
+        return finalRes;
       },
       err => {
         const errPayload = {
           ok: false,
           sessionId: jobSessionId,
+          runId: job.runId,
           status: 'failed',
           code: err?.code || 'worker-exception',
           error: err?.message || String(err)
         };
         job.done = true;
-        job.finishedAt = Date.now();
+        job.finishedAt = now();
         job.error = err;
         job.result = errPayload;
         pruneBackgroundJobs();
+        scheduleWakeEvaluation(job);
         return errPayload;
       }
     );
 
-    return await waitOnBackgroundJob(job, { waitMs, signal, onProgress });
+    return await waitOnBackgroundJob(job, {
+      waitMs,
+      signal,
+      onProgress,
+      waitOnly: false,
+      notifyOnComplete,
+      batchId: requestedBatchId
+    });
   }
 
   async function handleExternalListWorkers(args) {
@@ -787,10 +1604,15 @@ export function createExternalAgentMcpServer({
       ...(filterConvId ? { conversationId: filterConvId } : {})
     });
     const activeWorkers = Array.isArray(rawList?.activeWorkers)
-      ? rawList.activeWorkers.map(worker => ({
-          ...worker,
-          stillRunning: worker?.status !== 'stale'
-        }))
+      ? rawList.activeWorkers.map(worker => {
+          const job = worker?.sessionId ? backgroundJobs.get(worker.sessionId) : null;
+          const runId = worker?.runId || job?.runId || '';
+          return {
+            ...worker,
+            ...(runId ? { runId } : {}),
+            stillRunning: worker?.status !== 'stale'
+          };
+        })
       : [];
 
     const seenActiveIds = new Set(activeWorkers.map(w => w?.sessionId).filter(Boolean));
@@ -799,6 +1621,7 @@ export function createExternalAgentMcpServer({
       if (filterConvId && normalizeConversationId(job.parentConversationId || '') !== filterConvId) continue;
       activeWorkers.unshift({
         sessionId: sid,
+        ...(job.runId ? { runId: job.runId } : {}),
         ...(job.parentConversationId ? { parentConversationId: job.parentConversationId } : {}),
         role: job.role,
         target: job.target,
@@ -806,14 +1629,24 @@ export function createExternalAgentMcpServer({
         status: 'running',
         phase: 'running',
         startedAt: job.startedAt,
-        durationMs: Math.max(0, Date.now() - job.startedAt),
+        durationMs: Math.max(0, now() - job.startedAt),
         stillRunning: true
       });
     }
 
+    const nativeWakeupEnabled = readExternalNativeWakeupSetting(dataDir);
+    const wakeProbe = await probeWakeupCapability({ dataDir, runtimeDir, env, fetchFn, pluginRoot });
+
     return {
       ...rawList,
       activeWorkers,
+      wakeupCapability: {
+        enabled: nativeWakeupEnabled,
+        nativePushAvailable: Boolean(nativeWakeupEnabled && wakeProbe.nativePushAvailable),
+        via: wakeProbe.via,
+        sidecarAvailable: wakeProbe.sidecarAvailable,
+        preToolHookConfigured: wakeProbe.preToolHookConfigured
+      },
       backgroundWaitHint: LIST_WORKERS_WAIT_HINT
     };
   }
@@ -868,6 +1701,8 @@ export function createExternalAgentMcpServer({
           meta: (params?._meta && typeof params._meta === 'object') ? params._meta : null,
           onProgress: (progressToken !== undefined && progressToken !== null) ? onProgress : null
         });
+      } else if (name === 'external_wait_workers') {
+        payload = await handleExternalWaitWorkers(args, { signal });
       } else {
         return {
           isError: true,
@@ -961,6 +1796,16 @@ export function createExternalAgentMcpServer({
   }
 
   async function shutdown({ abortActive = true, graceMs = 150, settleTimeoutMs = 500 } = {}) {
+    shuttingDown = true;
+    try {
+      suppressBatchesForShutdown({
+        dataDir,
+        sessionIds: [...backgroundJobs.keys()],
+        batchIds: [...ownedBatchIds],
+        now
+      });
+    } catch {}
+
     for (const controller of inFlightRequests.values()) {
       try { controller.abort(new Error('Server shutting down')); } catch {}
     }
@@ -987,6 +1832,7 @@ export function createExternalAgentMcpServer({
     serverInfo: SERVER_INFO,
     tools: TOOLS,
     backgroundJobs,
+    inFlightWakes,
     handleToolCall,
     dispatchMessage,
     shutdown

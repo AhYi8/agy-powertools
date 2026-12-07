@@ -801,7 +801,7 @@ test('scripts/external-agent-mcp.mjs exposes exact 3 clean Direct-API tools and 
 
       const listToolsRes = await sendRpc({ jsonrpc: '2.0', id: 3, method: 'tools/list' });
       const toolNames = listToolsRes.result.tools.map(t => t.name);
-      assert.deepEqual(toolNames, ['external_list_workers', 'external_ask', 'external_worker_run']);
+      assert.deepEqual(toolNames, ['external_list_workers', 'external_ask', 'external_worker_run', 'external_wait_workers']);
       const listTool = listToolsRes.result.tools.find(t => t.name === 'external_list_workers');
       const askTool = listToolsRes.result.tools.find(t => t.name === 'external_ask');
       const runTool = listToolsRes.result.tools.find(t => t.name === 'external_worker_run');
@@ -1865,12 +1865,13 @@ test('scripts/external-agent-mcp.mjs real stdio JSON-RPC supports fast 1-call co
         params: { protocolVersion: '2024-11-05', capabilities: {}, clientInfo: { name: 'test', version: '1.0' } }
       });
 
-      // 1. Verify exact 3 tools
+      // 1. Verify exact 4 tools
       const listTools = await sendRpc({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
       assert.deepEqual(listTools.result.tools.map(t => t.name), [
         'external_list_workers',
         'external_ask',
-        'external_worker_run'
+        'external_worker_run',
+        'external_wait_workers'
       ]);
 
       // 2. Fast worker completes in 1 call before waitMs
@@ -2016,6 +2017,7 @@ test('serial MCP calls launch multiple background workers and check their status
   const pending = new Map();
   const mcp = createExternalAgentMcpServer({
     dataDir: tmp.dir,
+    env: {},
     writeMessage: msg => replies.set(msg.id, msg.result),
     service: {
       runWorker({ prompt, initialSessionId }) {
@@ -2127,11 +2129,12 @@ test('createExternalAgentMcpServer handles timeout decoupling, request cancellat
   }), 'utf8');
 
   try {
-    // Verify exported TOOLS has exact 3 entries
+    // Verify exported TOOLS has exact 4 entries
     assert.deepEqual(EXTERNAL_MCP_TOOLS.map(t => t.name), [
       'external_list_workers',
       'external_ask',
-      'external_worker_run'
+      'external_worker_run',
+      'external_wait_workers'
     ]);
 
     // 1. Mock service tests: timeout defaults/clamping, detached signal, duplicate call coalescing, progress scoping, pruning
@@ -2200,6 +2203,8 @@ test('createExternalAgentMcpServer handles timeout decoupling, request cancellat
 
     const mcp = createExternalAgentMcpServer({
       service: mockService,
+      dataDir,
+      env: {},
       maxFinishedJobs: 3,
       writeMessage: msg => notifications.push(msg)
     });
@@ -2338,7 +2343,7 @@ test('createExternalAgentMcpServer handles timeout decoupling, request cancellat
         signal.addEventListener('abort', onAbort, { once: true });
       })
     });
-    const mcpDisk = createExternalAgentMcpServer({ service: mcpReaderService, writeMessage: () => {} });
+    const mcpDisk = createExternalAgentMcpServer({ service: mcpReaderService, dataDir, env: {}, writeMessage: () => {} });
     const callDiskTool = async (name, args) => {
       const res = await mcpDisk.handleToolCall({ name, arguments: args });
       return { isError: res.isError, payload: JSON.parse(res.content[0].text) };
@@ -2893,7 +2898,9 @@ test('cleanup invariants: deleted files gone, zero-hook hooks.json, clean mcp_co
     'lib/intent-predictor.mjs',
     'lib/settings.mjs',
     'lib/external-agent.mjs',
+    'lib/external-wakeup.mjs',
     'scripts/external-agent-mcp.mjs',
+    'scripts/external-worker-hook.mjs',
     'mcp_config.json',
     'hooks.json',
     'skills/external-subagent/SKILL.md',
@@ -2901,7 +2908,8 @@ test('cleanup invariants: deleted files gone, zero-hook hooks.json, clean mcp_co
     'tests/codex-bridge.test.mjs',
     'tests/model-context.test.mjs',
     'tests/external-compaction.test.mjs',
-    'tests/external-agent.test.mjs'
+    'tests/external-agent.test.mjs',
+    'tests/external-wakeup.test.mjs'
   ];
   const forbiddenMiddleDotRe = /[\u00b7\u2022\u2027\u30fb]/;
   const forbiddenLocalPathRe = new RegExp(['1', 'Sync|Users[/\\\\]Y', 'OU'].join(''), 'i');
