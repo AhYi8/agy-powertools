@@ -316,6 +316,15 @@ Les extensions ci-dessous sont maintenues et publiées indépendamment par des a
 
 ## Historique des versions
 
+### v2.20.0-beta.21
+
+**Nouveautés**
+- **subagents** Réveil natif automatique sans sondage intégré via la messagerie officielle d’Antigravity à la fin des sous-agents en arrière-plan, avec liaison propriétaire `PreToolUse`, regroupement de lots `external_wait_workers`, protection anti-doublon/arrêt et repli automatique (#437)
+- **usage** Regroupement des sources Antigravity ACP externes sous un seul interrupteur détectant automatiquement les clients locaux (T3 Code, Orca, Zed, OpenCode, etc., plus dossiers personnalisés repliables), avec cases par source et lecture hors ligne de l’e-mail local pour l’attribution aux quotas de chaque compte Google
+
+**Corrections et améliorations**
+- **ui** Simplification de la section des sources supplémentaires en 3 interrupteurs exclusifs avec migration automatique des anciens réglages T3 Code / Orca, et suppression de l’ancienne recherche plein texte redondante désormais assurée nativement par Antigravity 2.38.0
+
 ### v2.20.0-beta.20
 
 **Nouveautés**

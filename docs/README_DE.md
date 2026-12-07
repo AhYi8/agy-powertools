@@ -316,6 +316,15 @@ Die folgenden Erweiterungen werden unabhängig von Community-Autoren gepflegt un
 
 ## Changelog
 
+### v2.20.0-beta.21
+
+**Neue Funktionen**
+- **subagents** Integriertes natives Aufwecken ohne Polling über den offiziellen Antigravity-Nachrichtenkanal beim Abschluss von Hintergrund-Subagenten, inklusive `PreToolUse`-Besitzerprüfung, `external_wait_workers`-Batch-Aggregation, Duplikat-/Shutdown-Schutz und automatischem Fallback (#437)
+- **usage** Externe Antigravity-ACP-Quellen unter einem einzigen Schalter gebündelt: automatische Erkennung lokaler Clients (T3 Code, Orca, Zed, OpenCode usw., inkl. Prozesserkennung und einklappbarem benutzerdefiniertem Ordner), Einzelauswahl je Quelle und Offline-Auslesen der lokalen Anmelde-E-Mail für die Kontokontingent-Zuordnung
+
+**Fehlerbehebungen und Feinschliff**
+- **ui** Zusätzliche Nutzungsquellen auf 3 überschneidungsfreie Schalter reduziert mit automatischer Migration alter T3-Code-/Orca-Einstellungen; redundante `sessionSearch`-Volltextsuche entfernt, da Antigravity 2.38.0 dies nun nativ per SQLite FTS5 abdeckt
+
 ### v2.20.0-beta.20
 
 **Neue Funktionen**

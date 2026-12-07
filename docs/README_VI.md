@@ -316,6 +316,15 @@ Các tiện ích dưới đây do tác giả cộng đồng duy trì và phát h
 
 ## Lịch sử phiên bản
 
+### v2.20.0-beta.21
+
+**Tính năng mới**
+- **subagents** Tích hợp sẵn cơ chế tự động đánh thức gốc không cần thăm dò qua kênh tin nhắn chính thức của Antigravity khi subagent nền hoàn tất, kèm xác thực chủ sở hữu `PreToolUse`, gom lô `external_wait_workers`, chống trùng lặp khi đóng và dự phòng tự động (#437)
+- **usage** Hợp nhất nguồn Antigravity ACP ngoài vào một công tắc duy nhất tự động phát hiện ứng dụng cục bộ (T3 Code, Orca, Zed, OpenCode, v.v., kèm quét tiến trình và thư mục tùy chỉnh thu gọn), hỗ trợ bật tắt từng nguồn và đọc email đăng nhập ngoại tuyến để tính vào hạn mức từng tài khoản Google
+
+**Sửa lỗi và cải thiện**
+- **ui** Tinh gọn mục nguồn bổ sung còn 3 công tắc tách biệt kèm tự động chuyển đổi cấu hình T3 Code / Orca cũ, đồng thời gỡ bỏ tính năng tìm kiếm `sessionSearch` trùng lặp đã có sẵn trong Antigravity 2.38.0
+
 ### v2.20.0-beta.20
 
 **Tính năng mới**

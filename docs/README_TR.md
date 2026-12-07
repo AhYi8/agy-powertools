@@ -316,6 +316,15 @@ Aşağıdaki uzantılar topluluk yazarları tarafından bağımsız olarak geli�
 
 ## Sürüm Notları
 
+### v2.20.0-beta.21
+
+**Yeni Özellikler**
+- **subagents** Arka plandaki harici alt ajanlar bittiğinde Antigravity resmi mesaj kanalıyla periyodik sorgulama olmadan ana sohbeti uyandıran yerleşik yerel uyandırma eklendi; `PreToolUse` sahip doğrulaması, `external_wait_workers` toplu bekleme, mükerrer/kapanış bastırma ve otomatik yedekleme desteklenir (#437)
+- **usage** Harici Antigravity ACP kaynakları tek bir anahtar altında birleştirildi; yerel istemcileri (T3 Code, Orca, Zed, OpenCode vb., süreç taraması ve daraltılabilir özel dizinle) otomatik algılar, kaynak bazlı seçim sunar ve yerel oturum e-postasını çevrimdışı okuyarak Google hesap kotasına dahil eder
+
+**Düzeltmeler ve İyileştirmeler**
+- **ui** Ek kullanım kaynakları 3 ayrı anahtara sadeleştirildi ve eski T3 Code / Orca ayarları otomatik taşındı; Antigravity 2.38.0 yerel SQLite FTS5 aramasıyla örtüşen `sessionSearch` özelliği kaldırıldı
+
 ### v2.20.0-beta.20
 
 **Yeni Özellikler**

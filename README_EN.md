@@ -316,6 +316,15 @@ The extensions below are maintained and published independently by community aut
 
 ## Changelog
 
+### v2.20.0-beta.21
+
+**Features**
+- **subagents** Built-in zero-polling native reactive wakeup via Antigravity official messaging when background workers finish, with `PreToolUse` authentic owner binding, `external_wait_workers` multi-worker batch aggregation, anti-duplicate and shutdown suppression, and automatic fallback where unsupported (#437)
+- **usage** Consolidated external Antigravity ACP sources under one unified toggle that auto-discovers local clients (T3 Code, Orca, Zed, OpenCode, etc., plus running process discovery and collapsible custom directories), supports per-source checkboxes, and reads local login emails offline to attribute usage to each Google account quota and multi-device sync
+
+**Fixes & Polish**
+- **ui** Streamlined **Merge extra usage sources** into 3 mutually exclusive switches with automatic migration from legacy T3 Code / Orca settings, and removed the redundant `sessionSearch` full-text search feature now covered natively by Antigravity 2.38.0 SQLite FTS5 search
+
 ### v2.20.0-beta.20
 
 **Features**

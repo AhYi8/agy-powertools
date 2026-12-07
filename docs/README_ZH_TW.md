@@ -316,6 +316,15 @@ sh ./install.sh
 
 ## 更新日誌
 
+### v2.20.0-beta.21
+
+**新功能**
+- **subagents** 接入 Antigravity 官方訊息通道原生自動喚醒（預設內建，零輪詢），新增 `PreToolUse` 宿主歸屬驗證、`external_wait_workers` 多 worker 批次彙總等待、防重複推送與關停抑制，不支援的環境自動平滑回退（#437）
+- **usage** 外部 Antigravity ACP 接入升級為統一總開關，自動發現本機 T3 Code、Orca、Zed、OpenCode 等用戶端（含程序偵測與折疊式自訂目錄），支援按來源單獨勾選，並唯讀解析本機登入電子郵件自動計入對應 Google 帳號額度與跨裝置用量同步
+
+**問題修復與最佳化**
+- **ui** 精簡「合併統計其他來源用量」為 3 個互斥開關並自動遷移舊版 T3 Code / Orca 設定；徹底移除已由 Antigravity 2.38.0 原生 SQLite FTS5 全文搜尋覆蓋的重複搜尋功能
+
 ### v2.20.0-beta.20
 
 **新功能**
