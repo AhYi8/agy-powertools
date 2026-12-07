@@ -13,6 +13,7 @@ import {
   exportSettingsPayload,
   sanitizeImportedSettings
 } from '../lib/settings.mjs';
+import { clearAcpDiscoveryCaches } from '../lib/acp-discovery.mjs';
 import {
   flushPendingAnalyticsWrites,
   resolveUsageDataDirs,
@@ -20,6 +21,7 @@ import {
 } from '../lib/analytics.mjs';
 import { decodeWorkspaceDetails, decodeWorkspaceMetadata } from '../lib/database.mjs';
 import { normalizeUsageSource, summarizeProjects, summarizeRequests } from '../lib/dashboard.mjs';
+import { createQuotaTracker } from '../lib/quota.mjs';
 import { buildPeerSnapshot, createUsageSyncCoordinator, preparePeerRequests, sanitizePeerRequest } from '../lib/usage-sync.mjs';
 import { toZhTw } from '../lib/zh-tw.mjs';
 
@@ -347,21 +349,29 @@ test('Orca ACP discovery honors OS-standard paths and ORCA_ANTIGRAVITY_DATA_DIR,
     sec: sec + 15
   });
 
-  // Sensitive auth/settings files in Orca ACP dir must never be read.
+  // Sensitive settings/profile/oauth files in Orca ACP dir must never be read;
+  // acp_token.json without an email falls back safely to unattributedExternal without leaking secrets.
   writeFileSync(join(orcaDir, 'acp_token.json'), JSON.stringify({ token: 'secret-acp' }));
   writeFileSync(join(orcaDir, 'settings.json'), JSON.stringify({ email: 'secret-orca@example.com' }));
+  writeFileSync(join(orcaDir, 'profile.json'), JSON.stringify({ email: 'profile-orca@example.com' }));
+  writeFileSync(join(orcaDir, 'oauth.json'), JSON.stringify({ email: 'oauth-orca@example.com' }));
 
-  const credReads = [];
+  const forbiddenReads = [];
+  const tokenReads = [];
   const origReadFile = fs.readFileSync;
   const readMock = t.mock.method(fs, 'readFileSync', (p, ...rest) => {
     const normalized = String(p || '').replace(/\\/g, '/').toLowerCase();
-    if (normalized.includes('acp_token') || normalized.endsWith('/antigravity-acp/settings.json')) {
-      credReads.push(String(p));
+    if (normalized.endsWith('/antigravity-acp/settings.json') || normalized.endsWith('/profile.json') || normalized.endsWith('/oauth.json')) {
+      forbiddenReads.push(String(p));
+    }
+    if (normalized.endsWith('/acp_token.json') || normalized.endsWith('/antigravity-oauth-token')) {
+      tokenReads.push(String(p));
     }
     return origReadFile(p, ...rest);
   });
   syncBuiltinESMExports();
   try {
+    clearAcpDiscoveryCaches();
     // Empty ORCA_ANTIGRAVITY_DATA_DIR disables Orca discovery even when includeOrcaAcp is true.
     assert.deepEqual(
       resolveUsageDataDirs(primary, { includeCli: false, includeOrcaAcp: true, env: { ORCA_ANTIGRAVITY_DATA_DIR: '' } }),
@@ -371,8 +381,16 @@ test('Orca ACP discovery honors OS-standard paths and ORCA_ANTIGRAVITY_DATA_DIR,
     const discovered = resolveUsageDataDirs(primary, { includeCli: true, includeOrcaAcp: true, env: {} });
     assert.deepEqual(discovered, [primary, cliDir, orcaDir]);
 
+    // When readExternalAcpEmail is false, even acp_token.json is never read.
+    tokenReads.length = 0;
+    const noEmailDash = usageDashboard(primary, { includeCli: true, includeOrcaAcp: true, readExternalAcpEmail: false, env: {}, force: true });
+    assert.equal(forbiddenReads.length, 0);
+    assert.equal(tokenReads.length, 0);
+    assert.equal(noEmailDash.requests.filter(r => r.source === 'orca').every(r => r.unattributedExternal === true && r.accountEmail === undefined), true);
+
     const dash = usageDashboard(primary, { includeCli: true, includeOrcaAcp: true, env: {}, force: true });
-    assert.equal(credReads.length, 0);
+    assert.equal(forbiddenReads.length, 0);
+    assert.equal(JSON.stringify(dash).includes('secret-acp'), false);
     assert.equal(existsSync(join(orcaDir, 'plugin_data')), false, 'Must never write plugin_data inside Orca ACP dir');
 
     const orcaEvents = dash.requests.filter(r => r.source === 'orca');
@@ -408,6 +426,88 @@ test('Orca ACP discovery honors OS-standard paths and ORCA_ANTIGRAVITY_DATA_DIR,
     // Turning includeOrcaAcp off hides orphaned Orca external archives cleanly.
     const disabled = usageDashboard(primary, { includeCli: false, includeOrcaAcp: false, env: {}, force: true });
     assert.equal(disabled.requests.some(r => r.source === 'orca'), false);
+  } finally {
+    clearAcpDiscoveryCaches();
+    readMock.mock.restore();
+    syncBuiltinESMExports();
+  }
+});
+
+test('Orca ACP attributes local id_token_email into matching account quota without leaking secrets or reading forbidden files', async t => {
+  const root = mkdtempSync(join(tmpdir(), 'agy-orca-email-quota-'));
+  t.after(async () => {
+    clearAcpDiscoveryCaches();
+    await flushPendingAnalyticsWrites({ timeoutMs: 0 });
+    rmSync(root, { recursive: true, force: true });
+  });
+  const primary = join(root, '.gemini', 'antigravity');
+  const orcaDir = join(root, 'orca-custom', 'antigravity-acp');
+  const nowMs = Date.now();
+  const sec = Math.floor(nowMs / 1000) - 90;
+
+  writeSyntheticConversationDb(primary, 'conv-app', { requestId: 'req-app', model: 'Gemini 4 Neon', inTok: 1000000, outTok: 50000, sec });
+  writeSyntheticConversationDb(orcaDir, 'conv-orca-1', { requestId: 'req-orca-1', model: 'Gemini 4 Neon', inTok: 500000, outTok: 25000, sec: sec + 5 });
+  writeSyntheticConversationDb(orcaDir, 'conv-orca-2', { requestId: 'req-orca-2', model: 'Gemini 4 Neon', inTok: 500000, outTok: 25000, sec: sec + 10 });
+
+  writeFileSync(join(orcaDir, 'acp_token.json'), JSON.stringify({
+    id_token_email: 'OrcaUser@Example.com',
+    access_token: 'ya29.SECRET-ORCA-ACCESS',
+    refresh_token: '1//SECRET-ORCA-REFRESH'
+  }));
+  writeFileSync(join(orcaDir, 'settings.json'), JSON.stringify({ email: 'wrong-settings@example.com' }));
+  writeFileSync(join(orcaDir, 'profile.json'), JSON.stringify({ email: 'wrong-profile@example.com' }));
+  writeFileSync(join(orcaDir, 'oauth.json'), JSON.stringify({ email: 'wrong-oauth@example.com' }));
+
+  const forbiddenReads = [];
+  const origReadFile = fs.readFileSync;
+  const readMock = t.mock.method(fs, 'readFileSync', (p, ...rest) => {
+    const normalized = String(p || '').replace(/\\/g, '/').toLowerCase();
+    if (normalized.endsWith('/settings.json') || normalized.endsWith('/profile.json') || normalized.endsWith('/oauth.json')) {
+      forbiddenReads.push(String(p));
+    }
+    return origReadFile(p, ...rest);
+  });
+  syncBuiltinESMExports();
+  try {
+    clearAcpDiscoveryCaches();
+    const dash = usageDashboard(primary, {
+      includeCli: false,
+      includeOrcaAcp: true,
+      env: { ORCA_ANTIGRAVITY_DATA_DIR: orcaDir },
+      force: true
+    });
+    assert.deepEqual(forbiddenReads, []);
+    const serialized = JSON.stringify(dash);
+    assert.equal(serialized.includes('SECRET-ORCA-ACCESS'), false);
+    assert.equal(serialized.includes('SECRET-ORCA-REFRESH'), false);
+
+    const orcaEvents = dash.requests.filter(r => r.source === 'orca');
+    assert.equal(orcaEvents.length, 2);
+    for (const evt of orcaEvents) {
+      assert.equal(evt.accountEmail, 'orcauser@example.com');
+      assert.equal(evt.unattributedExternal, undefined);
+    }
+
+    const rates = [{ model: 'gemini-4-neon', input: 2, output: 12, cache: 0.2 }];
+    const groups = [{ displayName: 'Gemini', buckets: [{ bucketId: 'gemini-5h', remainingFraction: 0.9, resetTimeMs: nowMs + 4 * 3600_000 }] }];
+
+    const matchTracker = createQuotaTracker(join(root, 'quota-orca-match'));
+    const matchEst = matchTracker.observe(groups, dash.requests, rates, nowMs, 'orcauser@example.com', { includeCli: false, includeOrcaAcp: true });
+    assert.equal(matchEst.estimates[0].observedRequests, 3);
+
+    const otherTracker = createQuotaTracker(join(root, 'quota-orca-other'));
+    const otherEst = otherTracker.observe(groups, dash.requests, rates, nowMs, 'other@example.com', { includeCli: false, includeOrcaAcp: true });
+    assert.equal(otherEst.estimates[0].observedRequests, 1);
+
+    const prepared = preparePeerRequests(dash.requests, {
+      deviceId: 'peer-1',
+      deviceName: 'Peer Box',
+      fallbackEmail: 'desktop@example.com',
+      now: nowMs
+    });
+    const syncedOrca = prepared.find(r => r.id === 'req-orca-1');
+    assert.equal(syncedOrca?.accountEmail, 'orcauser@example.com');
+    assert.equal(syncedOrca?.unattributedExternal, undefined);
   } finally {
     readMock.mock.restore();
     syncBuiltinESMExports();
@@ -483,7 +583,7 @@ test('Settings extraUsageSources includes Orca ACP toggle and EventTable renders
   ui.find(groupPanel, 'agy-setting-includeOrcaAcp').props.onCheckedChange(true);
   assert.equal(ui.currentOpts.includeOrcaAcp, true);
   tree = ui.renderSettings();
-  assert.match(ui.textOf(ui.find(tree, 'agy-setting-row-extraUsageSources')), /2 \/ 4/);
+  assert.match(ui.textOf(ui.find(tree, 'agy-setting-row-extraUsageSources')), /2 \/ 5/);
 
   const searchInput = ui.find(tree, 'agy-settings-search');
   searchInput.props.onChange({ target: { value: 'Orca' } });
