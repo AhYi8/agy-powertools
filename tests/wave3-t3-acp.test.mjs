@@ -108,7 +108,6 @@ function createPanelsContext({ dashboard, settings = {}, language = 'zh-CN', lis
     extraAcpDirs: [],
     disabledAcpSourceIds: [],
     externalSubagents: false,
-    externalNativeWakeup: true,
     composerGitBar: false,
     multiAccount: false,
     ...settings
@@ -557,24 +556,34 @@ test('Settings unified extraUsageSources group and EventTable T3 pill/filter wor
   assert.ok(groupPanel, 'Unified extraUsageSources panel must render under features');
   const groupText = ui.textOf(groupHead) + ' ' + ui.textOf(groupPanel);
   assert.match(groupText, /合并统计其他来源用量/);
-  assert.match(groupText, /1 \/ 5/);
+  assert.match(groupText, /1 \/ 3/);
   assert.equal(/[\u00b7\u2022\u2027\u30fb]/.test(groupText), false);
 
-  // All five sub-switches live inside the unified group and preserve legacy testids.
+  // Only three mutually exclusive switches live inside the unified group (no duplicate T3/Orca switches).
   assert.ok(ui.find(groupPanel, 'agy-setting-row-includeCliUsage'));
   assert.ok(ui.find(groupPanel, 'agy-setting-row-includeSafetyMonitor'));
   assert.ok(ui.find(groupPanel, 'agy-setting-row-includeExternalAcp'));
-  assert.ok(ui.find(groupPanel, 'agy-setting-row-includeT3Acp'));
-  assert.ok(ui.find(groupPanel, 'agy-setting-row-includeOrcaAcp'));
+  assert.equal(ui.find(groupPanel, 'agy-setting-row-includeT3Acp'), null);
+  assert.equal(ui.find(groupPanel, 'agy-setting-row-includeOrcaAcp'), null);
 
-  ui.find(groupPanel, 'agy-setting-includeT3Acp').props.onCheckedChange(true);
-  assert.equal(ui.currentOpts.includeT3Acp, true);
+  ui.find(groupPanel, 'agy-setting-includeExternalAcp').props.onCheckedChange(true);
+  assert.equal(ui.currentOpts.includeExternalAcp, true);
   tree = ui.renderSettings();
-  assert.match(ui.textOf(ui.find(tree, 'agy-setting-row-extraUsageSources')), /2 \/ 5/);
+  assert.match(ui.textOf(ui.find(tree, 'agy-setting-row-extraUsageSources')), /2 \/ 3/);
 
-  // Settings search must match T3 Code ACP as well as group title and legacy sources.
+  // Turning off the single External ACP switch also clears legacy includeT3Acp/includeOrcaAcp flags.
+  ui.currentOpts.includeT3Acp = true;
+  ui.currentOpts.includeOrcaAcp = true;
+  ui.find(tree, 'agy-setting-includeExternalAcp').props.onCheckedChange(false);
+  assert.equal(ui.currentOpts.includeExternalAcp, false);
+  assert.equal(ui.currentOpts.includeT3Acp, false);
+  assert.equal(ui.currentOpts.includeOrcaAcp, false);
+  tree = ui.renderSettings();
+  assert.match(ui.textOf(ui.find(tree, 'agy-setting-row-extraUsageSources')), /1 \/ 3/);
+
+  // Settings search must match T3 Code, Orca, group title, and legacy sources.
   const searchInput = ui.find(tree, 'agy-settings-search');
-  for (const query of ['T3 Code', '合并统计其他来源用量', '检查模型消耗', 'Antigravity CLI']) {
+  for (const query of ['T3 Code', 'Orca', '合并统计其他来源用量', '检查模型消耗', 'Antigravity CLI']) {
     searchInput.props.onChange({ target: { value: query } });
     const filtered = ui.renderSettings();
     assert.ok(ui.find(filtered, 'agy-setting-row-extraUsageSources'), `Search "${query}" must reveal extraUsageSources group`);
@@ -622,7 +631,7 @@ test('Settings unified extraUsageSources group and EventTable T3 pill/filter wor
   assert.equal(safetyUi.textOf(safetyPills[0]).trim(), '权限审核');
 });
 
-test('Settings ExternalAcpSourcesManager, EventTable acp badge, and ExternalSubagents externalNativeWakeup toggle work cleanly', async () => {
+test('Settings ExternalAcpSourcesManager, EventTable acp badge, and ExternalSubagents without redundant native wakeup toggle work cleanly', async () => {
   const now = Date.now();
   const listCalls = [];
   const discovered = [
@@ -630,7 +639,7 @@ test('Settings ExternalAcpSourcesManager, EventTable acp badge, and ExternalSuba
     { id: 'acp-222222222222', dataDir: '/srv/zed/acp', source: 'acp', label: 'Zed', origin: 'process', accountEmail: '', enabled: true }
   ];
   const ui = createPanelsContext({
-    settings: { includeExternalAcp: true, accountPrivacyMode: true, externalSubagents: true, externalNativeWakeup: true },
+    settings: { includeExternalAcp: true, accountPrivacyMode: true, externalSubagents: true },
     dashboard: {
       requests: [
         { id: 'r-app', conversationId: 'c1', source: 'app', timestampMs: now - 30_000, model: 'Gemini 4 Neon', inputTokens: 100, cacheReadTokens: 0, outputTokens: 20, status: 'success', retryErrors: [] },
@@ -643,7 +652,7 @@ test('Settings ExternalAcpSourcesManager, EventTable acp badge, and ExternalSuba
     }
   });
 
-  // 1. Features tab -> ExternalAcpSourcesManager loads sources on refresh, masks email under accountPrivacyMode, toggles source, adds/removes custom dir
+  // 1. Features tab -> ExternalAcpSourcesManager loads sources on refresh, masks email under accountPrivacyMode, toggles source, opens collapsible custom dir input & adds/removes
   let tree = ui.renderSettings();
   ui.find(tree, 'agy-settings-cat-features').props.onClick();
   tree = ui.renderSettings();
@@ -665,13 +674,17 @@ test('Settings ExternalAcpSourcesManager, EventTable acp badge, and ExternalSuba
   ui.find(tree, 'agy-acp-source-toggle-acp-111111111111').props.onChange();
   assert.deepEqual([...ui.currentOpts.disabledAcpSourceIds], ['acp-111111111111']);
 
-  // Add & remove custom directory
+  // Collapsible custom directory input stays hidden until "+ Custom directory" is clicked
+  tree = ui.renderSettings();
+  assert.equal(ui.find(tree, 'agy-acp-custom-dir-input'), null);
+  ui.find(tree, 'agy-acp-custom-dir-toggle').props.onClick();
   tree = ui.renderSettings();
   ui.find(tree, 'agy-acp-custom-dir-input').props.onChange({ target: { value: '/custom/opencode/acp' } });
   tree = ui.renderSettings();
   ui.find(tree, 'agy-acp-custom-dir-add').props.onClick();
   assert.deepEqual([...ui.currentOpts.extraAcpDirs], ['/custom/opencode/acp']);
   tree = ui.renderSettings();
+  assert.equal(ui.find(tree, 'agy-acp-custom-dir-input'), null, 'Custom directory bar should collapse after adding');
   ui.find(tree, 'agy-acp-custom-dir-remove-0').props.onClick();
   assert.deepEqual([...ui.currentOpts.extraAcpDirs], []);
 
@@ -683,13 +696,9 @@ test('Settings ExternalAcpSourcesManager, EventTable acp badge, and ExternalSuba
   assert.equal(ui.textOf(ui.find(eventsTree, 'agy-source-filter-acp')).trim(), '外部 ACP');
   assert.equal(/[\u00b7\u2022\u2027\u30fb]/.test(ui.textOf(eventsTree)), false);
 
-  // 3. Advanced tab -> ExternalSubagentsSection exposes externalNativeWakeup toggle
+  // 3. Advanced tab -> ExternalSubagentsSection keeps native auto-wakeup built-in without exposing a redundant UI switch
   tree = ui.renderSettings();
   ui.find(tree, 'agy-settings-cat-beta').props.onClick();
   tree = ui.renderSettings();
-  const wakeSwitch = ui.find(tree, 'agy-setting-externalNativeWakeup');
-  assert.ok(wakeSwitch, 'externalNativeWakeup switch must render inside ExternalSubagentsSection');
-  assert.equal(wakeSwitch.props.checked, true);
-  wakeSwitch.props.onCheckedChange(false);
-  assert.equal(ui.currentOpts.externalNativeWakeup, false);
+  assert.equal(ui.find(tree, 'agy-setting-externalNativeWakeup'), null, 'externalNativeWakeup should stay built-in with no redundant Settings switch');
 });

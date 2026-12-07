@@ -3755,7 +3755,7 @@ test('TreeWalker rejects Powertools roots nested inside outer portal wrappers wh
   ctx.__agyLocalization.dispose();
 });
 
-test('External ACP discovery and native auto-wakeup UI strings localize across all 13 languages without forbidden dots', () => {
+test('External ACP discovery UI strings localize across all 13 languages without forbidden dots', () => {
   const source = readFileSync('lib/native-i18n.js', 'utf8');
   const doc = { nodeType: 9, createTreeWalker: () => ({ nextNode: () => null }), querySelectorAll: () => [] };
   const ctx = vm.createContext({
@@ -3769,20 +3769,21 @@ test('External ACP discovery and native auto-wakeup UI strings localize across a
   const forbiddenDot = /[\u00b7\u2022\u2027\u30fb]/u;
   const pairs = [
     ['外部 ACP', 'External ACP'],
-    ['合并统计全部外部 Antigravity ACP 用量', 'Merge all external Antigravity ACP usage'],
+    ['合并统计外部 Antigravity ACP 用量', 'Merge external Antigravity ACP usage'],
+    [
+      '默认关闭。自动发现本机 T3 Code、Orca、Zed、OpenCode 等外部 Antigravity ACP 客户端，只读读取本地登录邮箱自动计入对应账号额度。',
+      'Off by default. Auto-discovers local Antigravity ACP clients (T3 Code, Orca, Zed, OpenCode, etc.) and reads local login email offline to include them in each account quota calculation.'
+    ],
     ['已发现的外部 ACP 来源', 'Discovered external ACP sources'],
+    ['自定义目录', 'Custom directory'],
     ['刷新发现', 'Refresh discovery'],
     ['正在扫描外部 ACP 客户端…', 'Scanning external ACP clients…'],
     ['暂未发现外部 ACP 数据目录。', 'No external ACP directories discovered yet.'],
     ['未识别账号', 'Unattributed'],
     ['自定义 ACP 数据目录路径（可选）', 'Custom ACP data directory path (optional)'],
     ['添加', 'Add'],
-    ['移除目录', 'Remove directory'],
-    ['完成后原生自动唤醒主会话', 'Native auto-wakeup on completion'],
-    [
-      '默认开启。后台子智能体完成后通过 Antigravity 官方消息通道自动唤醒主会话，无需每隔 2 分钟轮询；不支持的环境自动回退为定时/批次等待。',
-      'On by default. Wakes the parent conversation via Antigravity official messaging when background workers finish, avoiding periodic polling; falls back cleanly where unsupported.'
-    ]
+    ['取消', 'Cancel'],
+    ['移除目录', 'Remove directory']
   ];
   for (const [zh, en] of pairs) {
     const tw = toZhTw(zh);

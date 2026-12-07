@@ -80,7 +80,7 @@ function createMockCdpClient({ origin, sshKind = '', sshHost = '', title = 'Anti
   };
 }
 
-test('local subagent polling caches a full batch by file stamp and sessions.search returns resolved results', async t => {
+test('local subagent polling caches a full batch by file stamp', async t => {
   const dir = mkdtempSync(join(tmpdir(), 'agy-host-search-stats-'));
   const previousAppDataDir = process.env.ANTIGRAVITY_APP_DATA_DIR;
   process.env.ANTIGRAVITY_APP_DATA_DIR = dir;
@@ -131,11 +131,6 @@ test('local subagent polling caches a full batch by file stamp and sessions.sear
   const updated = await mock.rpc(3, request);
   assert.equal(updated.items['sub-0'].telemetry.stepCount, 2);
   assert.deepEqual(parseSessionData.mock.calls.slice(64).map(call => call.arguments[0]), ['sub-0', 'sub-1']);
-
-  const search = await mock.rpc(4, { method: 'sessions.search', query: '"hello"', conversationIds: ['sub-0'] });
-  assert.equal(search.scannedConversations, 1);
-  assert.equal(search.results[0].conversationId, 'sub-0');
-  assert.equal(search.results[0].turnNumber, 1);
 });
 
 test('nativeSource parses cleanly with vm.Script, exports project dashboard helpers, and inlines auto-allow helpers', () => {

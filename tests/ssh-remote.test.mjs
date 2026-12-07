@@ -217,11 +217,10 @@ test('createRemoteTelemetryBridge runs in-memory worker over child stdio, tolera
   });
 
   try {
-    const [remoteState, remoteSubagents, remoteDash, remoteSearch] = await Promise.all([
+    const [remoteState, remoteSubagents, remoteDash] = await Promise.all([
       bridge.state('homelab', { conversationId: 'conv-main' }),
       bridge.subagents('homelab', { conversationIds: ['sub-1', 'missing-sub'] }),
-      bridge.dashboard('homelab', { force: true }),
-      bridge.search('homelab', { query: 'homelab', excludeIds: ['sub-1'] })
+      bridge.dashboard('homelab', { force: true })
     ]);
 
     assert.equal(spawnCalls.length, 1);
@@ -250,8 +249,6 @@ test('createRemoteTelemetryBridge runs in-memory worker over child stdio, tolera
     }
     assert.equal(remoteSubagents.sessions['missing-sub'].conversationId, '');
     assert.equal(remoteDash.totalRequests, 2);
-    assert.equal(remoteSearch.results.length, 1);
-    assert.equal(remoteSearch.results[0].conversationId, 'conv-main');
 
     const stateParams = { conversationId: 'conv-main', knownRev: remoteState.rev };
     assert.deepEqual(await bridge.state('homelab', stateParams), { unchanged: true, rev: remoteState.rev });
@@ -307,10 +304,7 @@ test('createRemoteTelemetryBridge runs in-memory worker over child stdio, tolera
     }
   });
   try {
-    const [mergedDash, appOnlySearch] = await Promise.all([
-      cliBridge.dashboard('homelab', { force: true }),
-      cliBridge.search('homelab', { query: 'prompt' })
-    ]);
+    const mergedDash = await cliBridge.dashboard('homelab', { force: true });
     assert.equal(mergedDash.totalRequests, 2);
     assert.deepEqual(Object.fromEntries(mergedDash.requests.map(r => [r.conversationId, r.source])), {
       'remote-app-conv': 'app',
@@ -319,8 +313,6 @@ test('createRemoteTelemetryBridge runs in-memory worker over child stdio, tolera
     const desktopOnly = await cliBridge.dashboard('homelab', { includeCli: false });
     assert.deepEqual(desktopOnly.requests.map(r => [r.conversationId, r.source]), [['remote-app-conv', 'app']]);
     assert.equal((await cliBridge.dashboard('homelab')).totalRequests, 2);
-    assert.equal(appOnlySearch.results.length, 1);
-    assert.equal(appOnlySearch.results[0].conversationId, 'remote-app-conv');
   } finally {
     await cliBridge.close();
   }

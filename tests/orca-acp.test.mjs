@@ -565,7 +565,7 @@ test('usage-sync preserves Orca external attribution and filters by includeOrcaA
   });
 });
 
-test('Settings extraUsageSources includes Orca ACP toggle and EventTable renders Orca pill cleanly without middle dots', () => {
+test('Settings extraUsageSources consolidates Orca into External ACP toggle and EventTable renders Orca pill cleanly without middle dots', () => {
   const now = Date.now();
   const dashboard = {
     requests: [
@@ -579,11 +579,12 @@ test('Settings extraUsageSources includes Orca ACP toggle and EventTable renders
   tree = ui.renderSettings();
 
   const groupPanel = ui.find(tree, 'agy-extra-usage-sources-panel');
-  assert.ok(ui.find(groupPanel, 'agy-setting-row-includeOrcaAcp'));
-  ui.find(groupPanel, 'agy-setting-includeOrcaAcp').props.onCheckedChange(true);
-  assert.equal(ui.currentOpts.includeOrcaAcp, true);
+  assert.equal(ui.find(groupPanel, 'agy-setting-row-includeOrcaAcp'), null, 'Redundant per-client Orca toggle must be consolidated into includeExternalAcp');
+  assert.ok(ui.find(groupPanel, 'agy-setting-row-includeExternalAcp'));
+  ui.find(groupPanel, 'agy-setting-includeExternalAcp').props.onCheckedChange(true);
+  assert.equal(ui.currentOpts.includeExternalAcp, true);
   tree = ui.renderSettings();
-  assert.match(ui.textOf(ui.find(tree, 'agy-setting-row-extraUsageSources')), /2 \/ 5/);
+  assert.match(ui.textOf(ui.find(tree, 'agy-setting-row-extraUsageSources')), /2 \/ 3/);
 
   const searchInput = ui.find(tree, 'agy-settings-search');
   searchInput.props.onChange({ target: { value: 'Orca' } });
