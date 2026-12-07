@@ -21,22 +21,23 @@ Use this skill to delegate local-codebase subtasks or second-opinion reviews dir
 Call these 3 tools directly with `call_mcp_tool`:
 
 1. `external_list_workers`
-   - Checks whether external subagents are enabled (`enabled: true/false`), inspects the user's configured default target and permission ceiling, reports local OpenAI Codex availability plus its dynamic `codex.models` catalog (with exact case-sensitive slugs and per-model `supportedReasoningEfforts`), reports local Claude Code availability on demand (`includeClaudeCatalog: true` or when a `claude::*` target is configured), lists Direct-API providers, and returns live `activeWorkers` (marked with `stillRunning: true`) and `recentWorkers` (with context window occupancy and output speed telemetry).
+   - Checks whether external subagents are enabled (`enabled: true/false`), inspects the user's configured default target, effort, model-override lock (`configured.allowModelOverride`), and permission ceiling, reports local OpenAI Codex availability plus its dynamic `codex.models` catalog (with exact case-sensitive slugs and per-model `supportedReasoningEfforts`), reports local Claude Code availability on demand (`includeClaudeCatalog: true` or when a `claude::*` target is configured), lists Direct-API providers, and returns live `activeWorkers` (marked with `stillRunning: true`) and `recentWorkers` (with context window occupancy and output speed telemetry).
    - Optional arguments: `includeClaudeCatalog` (probes local Claude Code CLI on demand), `forceClaudeCatalog`, `forceCodexCatalog`, or `forceCatalog` (force-refreshes both local catalogs).
 2. `external_ask`
    - Fast single-turn question, architecture check, or second-opinion request across Direct-API, local Codex, or local Claude Code targets.
-   - Arguments: `prompt` (required), plus optional `target`, `systemPrompt`, `reasoningEffort`, `serviceTier` (Codex only), `images` (Codex only), `ephemeral` (Codex `--ephemeral` or Claude `--no-session-persistence`), `timeoutMs`.
+   - Arguments: `prompt` (required), plus optional `target`, `systemPrompt`, `reasoningEffort`, `serviceTier` (Codex only), `images` (Codex only), `ephemeral` (Codex `--ephemeral` or Claude `--no-session-persistence`), `timeoutMs`. Omit `target` and `reasoningEffort` by default so the user's configured Settings target and effort are used.
 3. `external_worker_run`
    - Full autonomous workspace subagent with background execution, live session persistence, diff tracking, and context window / tok/s telemetry.
    - Always pass `prompt` and the absolute project `cwd` when starting a worker or following up on a finished session. For `waitOnly: true`, pass the `sessionId` and omit `prompt` and `cwd`.
-   - Optional arguments include `target`, `sessionId`, `role`, `permission`, `reasoningEffort`, `serviceTier` (Codex only), `images` (Codex only), `ephemeral` (disables native CLI persistence and resume; for Claude Code also omits prompt, steps, and output body from local run records), `maxSteps`, `timeoutMs` (total background execution time), `idleTimeoutMs`, `waitMs` (per-call wait), and `async` (boolean, uses `waitMs: 0` unless a positive `waitMs` is supplied).
+   - Optional arguments include `target`, `sessionId`, `role`, `permission`, `reasoningEffort`, `serviceTier` (Codex only), `images` (Codex only), `ephemeral` (disables native CLI persistence and resume; for Claude Code also omits prompt, steps, and output body from local run records), `maxSteps`, `timeoutMs` (total background execution time), `idleTimeoutMs`, `waitMs` (per-call wait), and `async` (boolean, uses `waitMs: 0` unless a positive `waitMs` is supplied). Omit `target` and `reasoningEffort` by default so the user's configured Settings target and effort are respected.
 
 ## 3. Target Formats and Exact Model Slugs
 
+- **Omit `target` and `reasoningEffort` by default**: Always let `external_ask` and `external_worker_run` inherit the user's configured Settings target and effort unless the user explicitly asks to switch models or effort. Unless the user enables "Allow main chat to override model & effort" (`externalAllowModelOverride`) in Settings, configured target and effort values are locked and any differing `target` or `reasoningEffort` is clamped back to the user's configured Settings (`targetLocked: true` / `effortLocked: true`).
 - **Direct-API target**: `<providerId>::<model>` across the 4 Direct-API protocols (`openai`, `openai-responses`, `anthropic`, `gemini`). Supports `reasoningEffort` (`none`, `low`, `medium`, `high`, `xhigh`); omit it to use the user's configured `externalWorkerEffort` or the model default.
 - **Native OpenAI Codex targets**:
   - `codex::default` uses the user's local Codex CLI/Desktop default model from `~/.codex/config.toml`.
-  - `codex::<exact_slug>` targets a specific Codex model. Always preserve the **exact case-sensitive slug** returned by `external_list_workers` (for example `codex::cpa/gpt-6.2-astra` or `codex::cpa/GPT-6.2-Astra`); never lowercase or rewrite model IDs.
+  - `codex::<exact_slug>` targets a specific Codex model. Always preserve the **exact case-sensitive slug** returned by `external_list_workers` (for example `codex::example/model-name` or `codex::example/Model-Name`); never lowercase or rewrite model IDs.
   - Pass `reasoningEffort` only with an effort value listed in that model's `supportedReasoningEfforts` (for example `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`, `ultra`). Omit it to use the user's configured `externalWorkerEffort` / `externalCodexEffort` or the model default.
   - Pass `serviceTier` when overriding the Codex speed tier (for example `default`, `priority`, `fast`, `flex`, `ultrafast`). Omit it to use the user's configured `externalCodexServiceTier` or `~/.codex/config.toml`.
 - **Native Claude Code CLI targets**:
@@ -48,7 +49,7 @@ Call these 3 tools directly with `call_mcp_tool`:
 
 ## 4. Long-Running Tasks and Non-Aborting Background Wait
 
-Antigravity enforces a hard 3-minute (`180s`) deadline per MCP tool call. To prevent long-running tasks (such as deep `GPT-6.2-Astra (high)` coding or refactoring runs) from being killed mid-work:
+Antigravity enforces a hard 3-minute (`180s`) deadline per MCP tool call. To prevent long-running tasks (such as deep high-effort coding or refactoring runs) from being killed mid-work:
 
 - **Decoupled background execution**. `external_worker_run` runs the worker in the background with a total execution ceiling (`timeoutMs`, default `1800000` = 30 min, up to `3600000` = 60 min). Codex checks stdout, stderr, and rollout activity with a 15 minute inactivity timeout; Claude Code defaults to 90 seconds. Use `idleTimeoutMs` to override it within the total timeout. Each MCP call waits up to `waitMs`, which defaults to `120000` and clamps positive values to `50..150000`. Use `waitMs: 0` to return immediately.
 - **Fast tasks (< `waitMs`)**: complete and return `{ ok: true, status: "completed", text, touchedFiles, ... }` in a single tool call with zero extra round trips.
@@ -58,7 +59,7 @@ Antigravity enforces a hard 3-minute (`180s`) deadline per MCP tool call. To pre
 
 ## 5. Parallel Tasks and Multi-Turn Follow-Ups
 
-- **Fresh task**: call `external_worker_run({ prompt, cwd, role, permission })` (omit `target` to use the user's configured default target).
+- **Fresh task**: call `external_worker_run({ prompt, cwd, role, permission })` (omit `target` and `reasoningEffort` to use the user's configured default target and effort).
 - **Parallel tasks**: launch each independent worker with `external_worker_run({ prompt, cwd, waitMs: 0 })`. You can use `async: true` in place of `waitMs: 0`. This lets workers run concurrently even when Antigravity dispatches MCP calls serially. Launch all workers first, then call `external_worker_run({ sessionId, waitOnly: true })` for each active session to collect its result.
 - **Follow-up on a finished session**: call `external_worker_run({ sessionId, prompt, cwd })` with a new prompt and the absolute workspace path. Direct-API replays persisted messages. Native Codex runs `codex exec resume` on the stored thread ID. Native Claude Code runs `claude --resume` on the stored session ID.
 

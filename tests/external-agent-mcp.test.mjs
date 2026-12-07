@@ -212,3 +212,99 @@ test('Issue #307: MCP tools expose and forward Codex images & ephemeral, block r
   assert.equal(apiImgPayload.ok, false);
   assert.equal(apiImgPayload.code, 'unsupported-images');
 });
+
+test('Issue #422: MCP server exposes lock guidance and enforces configured target and effort unless override is enabled', async t => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'agy-mcp-422-'));
+  const cwd = join(dataDir, 'ws');
+  mkdirSync(cwd, { recursive: true });
+  t.after(() => rmSync(dataDir, { recursive: true, force: true }));
+
+  const settingsPath = join(dataDir, 'settings.json');
+  writeFileSync(settingsPath, JSON.stringify({
+    enabled: true,
+    externalSubagents: true,
+    externalWorkerTarget: 'p1::model-configured',
+    externalWorkerEffort: 'high',
+    externalPermission: 'read-only'
+  }), 'utf8');
+
+  const seenCalls = [];
+  const providerStore = {
+    list: () => [{ id: 'p1', name: 'Direct', protocol: 'openai', baseUrl: 'https://api.example.com/v1', apiKey: 'sk-test', models: ['model-configured', 'model-other'] }],
+    resolveModel: ref => ({
+      ok: true,
+      provider: { id: 'p1', name: 'Direct', protocol: 'openai' },
+      protocol: 'openai',
+      baseUrl: 'https://api.example.com/v1',
+      apiKey: 'sk-test',
+      model: String(ref || '').split('::')[1]
+    }),
+    resolveModelAsync: async ref => providerStore.resolveModel(ref)
+  };
+  const service = createExternalAgentService({
+    dataDir,
+    providerStore,
+    listCodexModelsFn: async () => ({ available: false, path: '', defaultModel: '', models: [] }),
+    completeAgentTurnFn: async opts => {
+      seenCalls.push({ model: opts.model, reasoningEffort: opts.reasoningEffort });
+      return { ok: true, text: 'done', thinking: '', toolCalls: [], usage: { inputTokens: 10, outputTokens: 5 } };
+    }
+  });
+  const mcp = createExternalAgentMcpServer({ service, dataDir });
+
+  // Tool descriptions document lock and omit-by-default guidance
+  const listTool = mcp.tools.find(item => item.name === 'external_list_workers');
+  const askTool = mcp.tools.find(item => item.name === 'external_ask');
+  const runTool = mcp.tools.find(item => item.name === 'external_worker_run');
+  assert.match(listTool.description, /allowModelOverride/);
+  assert.match(askTool.description, /Omit target and reasoningEffort/i);
+  assert.match(runTool.description, /Omit target and reasoningEffort/i);
+  assert.match(askTool.inputSchema.properties.target.description, /locked/i);
+  assert.match(askTool.inputSchema.properties.reasoningEffort.description, /locked/i);
+  assert.match(runTool.inputSchema.properties.target.description, /locked/i);
+  assert.match(runTool.inputSchema.properties.reasoningEffort.description, /locked/i);
+
+  const listPayload = JSON.parse((await mcp.handleToolCall({ name: 'external_list_workers', arguments: {} })).content[0].text);
+  assert.equal(listPayload.configured.allowModelOverride, false);
+
+  const askPayload = JSON.parse((await mcp.handleToolCall({
+    name: 'external_ask',
+    arguments: { target: 'p1::model-other', reasoningEffort: 'low', prompt: 'Hello' }
+  })).content[0].text);
+  assert.equal(askPayload.ok, true);
+  assert.equal(askPayload.target, 'p1::model-configured');
+  assert.equal(askPayload.reasoningEffort, 'high');
+  assert.equal(askPayload.targetLocked, true);
+  assert.equal(askPayload.effortLocked, true);
+
+  const runPayload = JSON.parse((await mcp.handleToolCall({
+    name: 'external_worker_run',
+    arguments: { target: 'codex::other', reasoningEffort: 'low', prompt: 'Work', cwd }
+  })).content[0].text);
+  assert.equal(runPayload.ok, true);
+  assert.ok(runPayload.sessionId.startsWith('ext_'));
+  assert.equal(runPayload.target, 'p1::model-configured');
+  assert.equal(runPayload.reasoningEffort, 'high');
+  assert.equal(runPayload.targetLocked, true);
+  assert.equal(runPayload.effortLocked, true);
+
+  writeFileSync(settingsPath, JSON.stringify({
+    enabled: true,
+    externalSubagents: true,
+    externalWorkerTarget: 'p1::model-configured',
+    externalWorkerEffort: 'high',
+    externalAllowModelOverride: true,
+    externalPermission: 'read-only'
+  }), 'utf8');
+
+  const unlockedPayload = JSON.parse((await mcp.handleToolCall({
+    name: 'external_ask',
+    arguments: { target: 'p1::model-other', reasoningEffort: 'low', prompt: 'Hello override' }
+  })).content[0].text);
+  assert.equal(unlockedPayload.ok, true);
+  assert.equal(unlockedPayload.target, 'p1::model-other');
+  assert.equal(unlockedPayload.reasoningEffort, 'low');
+  assert.equal(unlockedPayload.targetLocked, undefined);
+  assert.equal(unlockedPayload.effortLocked, undefined);
+  assert.deepEqual(seenCalls.at(-1), { model: 'model-other', reasoningEffort: 'low' });
+});

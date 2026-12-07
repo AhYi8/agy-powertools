@@ -2162,3 +2162,44 @@ test('AI feature effort settings validate separately and reset to auto', t => {
   const reset = store.reset();
   for (const key of ['betaAiTranslateEffort', 'betaAiPredictEffort', 'betaAiEnhanceEffort']) assert.equal(reset[key], '');
 });
+
+test('Issue #422: externalAllowModelOverride defaults false, validates booleans, and stays portable across export/import', t => {
+  assert.equal(DEFAULT_SETTINGS.externalAllowModelOverride, false);
+  assert.equal(NON_PORTABLE_SETTING_KEYS.has('externalAllowModelOverride'), false, 'externalAllowModelOverride must be portable');
+
+  const dir = mkdtempSync(join(tmpdir(), 'agy-ext-model-override-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+
+  const store = createSettingsStore(dir);
+  assert.equal(store.get().externalAllowModelOverride, false);
+
+  assert.equal(store.set({ externalAllowModelOverride: true }).externalAllowModelOverride, true);
+  assert.equal(createSettingsStore(dir).get().externalAllowModelOverride, true);
+
+  const before = readFileSync(join(dir, 'settings.json'), 'utf8');
+  for (const bad of ['true', 'false', 1, 0, null, {}]) {
+    assert.throws(() => store.set({ externalAllowModelOverride: bad }), /设置/, `expected rejection for ${JSON.stringify(bad)}`);
+  }
+  assert.equal(readFileSync(join(dir, 'settings.json'), 'utf8'), before);
+
+  const exported = exportSettingsPayload(store.get(), { pluginVersion: '2.38.0' });
+  assert.equal(exported.settings.externalAllowModelOverride, true);
+
+  const importedGood = sanitizeImportedSettings({
+    format: SETTINGS_EXPORT_FORMAT,
+    schemaVersion: SETTINGS_EXPORT_SCHEMA_VERSION,
+    settings: { externalAllowModelOverride: true }
+  });
+  assert.deepEqual(importedGood.patch, { externalAllowModelOverride: true });
+
+  const importedBad = sanitizeImportedSettings({
+    format: SETTINGS_EXPORT_FORMAT,
+    schemaVersion: SETTINGS_EXPORT_SCHEMA_VERSION,
+    settings: { externalAllowModelOverride: 'yes', compact: false }
+  });
+  assert.deepEqual(importedBad.patch, { compact: false });
+  assert.deepEqual(importedBad.skippedKeys, ['externalAllowModelOverride']);
+
+  assert.equal(store.reset().externalAllowModelOverride, false);
+  assert.equal(createSettingsStore(dir).get().externalAllowModelOverride, false);
+});

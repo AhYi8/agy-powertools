@@ -387,6 +387,7 @@ test('real companion adapter end-to-end: zero auto-exec until trusted, probe, as
       externalSubagents: true,
       externalPermission: 'workspace-write',
       externalWorkerTarget: 'mod:cursor-cli::default',
+      externalAllowModelOverride: true,
       trustedCompanionAdapters: []
     });
 
