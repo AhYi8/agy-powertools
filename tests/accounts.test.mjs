@@ -4809,11 +4809,11 @@ test('Powertools Subagents Context Ring, Context/Speed popovers, Codex terminal 
   assert.ok(ui.find(picker, 'agy-external-effort-pane'));
   assert.ok(ui.find(picker, 'agy-external-effort-empty'));
 
-  // Auto rail shows both Local Codex and Custom providers sections
+  // Auto rail shows both Codex and Custom providers sections (no version suffix or local prefix)
   const codexSec = ui.find(picker, 'agy-ext-picker-section-codex');
   assert.ok(codexSec, 'Codex section rendered when codex.available is true');
-  assert.ok(ui.collectText(codexSec).includes('本机 Codex'));
-  assert.ok(ui.collectText(codexSec).includes('Codex Desktop 0.118.0'));
+  assert.equal(ui.collectText(codexSec).trim(), 'Codex Desktop');
+  assert.equal(ui.find(rail, 'agy-ext-picker-rail-codex').props['data-pt-tip'], 'Codex Desktop');
   assert.ok(ui.find(picker, 'agy-ext-picker-section-providers'), 'Custom providers section rendered');
 
   // Exact case-sensitive slug preserved + Codex default present

@@ -1145,11 +1145,14 @@ test('UnifiedModelPicker integrates Claude Code ONLY for External Subagents, pro
     let picker = ui.find(tree, 'agy-external-target-picker');
     assert.ok(ui.find(picker, 'agy-ext-picker-rail-codex'));
     assert.ok(ui.find(picker, 'agy-ext-picker-rail-claude'));
+    assert.equal(ui.find(picker, 'agy-ext-picker-rail-codex').props['data-pt-tip'], 'Codex CLI');
+    assert.equal(ui.find(picker, 'agy-ext-picker-rail-claude').props['data-pt-tip'], 'Claude Code');
 
     // Clicking Refresh on Codex rail probes ONLY Codex (never Claude!)
     ui.find(picker, 'agy-ext-picker-rail-codex').props.onClick();
     tree = ui.renderSettings();
     picker = ui.find(tree, 'agy-external-target-picker');
+    assert.equal(ui.collectText(ui.find(picker, 'agy-ext-picker-section-codex')).trim(), 'Codex CLI');
     ui.find(picker, 'agy-ext-catalog-refresh').props.onClick();
     await new Promise(r => setImmediate(r));
     assert.deepEqual(listCalls.at(-1), { forceCodexCatalog: true });
@@ -1160,7 +1163,10 @@ test('UnifiedModelPicker integrates Claude Code ONLY for External Subagents, pro
     tree = ui.renderSettings();
     assert.equal(listCalls.at(-1).includeClaudeCatalog, true);
     picker = ui.find(tree, 'agy-external-target-picker');
-    assert.ok(ui.find(picker, 'agy-ext-picker-section-claude'));
+    const claudeSec = ui.find(picker, 'agy-ext-picker-section-claude');
+    assert.ok(claudeSec);
+    assert.equal(ui.collectText(claudeSec).trim(), 'Claude Code');
+    assert.equal(ui.find(picker, 'agy-ext-picker-rail-claude').props['data-pt-tip'], 'Claude Code');
     assert.ok(ui.find(picker, 'agy-setting-externalWorkerTarget-option-claude::default'));
     assert.ok(ui.find(picker, 'agy-setting-externalWorkerTarget-option-claude::sonnet'));
     // Honest disclosure about local MCP servers & hooks appears inside picker
