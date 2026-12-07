@@ -1257,3 +1257,66 @@ test('Issue #398: host anchors SSH silentSinceMs in local clock, keeps local/SSH
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('SSH remote worker supports includeToolDetails:false on state and serves turn.toolDetails on demand', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'agy-ssh-turn-tools-'));
+  const appDataDir = join(dir, 'appdata');
+  const logs = join(appDataDir, 'brain', 'conv-ssh-tools', '.system_generated', 'logs');
+  mkdirSync(logs, { recursive: true });
+  writeFileSync(join(logs, 'transcript.jsonl'), [
+    JSON.stringify({ step_index: 0, type: 'USER_INPUT', created_at: '2026-12-06T10:00:00Z', content: 'Run check' }),
+    JSON.stringify({ step_index: 1, type: 'PLANNER_RESPONSE', created_at: '2026-12-06T10:00:01Z', content: '', tool_calls: [{ name: 'run_command', args: { CommandLine: 'ls -la', toolSummary: 'List files' } }] }),
+    JSON.stringify({ step_index: 2, type: 'GENERIC', content: 'Created At: 2026-12-06T10:00:01Z\nCompleted At: 2026-12-06T10:00:02Z\ntotal 42' }),
+    JSON.stringify({ step_index: 3, type: 'PLANNER_RESPONSE', created_at: '2026-12-06T10:00:03Z', content: 'Listed' })
+  ].join('\n') + '\n');
+
+  const harnessScript = `
+    process.stdin.setEncoding("utf8");
+    let buf = "";
+    const onBoot = chunk => {
+      buf += chunk;
+      const idx = buf.indexOf("\\n");
+      if (idx < 0) return;
+      process.stdin.removeListener("data", onBoot);
+      process.stdin.pause();
+      const line = buf.slice(0, idx);
+      const m = line.match(/exec "\\$NODE" --no-warnings -e '([^']+)'/);
+      if (!m) { console.error("bad bootstrap:", line); process.exit(2); }
+      new Function("require", m[1])(require);
+    };
+    process.stdin.on("data", onBoot);
+    process.stdin.resume();
+  `;
+  const bridge = createRemoteTelemetryBridge({
+    userDataDir: dir,
+    connectTimeoutMs: 5000,
+    requestTimeoutMs: 5000,
+    backoffMs: 60000,
+    spawnProcess: (_command, _args, opts) => spawn(process.execPath, ['--no-warnings', '-e', harnessScript], {
+      env: { ...opts.env, ANTIGRAVITY_APP_DATA_DIR: appDataDir },
+      stdio: ['pipe', 'pipe', 'pipe']
+    })
+  });
+  try {
+    const slimState = await bridge.state('toolbox', { conversationId: 'conv-ssh-tools', includeToolDetails: false });
+    assert.equal(slimState.turns[0].toolCallCount, 1);
+    assert.deepEqual(slimState.turns[0].toolCalls, []);
+    assert.deepEqual(slimState.turns[0].toolGroups, []);
+
+    const fullState = await bridge.state('toolbox', { conversationId: 'conv-ssh-tools', includeToolDetails: true });
+    assert.equal(fullState.turns[0].toolCalls.length, 1);
+    assert.equal(fullState.turns[0].toolGroups.length, 1);
+
+    const details = await bridge.turnToolDetails('toolbox', { conversationId: 'conv-ssh-tools', stepIndexStart: 0 });
+    assert.equal(details.ok, true);
+    assert.equal(details.toolCount, 1);
+    assert.deepEqual(details.toolGroups, fullState.turns[0].toolGroups);
+
+    await assert.rejects(() => bridge.turnToolDetails('toolbox', { conversationId: 'conv-ssh-tools', stepIndexStart: null }), /无效的轮次起始索引/);
+    await assert.rejects(() => bridge.turnToolDetails('toolbox', { conversationId: 'conv-ssh-tools', stepIndexStart: '' }), /无效的轮次起始索引/);
+    await assert.rejects(() => bridge.turnToolDetails('toolbox', { conversationId: '../bad', stepIndexStart: 0 }), /无效的会话 ID/);
+  } finally {
+    await bridge.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

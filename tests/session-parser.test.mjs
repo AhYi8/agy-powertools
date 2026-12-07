@@ -12,7 +12,9 @@ import {
   formatConversationMarkdown,
   listRecentConversations,
   parseSessionData,
+  parseTurnToolDetails,
   resolveIntentTurns,
+  sessionFileSnapshot,
   wrapCodeFence
 } from '../lib/session-parser.mjs';
 import { readDatabase } from '../lib/database.mjs';
@@ -980,4 +982,106 @@ test('Issue #389: completed blocking notify_user turns resolve to complete on di
     { step_index: 2, type: 'GENERIC', content: 'Delivered' }
   ]);
   assert.equal(nonBlocking.turns.at(-1).status, 'running');
+});
+
+test('parseSessionData and reusable sessionFileSnapshot with includeToolDetails:false omit bulky tool payloads while preserving counts/progress, and parseTurnToolDetails loads single-turn toolGroups on demand', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'agy-slim-tools-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const cid = 'conv-slim-tools';
+  const logs = join(dir, 'brain', cid, '.system_generated', 'logs');
+  mkdirSync(logs, { recursive: true });
+  const bigOutput = 'Created At: 2026-12-06T10:00:00Z\nCompleted At: 2026-12-06T10:00:02Z\n' + 'X'.repeat(4000);
+  const steps = [
+    { step_index: 0, type: 'USER_INPUT', created_at: '2026-12-06T10:00:00Z', content: 'Turn 1 prompt' },
+    {
+      step_index: 1, type: 'PLANNER_RESPONSE', created_at: '2026-12-06T10:00:00Z',
+      content: 'Running command',
+      tool_calls: [
+        { name: 'run_command', args: { CommandLine: 'echo hi', toolSummary: 'Echo hi' } },
+        { name: 'write_file', args: { Path: '/repo/a.js', Content: 'Y'.repeat(5000) } }
+      ]
+    },
+    { step_index: 2, type: 'GENERIC', content: bigOutput },
+    { step_index: 3, type: 'GENERIC', content: 'Created At: 2026-12-06T10:00:03Z\nCompleted At: 2026-12-06T10:00:04Z\nWrote file' },
+    { step_index: 4, type: 'PLANNER_RESPONSE', created_at: '2026-12-06T10:00:05Z', content: 'Turn 1 done' },
+    { step_index: 5, type: 'USER_INPUT', created_at: '2026-12-06T10:01:00Z', content: 'Turn 2 prompt' },
+    {
+      step_index: 6, type: 'PLANNER_RESPONSE', created_at: '2026-12-06T10:01:01Z',
+      content: '',
+      tool_calls: [
+        { name: 'read_file', args: { Path: '/repo/b1.js' } },
+        { name: 'read_file', args: { Path: '/repo/b2.js' } },
+        { name: 'read_file', args: { Path: '/repo/b3.js' } },
+        { name: 'read_file', args: { Path: '/repo/b4.js' } },
+        { name: 'read_file', args: { Path: '/repo/b5.js' } }
+      ]
+    },
+    { step_index: 7, type: 'GENERIC', content: 'Created At: 2026-12-06T10:01:01Z\nCompleted At: 2026-12-06T10:01:02Z\nbody1' },
+    { step_index: 8, type: 'GENERIC', content: 'Created At: 2026-12-06T10:01:02Z\nCompleted At: 2026-12-06T10:01:03Z\nbody2' },
+    { step_index: 9, type: 'GENERIC', content: 'Created At: 2026-12-06T10:01:03Z\nCompleted At: 2026-12-06T10:01:04Z\nbody3' },
+    { step_index: 10, type: 'GENERIC', content: 'Created At: 2026-12-06T10:01:04Z\nCompleted At: 2026-12-06T10:01:05Z\nbody4' },
+    { step_index: 11, type: 'GENERIC', content: 'Created At: 2026-12-06T10:01:05Z\nCompleted At: 2026-12-06T10:01:06Z\nbody5' }
+  ];
+  writeFileSync(join(logs, 'transcript.jsonl'), steps.map(s => JSON.stringify(s)).join('\n') + '\n');
+
+  const full = parseSessionData(cid, { includeSessions: false, strict: true, includeToolDetails: true, appDataDir: dir });
+  const slimSnap = sessionFileSnapshot(cid, { includeSessions: false, strict: true, includeToolDetails: false, appDataDir: dir });
+  const slim1 = slimSnap(null);
+  const slim2 = slimSnap({ conversationId: cid, status: 2, turnStartStepIndex: 5 });
+
+  for (const slim of [slim1, slim2]) {
+    assert.deepEqual(slim.telemetry, full.telemetry);
+    assert.equal(slim.turns.length, 2);
+    assert.equal(slim.turns[0].toolCallCount, 2);
+    assert.equal(slim.turns[1].toolCallCount, 5);
+    assert.deepEqual(slim.turns[0].toolCalls, []);
+    assert.deepEqual(slim.turns[0].toolGroups, []);
+    assert.deepEqual(slim.turns[1].toolCalls, []);
+    assert.deepEqual(slim.turns[1].toolGroups, []);
+    assert.equal(slim.progress.toolCount, 5);
+    assert.deepEqual(slim.progress.recentActivity, full.progress.recentActivity);
+  }
+  assert.equal(slim1.progress.status, full.progress.status);
+  assert.equal(slim1.progress.phase, full.progress.phase);
+
+  const details0 = parseTurnToolDetails(cid, 0, { appDataDir: dir });
+  assert.equal(details0.ok, true);
+  assert.equal(details0.toolCount, 2);
+  assert.deepEqual(details0.toolGroups, full.turns[0].toolGroups);
+
+  const details1 = parseTurnToolDetails(cid, 5, { appDataDir: dir });
+  assert.equal(details1.ok, true);
+  assert.equal(details1.toolCount, 5);
+  assert.deepEqual(details1.toolGroups, full.turns[1].toolGroups);
+
+  const missing = parseTurnToolDetails(cid, 999, { appDataDir: dir });
+  assert.equal(missing.toolCount, 0);
+  assert.deepEqual(missing.toolGroups, []);
+
+  assert.throws(() => parseTurnToolDetails('../bad', 0, { appDataDir: dir }), /无效的会话 ID/);
+  assert.throws(() => parseTurnToolDetails(cid, -1, { appDataDir: dir }), /无效的轮次起始索引/);
+
+  // Verify parseTurnToolDetails refuses a symlinked transcript file
+  const linkCid = 'conv-symlink-guard';
+  const linkLogs = join(dir, 'brain', linkCid, '.system_generated', 'logs');
+  mkdirSync(linkLogs, { recursive: true });
+  const outside = join(dir, 'outside.jsonl');
+  writeFileSync(outside, [
+    JSON.stringify({ step_index: 0, type: 'USER_INPUT', content: 'secret' }),
+    JSON.stringify({ step_index: 1, type: 'PLANNER_RESPONSE', content: '', tool_calls: [{ name: 'read_file', args: { Path: '/etc/secret' } }] }),
+    JSON.stringify({ step_index: 2, type: 'GENERIC', content: 'sensitive output' })
+  ].join('\n') + '\n');
+  const linkedTranscript = join(linkLogs, 'transcript.jsonl');
+  try {
+    fs.symlinkSync(outside, linkedTranscript, 'file');
+  } catch (error) {
+    if (!['EPERM', 'EACCES'].includes(error.code)) throw error;
+    t.diagnostic('File symlinks unavailable on this host');
+  }
+  if (fs.existsSync(linkedTranscript)) {
+    const res = parseTurnToolDetails(linkCid, 0, { appDataDir: dir });
+    assert.equal(res.toolCount, 0);
+    assert.deepEqual(res.toolGroups, []);
+    fs.unlinkSync(linkedTranscript);
+  }
 });

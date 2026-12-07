@@ -16906,3 +16906,264 @@ test('Boundary isolates non-page errors from status.healthy and recovers page er
   assert.equal(p.context.__agyPowertools.status.healthy, true);
   p.context.__agyPowertools.dispose();
 });
+
+test('Completion lazy-loads turn.toolDetails only when expanded and SpeedStats honors compacted requestSummary, requestIndex, and cacheHit fields', async () => {
+  const p = page(true);
+  p.context.location.pathname = '/c/conv-lazy-ui';
+  const mounted = new Map();
+  const evalTree = (node, hookPath = 'root') => {
+    if (!node || typeof node !== 'object') return node;
+    if (Array.isArray(node)) return node.map((c, i) => evalTree(c, `${hookPath}[${c?.props?.key != null ? `k:${c.props.key}` : i}]`));
+    if (typeof node.type === 'function') {
+      const fnPath = `${hookPath}>${node.type.name || 'fn'}${node.props?.key != null ? `#${node.props.key}` : ''}`;
+      let sIdx = 0;
+      let eIdx = 0;
+      const bucket = mounted.get(fnPath) || { states: [], effects: [], pendingEffects: [] };
+      mounted.set(fnPath, bucket);
+      p.context.React.useState = init => {
+        const idx = sIdx++;
+        if (!(idx in bucket.states)) bucket.states[idx] = typeof init === 'function' ? init() : init;
+        return [bucket.states[idx], v => { bucket.states[idx] = typeof v === 'function' ? v(bucket.states[idx]) : v; }];
+      };
+      p.context.React.useEffect = (fn, deps) => {
+        const idx = eIdx++;
+        const prev = bucket.effects[idx];
+        const changed = !prev || deps === undefined || !Array.isArray(prev.deps)
+          || deps.length !== prev.deps.length
+          || deps.some((d, j) => !Object.is(d, prev.deps[j]));
+        if (changed) {
+          bucket.pendingEffects.push({ idx, fn, deps: Array.isArray(deps) ? deps.slice() : undefined });
+        }
+      };
+      p.context.React.useRef = init => ({ current: init });
+      const rendered = node.type({ ...(node.props || {}), children: node.children });
+      return evalTree(rendered, fnPath);
+    }
+    return { ...node, children: (node.children || []).map((c, i) => evalTree(c, `${hookPath}.${c?.props?.key != null ? `k:${c.props.key}` : i}`)) };
+  };
+  const roots = new Map();
+  p.context.React = {
+    Fragment: Symbol('Fragment'),
+    createElement: (type, props, ...children) => ({ type, props: props || {}, children: children.flat() }),
+    useState: init => [typeof init === 'function' ? init() : init, () => {}],
+    useEffect() {},
+    useRef: init => ({ current: init }),
+    useSyncExternalStore: (_, getSnap) => getSnap()
+  };
+  p.context.ReactDOM = {
+    createRoot(host) {
+      return {
+        render(el) { roots.set(host.dataset?.agyPowertoolsRoot || host, el); },
+        unmount() { roots.delete(host.dataset?.agyPowertoolsRoot || host); }
+      };
+    }
+  };
+  p.context.getComputedStyle = () => ({ display: 'flex' });
+  p.context.HC = ({ children }) => ({ type: 'popover', props: {}, children });
+  p.context.IC = ({ children }) => ({ type: 'trigger', props: {}, children });
+  p.context.JC = props => ({ type: 'dialog', props, children: props.children || [] });
+  p.context.Uy = props => ({ type: 'button', props, children: props.children || [] });
+  p.context.k0 = function StatefulK0(props) {
+    const [expanded, setExpanded] = p.context.React.useState(Boolean(props.defaultExpanded));
+    return {
+      type: 'disclosure',
+      props: { ...props, 'data-expanded': String(expanded), onToggle: () => setExpanded(v => !v) },
+      children: [props.trigger, ...(expanded ? (props.children || []) : [])]
+    };
+  };
+  p.context.Sy = props => ({ type: 'tooltip', props, children: props.children || [] });
+  p.context.dq = props => ({ type: 'icon', props, children: [] });
+  p.context.HU = m => m?.stepIndex;
+  p.context.__agyNativeAdapter.wrap = el => el;
+  p.context.__agyNativeAdapter.installPage = () => true;
+  p.context.__agyNativeAdapter.composerCascadeId = () => 'conv-lazy-ui';
+  let panelEnv = null;
+  p.context.__agyPanels = env => { panelEnv = env; return { Page: () => null, Sidebar: () => null, dispose() {} }; };
+
+  const parent = { insertBefore(child) { child.isConnected = true; } };
+  const trigger = { isConnected: true, parentElement: parent, nextSibling: null, closest: sel => sel === '.surface-composer-card' ? {} : null };
+  const responseEl = {
+    isConnected: true,
+    firstChild: null,
+    children: [],
+    insertBefore(child) { child.isConnected = true; },
+    closest: () => null,
+    querySelector: () => null,
+    querySelectorAll: () => []
+  };
+  p.context.__agyNativeAdapter.fiber = el => el === responseEl ? { memoizedProps: { container: { steps: [{ step: { case: 'userInput' }, metadata: { stepIndex: 10 } }] } }, return: null } : null;
+  p.document.querySelectorAll = sel => {
+    if (sel === '[data-testid="model-selector-trigger"]') return [trigger];
+    if (sel === '[data-testid="agent-response"]') return [responseEl];
+    return [];
+  };
+
+  let curSettings = { enabled: true, timing: true, toolDetails: true, speedStats: true, contextRing: true, language: 'zh-CN' };
+  const toolDetailsCalls = [];
+  p.context.__agyPowertoolsHost = raw => {
+    const req = JSON.parse(raw);
+    if (req.method === 'settings.get') {
+      queueMicrotask(() => p.context.__agyPowertoolsReceive(req.id, { ...curSettings }));
+    } else if (req.method === 'settings.set') {
+      curSettings = { ...curSettings, ...(req.settings || {}) };
+      queueMicrotask(() => p.context.__agyPowertoolsReceive(req.id, { ...curSettings }));
+    } else if (req.method === 'state') {
+      queueMicrotask(() => p.context.__agyPowertoolsReceive(req.id, {
+        conversationId: 'conv-lazy-ui',
+        modelName: 'Gemini 4 Neon',
+        telemetry: { turnCount: 1, stepCount: 15, requestCount: 50, tps: 80, peakTps: 100, latestTps: 90, totalTokens: 5000, inputTokens: 4000, cacheReadTokens: 500, outputTokens: 500, cacheHitPercent: 11.1, toolCount: 3 },
+        contextWindow: { usedPercent: 10, usedTokens: 10000, maxTokens: 100000, categories: [] },
+        turns: [{ turnNumber: 1, stepIndexStart: 10, stepIndexEnd: 14, status: 'complete', durationMs: 5000, completedAtIso: '2026-12-06T10:00:05Z', toolCallCount: 3 }],
+        requests: [
+          { requestIndex: 49, id: 'r-49', model: 'Gemini 4 Neon', timestampMs: 1_796_000_000_000, inputTokens: 1000, cacheReadTokens: 4000, outputTokens: 200, tps: 85, tpsMode: 'stream', tpsDurationMs: 2350, durationMs: 2600 },
+          { requestIndex: 50, id: 'r-50', model: 'Gemini 4 Neon', timestampMs: 1_796_000_005_000, inputTokens: 500, cacheReadTokens: 4500, outputTokens: 300, tps: 95, tpsMode: 'stream', tpsDurationMs: 3150, durationMs: 3400, retries: 1 }
+        ],
+        requestSummary: { totalCount: 50, retryTotal: 4, streamStallCount: 2, latestRetrySamples: ['stream idle timeout'], lastRequestId: 'r-50', lastRequestTimestampMs: 1_796_000_005_000, lastRequestCacheHitPercent: null, lastRequestInputTokens: 500, lastRequestCacheReadTokens: 4500 },
+        modelBreakdown: [],
+        errors: []
+      }));
+    } else if (req.method === 'turn.toolDetails') {
+      toolDetailsCalls.push(req);
+      if (toolDetailsCalls.length === 1) {
+        queueMicrotask(() => p.context.__agyPowertoolsReceive(req.id, { error: '临时断连' }));
+        return;
+      }
+      if (toolDetailsCalls.length === 2) {
+        queueMicrotask(() => p.context.__agyPowertoolsReceive(req.id, { ok: true, conversationId: req.conversationId, stepIndexStart: req.stepIndexStart, toolCount: 0, toolGroups: [] }));
+        return;
+      }
+      queueMicrotask(() => p.context.__agyPowertoolsReceive(req.id, {
+        ok: true,
+        conversationId: req.conversationId,
+        stepIndexStart: req.stepIndexStart,
+        toolCount: 3,
+        toolGroups: [{ groupKey: 'commands', groupLabel: '命令', items: [{ id: `step-11-tool-${toolDetailsCalls.length}`, itemLabel: 'Run test', detailTitle: 'npm test', outputPreview: `passed-${toolDetailsCalls.length}` }] }]
+      }));
+    }
+  };
+
+  vm.runInContext(source, p.context);
+  await new Promise(r => setTimeout(r, 20));
+
+  const completionEl = [...roots.values()].find(el => el?.type?.name === 'Completion');
+  assert.ok(completionEl, 'Completion should mount');
+  const findNode = (n, pred) => {
+    if (!n || typeof n !== 'object') return null;
+    if (pred(n)) return n;
+    for (const c of (n.children || [])) {
+      const hit = findNode(c, pred);
+      if (hit) return hit;
+    }
+    return null;
+  };
+  const flushEffects = () => {
+    for (const bucket of mounted.values()) {
+      for (const item of bucket.pendingEffects.splice(0)) {
+        const prev = bucket.effects[item.idx];
+        if (typeof prev?.cleanup === 'function') prev.cleanup();
+        const cleanup = item.fn();
+        bucket.effects[item.idx] = { deps: item.deps, cleanup };
+      }
+    }
+  };
+
+  const treeCollapsed = evalTree(completionEl, 'comp');
+  flushEffects();
+  assert.equal(toolDetailsCalls.length, 0, 'Collapsed Completion must not fetch turn.toolDetails');
+  const k0Collapsed = findNode(treeCollapsed, n => n.type === 'disclosure');
+  assert.equal(k0Collapsed?.props?.['data-expanded'], 'false');
+
+  // Click expands k0 and immediately shows loading state on the first frame (no empty agy-tool-details flash)
+  const wrapper = findNode(treeCollapsed, n => typeof n.props?.onClickCapture === 'function');
+  assert.ok(wrapper, 'Completion toggle should expose onClickCapture lazy loader');
+  wrapper.props.onClickCapture();
+  k0Collapsed.props.onToggle();
+
+  const treeFirstExpandFrame = evalTree(completionEl, 'comp');
+  assert.ok(findNode(treeFirstExpandFrame, n => n.props?.['data-testid'] === 'agy-tool-details-loading'), 'First expanded frame must render loading state before effect runs');
+  assert.equal(findNode(treeFirstExpandFrame, n => n.props?.['data-testid'] === 'agy-tool-details'), null);
+
+  // 1st attempt fails transiently and renders retry button
+  flushEffects();
+  await new Promise(r => setTimeout(r, 20));
+  assert.equal(toolDetailsCalls.length, 1);
+  assert.equal(toolDetailsCalls[0].conversationId, 'conv-lazy-ui');
+  assert.equal(toolDetailsCalls[0].stepIndexStart, 10);
+
+  const treeError = evalTree(completionEl, 'comp');
+  flushEffects();
+  assert.equal(toolDetailsCalls.length, 1, 'Re-rendering error state with unchanged deps must not re-fire effect');
+  const retryBtn1 = findNode(treeError, n => n.props?.['data-testid'] === 'agy-tool-details-retry');
+  assert.ok(retryBtn1, 'Failed ToolDetails load must expose a retry button');
+  retryBtn1.props.onClick({ stopPropagation() {} });
+
+  // 2nd attempt returns transient empty [] when toolCallCount > 0 -> must still expose retry instead of dead-end empty div
+  evalTree(completionEl, 'comp');
+  flushEffects();
+  await new Promise(r => setTimeout(r, 20));
+  assert.equal(toolDetailsCalls.length, 2);
+
+  const treeTransientEmpty = evalTree(completionEl, 'comp');
+  const retryBtn2 = findNode(treeTransientEmpty, n => n.props?.['data-testid'] === 'agy-tool-details-retry');
+  assert.ok(retryBtn2, 'Transient empty toolGroups when toolCallCount > 0 must expose retry');
+  retryBtn2.props.onClick({ stopPropagation() {} });
+
+  // 3rd attempt succeeds and renders loaded tool groups
+  evalTree(completionEl, 'comp');
+  flushEffects();
+  await new Promise(r => setTimeout(r, 20));
+  assert.equal(toolDetailsCalls.length, 3);
+
+  const treeLoaded = evalTree(completionEl, 'comp');
+  const detailsEl = findNode(treeLoaded, n => n.props?.['data-testid'] === 'agy-tool-details');
+  assert.ok(detailsEl, 'ToolDetails should render loaded tool groups after retry');
+  assert.ok(JSON.stringify(detailsEl).includes('passed-3'));
+
+  // Same turn updating stepIndexEnd / toolCallCount while expanded must stay expanded and refresh details
+  const updatedSameTurnEl = {
+    ...completionEl,
+    props: {
+      ...completionEl.props,
+      turn: { ...completionEl.props.turn, stepIndexEnd: 15, toolCallCount: 4 }
+    }
+  };
+  const treeSameTurnUpdating = evalTree(updatedSameTurnEl, 'comp');
+  assert.equal(findNode(treeSameTurnUpdating, n => n.type === 'disclosure')?.props?.['data-expanded'], 'true');
+  flushEffects();
+  await new Promise(r => setTimeout(r, 20));
+  assert.equal(toolDetailsCalls.length, 4, 'Updated toolCallCount on an already-expanded turn must refresh details');
+  const treeSameTurnLoaded = evalTree(updatedSameTurnEl, 'comp');
+  assert.ok(JSON.stringify(treeSameTurnLoaded).includes('passed-4'));
+
+  // Virtualized DOM reuse for a different turn must reset both k0 expanded state (via key) and loadRequested
+  const recycledEl = {
+    ...completionEl,
+    props: {
+      ...completionEl.props,
+      turn: { turnNumber: 2, stepIndexStart: 20, stepIndexEnd: 24, status: 'complete', durationMs: 3000, completedAtIso: '2026-12-06T10:01:00Z', toolCallCount: 2 }
+    }
+  };
+  const treeRecycled = evalTree(recycledEl, 'comp');
+  flushEffects();
+  await new Promise(r => setTimeout(r, 20));
+  assert.equal(toolDetailsCalls.length, 4, 'Recycled Completion for another turn must not auto-fetch while collapsed');
+  assert.equal(findNode(treeRecycled, n => n.type === 'disclosure')?.props?.['data-expanded'], 'false', 'k0 must reset to collapsed when turn identity key changes');
+  assert.equal(findNode(treeRecycled, n => n.props?.['data-testid'] === 'agy-tool-details'), null);
+
+  // Toggling toolDetails off in settings must invalidate responseDoneCache fastKey and replace toggle with plain completion-time
+  assert.equal(typeof panelEnv?.change, 'function');
+  await panelEnv.change({ toolDetails: false });
+  const completionAfterToggle = [...roots.values()].find(el => el?.type?.name === 'Completion');
+  const treeToggleOff = evalTree(completionAfterToggle, 'comp-off');
+  assert.equal(findNode(treeToggleOff, n => n.type === 'disclosure'), null, 'Disabling toolDetails must unmount disclosure toggle even for responseDoneCache-cached turns');
+  assert.ok(findNode(treeToggleOff, n => n.props?.['data-testid'] === 'agy-completion-time'));
+
+  const entryEl = [...roots.values()].find(el => el?.type?.name === 'NativeEntry');
+  assert.ok(entryEl, 'NativeEntry should mount');
+  const entryTree = JSON.stringify(evalTree(entryEl, 'entry'));
+  assert.ok(entryTree.includes('#50 95 tok/s'), 'SpeedStats should preserve true 1-based requestIndex #50');
+  assert.ok(entryTree.includes('90%'), 'SpeedStats should preserve per-request cacheHitPercent (4500/5000=90%)');
+  assert.ok(entryTree.includes('stream idle timeout'), 'SpeedStats should render latestRetrySamples from requestSummary');
+
+  p.context.__agyPowertools.dispose();
+});
