@@ -309,6 +309,8 @@ sh ./install.sh
 
 - **[agy-supplier-models](https://github.com/holoiallo/agy-supplier-models)**（作者 [`@holoiallo`](https://github.com/holoiallo)，[Releases](https://github.com/holoiallo/agy-supplier-models/releases)）：复用 Powertools 自定义供应商配置，将第三方模型接入原生模型选择器，用于主对话直连、工具调用及与原生模型混用。
 - **[agy-colab-panel](https://github.com/cyscjl/agy-colab-panel)**（作者 [`@cyscjl`](https://github.com/cyscjl)，[Releases](https://github.com/cyscjl/agy-colab-panel/releases)）：在原生插件窗口或右侧概览查看 Google Colab 剩余 CU 余额、监控实例 RAM / GPU 占用，支持后台保活与自动排队。
+- **[agy-powertools-mods-windows-tray](https://github.com/Arcueid77/agy-powertools-mods-windows-tray)**（作者 [`@Arcueid77`](https://github.com/Arcueid77)，[Releases](https://github.com/Arcueid77/agy-powertools-mods-windows-tray/releases)）：Windows x64 托盘助手，按需将最小化的 Antigravity 窗口隐藏到系统托盘并一键恢复原窗口。
+- **[agy-powertools-mods-agent-commander](https://github.com/buguoshixc/agent-commander)**（作者 [`@buguoshixc`](https://github.com/buguoshixc)，[Releases](https://github.com/buguoshixc/agent-commander/releases)）：通过标准 ACP/CLI 协议将本机 DSH、Qoder Desktop/CLI、OpenCode、Gemini CLI 等编码 Agent 接入 Powertools 子智能体与官方 MCP。
 
 **开发自己的伴生扩展**：详见 [社区伴生插件开发指南](docs/COMPANION_PLUGINS.md)。新插件需遵循 `agy-powertools-mods-<slug>` 目录与 ID 命名规范，与 `agy-powertools` 平级并排安装在 `~/.gemini/config/plugins/` 下（不修改本体文件），为自定义注入根节点添加 `data-agy-ext-root` 标记并只读复用主题 CSS 变量与供应商元数据；完成后可通过 Pull Request 在 `plugins/registry.json` 提交收录申请。
 

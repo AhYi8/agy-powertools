@@ -309,6 +309,8 @@ sh ./install.sh
 
 - **[agy-supplier-models](https://github.com/holoiallo/agy-supplier-models)** (작성자 [`@holoiallo`](https://github.com/holoiallo), [Releases](https://github.com/holoiallo/agy-supplier-models/releases)): Powertools 사용자 지정 공급자 설정을 재사용해 기본 대화 및 도구 호출용 네이티브 모델 선택기에 서드파티 모델을 노출합니다.
 - **[agy-colab-panel](https://github.com/cyscjl/agy-colab-panel)** (작성자 [`@cyscjl`](https://github.com/cyscjl), [Releases](https://github.com/cyscjl/agy-colab-panel/releases)): Antigravity 내부에 Google Colab CU 잔액과 RAM/GPU 사용량을 표시하며 연결 유지 및 자동 대기열을 지원합니다.
+- **[agy-powertools-mods-windows-tray](https://github.com/Arcueid77/agy-powertools-mods-windows-tray)** (작성자 [`@Arcueid77`](https://github.com/Arcueid77), [Releases](https://github.com/Arcueid77/agy-powertools-mods-windows-tray/releases)): 최소화된 Antigravity 창을 시스템 트레이로 숨기고 필요할 때 복원하는 선택형 Windows x64 트레이 도우미입니다.
+- **[agy-powertools-mods-agent-commander](https://github.com/buguoshixc/agent-commander)** (작성자 [`@buguoshixc`](https://github.com/buguoshixc), [Releases](https://github.com/buguoshixc/agent-commander/releases)): 표준 ACP/CLI 프로토콜로 로컬 DSH, Qoder Desktop/CLI, OpenCode, Gemini CLI 등 코딩 에이전트를 Powertools 서브에이전트 및 공식 MCP에 연결합니다.
 
 **동반 확장 기능 만들기**: 자세한 내용은 [동반 플러그인 제작 가이드](COMPANION_PLUGINS.md)를 참고하세요. 새 확장 기능은 `agy-powertools-mods-<slug>` 디렉터리 및 ID 명명 규칙을 따르고, Powertools 파일을 수정하지 않고 `~/.gemini/config/plugins/` 아래에 나란히 설치하며, 주입한 DOM 루트에 `data-agy-ext-root` 마커를 표시하고 공유 테마 CSS 변수와 공급자 메타데이터를 읽기 전용 모드로 참조해야 합니다. 설정 디렉터리에 등록하려면 `plugins/registry.json`에 항목을 추가하는 Pull Request를 열어 주세요.
 
