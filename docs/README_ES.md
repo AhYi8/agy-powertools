@@ -139,9 +139,9 @@ Powertools mantiene dos canales de lanzamiento, **Estable** y **Beta**, que comp
 2. Cambia **Canal de actualización** a **Beta** o **Estable** y haz clic en **Buscar actualizaciones** para instalar.
 3. Volver de Beta a Estable **no fuerza una degradación de versión**. El plugin permanece en la compilación actual hasta que se publique una versión Estable más reciente. Cambiar de canal conserva la configuración, las cuentas guardadas y el historial local de uso.
 
-### Novedades graduadas en v2.20.0 Estable
+### Novedades en v2.20.0 Estable
 
-Las siguientes funciones del ciclo `v2.20.0-beta.x` ya forman parte de `v2.20.0` Estable (las próximas funciones experimentales llegarán primero a `v2.21.0-beta.x`):
+Las siguientes funciones de `v2.20.0-beta.x` ya forman parte de `v2.20.0` Estable (las próximas funciones experimentales llegarán primero a `v2.21.0-beta.x`):
 
 - **Espacio de trabajo y vistas previas sin conexión**: Barra de estado Git y selector de ramas en el compositor (abrir carpeta del espacio de trabajo, buscar y cambiar ramas locales, revisar checkouts de worktrees, desactivada por defecto); vista previa sin conexión de Office para `.xlsx`, `.csv`, `.tsv` y `.docx` (desactivada por defecto); vista previa de HTML local en el navegador integrado (desactivada por defecto).
 - **Ayudas de IA y subagentes externos**: Backend local **Claude Code CLI** para subagentes externos; selector unificado multicolumna de proveedor, modelo y nivel de razonamiento; mejorador de prompts en el compositor (`Alt+Shift+E` por defecto con grabación de atajo personalizado y restauración en un clic, desactivado por defecto); idioma de destino de traducción independiente y prompt personalizado para la traducción de títulos en la barra lateral.
@@ -320,10 +320,8 @@ Las extensiones siguientes son mantenidas y publicadas de forma independiente po
 
 ### v2.20.0
 
-**Lanzamiento estable principal**
-- **Graduación** Integra todo el ciclo `v2.20.0-beta.1` a `beta.23` en Estable: compatibilidad con Antigravity 2.39.0 y cuotas, backend local de Claude Code CLI con reactivación nativa sin sondeo (#437), descubrimiento unificado de ACP externo con atribución de cuenta, barra de ramas Git, vista previa offline de Office y HTML local, gestor multi-tema de CSS, sincronización WebDAV, mejorador de prompts, línea de ritmo semanal de 7 días, variantes de enrutamiento y catálogo de complementos
-
 **Novedades y correcciones**
+- **release** Integra todo el ciclo `v2.20.0-beta.1` a `beta.23` en Estable: compatibilidad con Antigravity 2.39.0 y cuotas, backend local de Claude Code CLI con reactivación nativa sin sondeo (#437), descubrimiento unificado de ACP externo con atribución de cuenta, barra de ramas Git, vista previa offline de Office y HTML local, gestor multi-tema de CSS, sincronización WebDAV, mejorador de prompts, línea de ritmo semanal de 7 días, variantes de enrutamiento y catálogo de complementos
 - **i18n / perf** Interruptor independiente para localizar la interfaz nativa de Antigravity (`localizeHostUi`, #470, PR #471) y optimización O(1) de `native-i18n.js` desconectando `MutationObserver` cuando el host está en inglés (#452)
 - **ui / subagents** Grosor del haz de luz del compositor (PR #445), alineación de `[Tab]` y botón de recarga (PR #451), tamaño de fuente uniforme en Modelo real, exposición de `contextWindow` en MCP (PR #426) y Agent Commander ACP Bridge en extensiones (PR #466)
 - **Estabilidad** Correcciones del actualizador de Windows para rutas no ASCII y reintentos de respaldo (#454, PR #456, #461), recuperación de compactación Direct-API (#472, PR #473), orden FIFO en barra lateral (PR #450), coincidencia Markdown en predicción de intención (#458), marcas ISO en `sidecar.log` (#453), omitir reparación de lanzadores al desactivar y aviso FAQ en cambio automático (#444), y espera de 5 min con guía `ssh-agent` ante fallos de autenticación SSH (#463)

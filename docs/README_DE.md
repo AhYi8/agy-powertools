@@ -139,9 +139,9 @@ Powertools pflegt zwei Veröffentlichungskanäle, **Stabil** und **Beta**, die d
 2. Ändern Sie **Update-Kanal** auf **Beta** oder **Stabil** und klicken Sie dann auf **Nach Updates suchen**, um zu installieren.
 3. Ein Wechsel zurück von Beta auf Stabil **erzwingt kein Downgrade**. Das Plugin bleibt auf dem aktuellen Stand, bis eine neuere stabile Version erscheint. Beim Kanalwechsel bleiben Einstellungen, gespeicherte Konten und der lokale Nutzungsverlauf erhalten.
 
-### Highlights der stabilen Version v2.20.0
+### Highlights in v2.20.0 Stable
 
-Die folgenden Funktionen aus dem `v2.20.0-beta.x`-Zyklus sind jetzt vollständig in `v2.20.0` Stable enthalten (neue Experimente erscheinen künftig zuerst in `v2.21.0-beta.x`):
+Die folgenden Funktionen aus `v2.20.0-beta.x` sind jetzt in `v2.20.0` Stable enthalten (neue Experimente erscheinen künftig zuerst in `v2.21.0-beta.x`):
 
 - **Arbeitsbereich und Offline-Vorschauen**: Git-Status- und Branch-Wechselleiste über dem Eingabefeld (Arbeitsbereichsordner öffnen, lokale Branches suchen und wechseln, Worktree-Checkouts prüfen, standardmäßig aus); Offline-Office-Vorschau für `.xlsx`, `.csv`, `.tsv` und `.docx` (standardmäßig aus); lokale HTML-Vorschau im integrierten Browser (standardmäßig aus).
 - **KI-Helfer und externe Subagenten**: Lokales **Claude Code CLI**-Backend für externe Subagenten; vereinheitlichte mehrspaltige Auswahl für Anbieter, Modell und Denkintensität; Eingabefeld-Prompt-Verbesserer (standardmäßig `Alt+Shift+E` mit eigener Tastenkürzel-Aufnahme und Ein-Klick-Wiederherstellung, standardmäßig aus); eigene Zielsprache für Übersetzungen und benutzerdefinierter Prompt für die Titelübersetzung in der Seitenleiste.
@@ -320,10 +320,8 @@ Die folgenden Erweiterungen werden unabhängig von Community-Autoren gepflegt un
 
 ### v2.20.0
 
-**Stabiler Meilenstein**
-- **Release** Überführt den gesamten `v2.20.0-beta.1` bis `beta.23`-Zyklus in den stabilen Kanal: Antigravity 2.39.0 Kompatibilität und Kontingentunterstützung, lokales Claude Code CLI Subagent-Backend mit nativem Zero-Polling-Wakeup (#437), einheitliche externe ACP-Erkennung mit Kontozuordnung, Git-Branch-Leiste, Offline-Office- und lokale HTML-Vorschau, Multi-Theme-CSS-Manager, WebDAV-Sync, Prompt-Verbesserer, 7-Tage-Kontingenttempo, Routing-Varianten und Begleit-Plugins
-
 **Neue Funktionen & Fehlerbehebungen**
+- **release** Überführt den gesamten `v2.20.0-beta.1` bis `beta.23`-Zyklus in den stabilen Kanal: Antigravity 2.39.0 Kompatibilität und Kontingentunterstützung, lokales Claude Code CLI Subagent-Backend mit nativem Zero-Polling-Wakeup (#437), einheitliche externe ACP-Erkennung mit Kontozuordnung, Git-Branch-Leiste, Offline-Office- und lokale HTML-Vorschau, Multi-Theme-CSS-Manager, WebDAV-Sync, Prompt-Verbesserer, 7-Tage-Kontingenttempo, Routing-Varianten und Begleit-Plugins
 - **i18n / perf** Separater Schalter zum Lokalisieren der nativen Antigravity-Oberfläche (`localizeHostUi`, #470, PR #471) sowie O(1)-Streaming-Optimierung und pausierter `MutationObserver` im englischen Host-Modus (#452)
 - **ui / subagents** Strahlstärke für den aktiven Eingabefeld-Leuchtrahmen (PR #445), Ausrichtung von `[Tab]` und Refresh-Symbol (PR #451), einheitliche Schriftgröße für das tatsächliche Modell, MCP-`contextWindow` (PR #426) und Agent Commander ACP Bridge im Plugin-Verzeichnis (PR #466)
 - **Stabilität** Windows-Nicht-ASCII-Updater-Fix und Backup-Umbenennungs-Retry (#454, PR #456, #461), Direct-API-Compaction-Budget-Wiederherstellung (#472, PR #473), Seitenleisten-FIFO-Fix (PR #450), Markdown-bewusster Intent-Abgleich (#458), ISO-Zeitstempel in `sidecar.log` (#453), kein Launcher-Heal im deaktivierten Zustand plus FAQ-Risikohinweis (#444) und 5-Minuten-SSH-Auth-Backoff mit `ssh-agent`-Hinweis (#463)

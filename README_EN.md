@@ -139,9 +139,9 @@ Powertools maintains two release channels, **Stable** and **Beta**, sharing the 
 2. Change **Update channel** to **Beta** or **Stable**, then click **Check for updates** to install.
 3. Returning from Beta to Stable **does not force a downgrade**. The plugin stays on your current build until a newer Stable version is published. Switching channels preserves settings, saved accounts, and local usage history.
 
-### Highlights Graduated in v2.20.0 Stable
+### Highlights in v2.20.0 Stable
 
-The following features from the `v2.20.0-beta.x` cycle have graduated into `v2.20.0` Stable (upcoming experimental features will ship first in `v2.21.0-beta.x`):
+The following features from `v2.20.0-beta.x` are now included in `v2.20.0` Stable (upcoming experimental features will ship first in `v2.21.0-beta.x`):
 
 - **Workspace and offline previews**: Composer Git status and branch switcher bar (open workspace folder, search and switch local branches, inspect worktree checkouts, off by default); offline Office preview for `.xlsx`, `.csv`, `.tsv`, and `.docx` (off by default); local HTML preview in the built-in browser (off by default).
 - **AI helpers and external subagents**: Local **Claude Code CLI** backend for external subagents; unified multi-column provider, model, and reasoning-effort picker; composer prompt enhancer (`Alt+Shift+E` by default with custom hotkey recording and one-click restore, off by default); separate translation target language and custom sidebar title translation prompt.
@@ -320,10 +320,8 @@ The extensions below are maintained and published independently by community aut
 
 ### v2.20.0
 
-**Milestone Stable Release**
-- **Graduation** Brings the entire `v2.20.0-beta.1` through `beta.23` cycle to Stable: Antigravity 2.39.0 compatibility and quota support, local Claude Code CLI subagent backend with native zero-polling wakeup (#437), unified external Antigravity ACP discovery with per-account quota attribution, composer Git branch bar, offline Office and local HTML previews, multi-theme custom CSS manager, WebDAV non-secret sync, prompt enhancer, 7-day weekly quota pace line, model routing variant comparison, and curated companion extensions directory
-
 **New Features**
+- **release** Merges the entire `v2.20.0-beta.1` through `beta.23` cycle to Stable: Antigravity 2.39.0 compatibility and quota support, local Claude Code CLI subagent backend with native zero-polling wakeup (#437), unified external Antigravity ACP discovery with per-account quota attribution, composer Git branch bar, offline Office and local HTML previews, multi-theme custom CSS manager, WebDAV non-secret sync, prompt enhancer, 7-day weekly quota pace line, model routing variant comparison, and curated companion extensions directory
 - **i18n** Added an independent "Localize Antigravity native UI" (`localizeHostUi`) toggle to keep Antigravity native UI in English while applying the chosen language only to Powertools (#470, PR #471)
 - **ui** Added composer working border beam thickness control (PR #445), aligned the intent-prediction `[Tab]` badge and refresh icon (PR #451), and matched the Actual model row font size in Session Stats
 - **subagents** Exposed and forwarded `contextWindow` in external subagent MCP results (PR #426) and added Agent Commander ACP Bridge to the curated companion extensions directory (PR #466)

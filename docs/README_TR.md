@@ -139,9 +139,9 @@ Powertools, aynı yerel ayarları ve kullanım verilerini paylaşan **Kararlı**
 2. **Güncelleme kanalı** seçeneğini **Beta** veya **Kararlı** olarak değiştirin, ardından yüklemek için **Güncellemeleri denetle** düğmesine tıklayın.
 3. Beta'dan Kararlı kanala dönmek **zorunlu sürüm düşürme yapmaz**. Daha yeni bir Kararlı sürüm yayınlanana kadar eklenti mevcut derlemede kalır. Kanal değişikliği ayarları, kayıtlı hesapları ve yerel kullanım geçmişini korur.
 
-### v2.20.0 Kararlı Sürüme Aktarılan Öne Çıkanlar
+### v2.20.0 Kararlı Sürümdeki Yenilikler
 
-`v2.20.0-beta.x` döngüsündeki aşağıdaki özellikler doğrulanarak `v2.20.0` Kararlı sürüme aktarıldı (yeni deneysel özellikler önce `v2.21.0-beta.x` kanalında yayınlanacaktır):
+`v2.20.0-beta.x` sürümündeki aşağıdaki özellikler artık `v2.20.0` Kararlı sürümde yer almaktadır (yeni deneysel özellikler önce `v2.21.0-beta.x` kanalında yayınlanacaktır):
 
 - **Çalışma alanı ve çevrimdışı önizlemeler**: Yazım kutusu Git durumu ve dal değiştirici çubuğu (çalışma alanı klasörünü açma, yerel dalları arama ve değiştirme, worktree dizinlerini inceleme, varsayılan kapalı); `.xlsx`, `.csv`, `.tsv` ve `.docx` için çevrimdışı Office önizlemesi (varsayılan kapalı); yerleşik tarayıcıda yerel HTML önizlemesi (varsayılan kapalı).
 - **Yapay zeka yardımcıları ve harici alt ajanlar**: Harici alt ajanlar için yerel **Claude Code CLI** arka ucu; birleşik çok sütunlu sağlayıcı, model ve akıl yürütme düzeyi seçicisi; yazım kutusu istem geliştirici (varsayılan `Alt+Shift+E`, özel kısayol kaydı ve tek tıkla geri yükleme ile, varsayılan kapalı); ayrı çeviri hedef dili ve özel kenar çubuğu başlık çevirisi istemi.
@@ -320,10 +320,8 @@ Aşağıdaki uzantılar topluluk yazarları tarafından bağımsız olarak geli�
 
 ### v2.20.0
 
-**Ana Kararlı Sürüm**
-- **Geçiş** `v2.20.0-beta.1` ile `beta.23` arasındaki tüm özellikleri Kararlı kanala taşır: Antigravity 2.39.0 uyumluluğu ve kota desteği, yerel Claude Code CLI alt ajan motoru ve yoklamasız yerel uyandırma (#437), hesap kotasıyla birleşik harici ACP algılama, Git dal çubuğu, çevrimdışı Office ve yerel HTML önizleme, çok temalı CSS yöneticisi, WebDAV eşitleme, istem geliştirici, 7 günlük haftalık kota hız çizgisi, yönlendirme varyantı karşılaştırması ve eklenti kataloğu
-
 **Yeni Özellikler ve Düzeltmeler**
+- **release** `v2.20.0-beta.1` ile `beta.23` arasındaki tüm özellikleri Kararlı kanala taşır: Antigravity 2.39.0 uyumluluğu ve kota desteği, yerel Claude Code CLI alt ajan motoru ve yoklamasız yerel uyandırma (#437), hesap kotasıyla birleşik harici ACP algılama, Git dal çubuğu, çevrimdışı Office ve yerel HTML önizleme, çok temalı CSS yöneticisi, WebDAV eşitleme, istem geliştirici, 7 günlük haftalık kota hız çizgisi, yönlendirme varyantı karşılaştırması ve eklenti kataloğu
 - **i18n / perf** Antigravity yerel arayüzünü yerelleştirmek için bağımsız `localizeHostUi` anahtarı (#470, PR #471) ve İngilizce modda `MutationObserver` durduran O(1) akış optimizasyonu (#452)
 - **ui / subagents** Çalışan kenar ışını kalınlık ayarı (PR #445), `[Tab]` ve yenileme simgesi hizalaması (PR #451), Gerçek model satırı yazı boyutu uyumu, MCP `contextWindow` aktarımı (PR #426) ve Agent Commander ACP Bridge eklentisi (PR #466)
 - **Kararlılık** Windows ASCII dışı yol güncelleme ve yedek yeniden adlandırma denemesi düzeltmeleri (#454, PR #456, #461), Direct-API sıkıştırma bütçe kurtarma (#472, PR #473), kenar çubuğu FIFO sırası (PR #450), Markdown uyumlu niyet tahmini eşleşmesi (#458), `sidecar.log` ISO zaman damgaları (#453), kapalıyken başlatıcı onarımını atlama ve SSS uyarısı (#444), SSH kimlik doğrulama hatasında 5 dk bekleme ve `ssh-agent` yönlendirmesi (#463)
