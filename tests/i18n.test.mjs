@@ -4107,3 +4107,30 @@ test('Issue #452: native-i18n pauses MutationObserver when host UI is English an
   assert.equal(disconnectCalls, 2);
   assert.equal(uiTextNode.nodeValue, 'Settings');
 });
+
+test('Issue #444: autoSwitchAccount FAQ risk warning covers all 13 languages without forbidden dots', () => {
+  const source = readFileSync('lib/native-i18n.js', 'utf8');
+  const ctx = vm.createContext({
+    document: { nodeType: 9, body: null, createTreeWalker: () => ({ nextNode: () => null }), querySelectorAll: () => [] },
+    localStorage: { getItem: () => 'en', setItem() {} },
+    NodeFilter: { SHOW_TEXT: 4 },
+    MutationObserver: class { observe() {} disconnect() {} },
+    __agyInitialSettings: { enabled: true, language: 'en' },
+    __agyToZhTw: toZhTw
+  });
+  vm.runInContext(source, ctx);
+  const { uiText } = ctx.__agyI18n;
+  const forbiddenDot = /[\u00b7\u2022\u2027\u30fb]/u;
+  const warnZh = '注意：Antigravity 官方 FAQ 不支持消费级账号自动轮换，开启存在较高账号风控风险。';
+  const warnEn = 'Warning: Antigravity FAQ does not support automated account rotation on consumer plans and carries elevated account restriction risk.';
+  for (const lang of SUPPORTED_LANGUAGES) {
+    ctx.__agyLocalePack = getLocalePack(lang);
+    const out = uiText(warnZh, warnEn, lang);
+    assert.doesNotMatch(out, forbiddenDot, `${lang}: forbidden dot in autoSwitch warning`);
+    if (lang === 'en') assert.equal(out, warnEn);
+    else if (lang === 'zh-CN') assert.equal(out, warnZh);
+    else if (lang === 'zh-TW') assert.ok(out.includes('消費級') && out.includes('風控風險'), `zh-TW conversion: ${out}`);
+    else assert.notEqual(out, warnEn, `${lang}: missing translation for autoSwitch warning`);
+  }
+  ctx.__agyLocalization.dispose();
+});
