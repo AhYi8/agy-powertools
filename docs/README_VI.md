@@ -316,6 +316,16 @@ Các tiện ích dưới đây do tác giả cộng đồng duy trì và phát h
 
 ## Lịch sử phiên bản
 
+### v2.20.0-beta.22
+
+**Tính năng mới**
+- **i18n** Bản địa hóa đầy đủ lời chào màn hình bắt đầu và cả 5 thẻ vai trò của Antigravity v2.38+ trên cả 13 ngôn ngữ (#443)
+- **ui** Thêm tùy chọn **Ẩn nút chế độ giọng nói trên ô nhập liệu** trong Cài đặt -> Giao diện, mặc định tắt (#447)
+
+**Sửa lỗi và cải thiện**
+- **compat** Khôi phục tương thích hoàn toàn với gói Closure-IIFE của Antigravity 2.39.0 thông qua cầu phạm vi CDP một lần an toàn cho Node 24 và trampoline hook, giữ nguyên tương thích ngược với Antigravity 2.38.0 trở về trước
+- **title-translator** Cho phép tự động dịch tiêu đề đối với các cuộc trò chuyện ghim mới tạo (#420, #449)
+
 ### v2.20.0-beta.21
 
 **Tính năng mới**

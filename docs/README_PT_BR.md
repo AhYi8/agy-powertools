@@ -316,6 +316,16 @@ As extensões abaixo são mantidas e publicadas de forma independente por autore
 
 ## Registro de alterações
 
+### v2.20.0-beta.22
+
+**Novidades**
+- **i18n** Localizadas todas as saudações e os 5 cartões de persona da tela inicial do Antigravity v2.38+ em todos os 13 idiomas (#443)
+- **ui** Adicionada a opção **Ocultar botão de modo de voz do compositor** em Configurações -> Interface, desativada por padrão (#447)
+
+**Correções e melhorias**
+- **compat** Compatibilidade total restaurada com o bundle Closure-IIFE do Antigravity 2.39.0 por meio de ponte de escopo CDP única compatível com Node 24 e hooks trampoline, mantendo retrocompatibilidade total com o Antigravity 2.38.0 e anteriores
+- **title-translator** Permitida a tradução automática de títulos para conversas fixadas recém-criadas (#420, #449)
+
 ### v2.20.0-beta.21
 
 **Novidades**

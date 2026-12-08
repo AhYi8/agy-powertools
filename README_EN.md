@@ -316,6 +316,16 @@ The extensions below are maintained and published independently by community aut
 
 ## Changelog
 
+### v2.20.0-beta.22
+
+**Features**
+- **i18n** Localized all Antigravity v2.38+ start-screen greetings and all 5 persona cards across all 13 languages (#443)
+- **ui** Added an opt-in **Hide composer voice mode button** toggle in Settings -> Interface, off by default (#447)
+
+**Fixes & Polish**
+- **compat** Restored full compatibility with Antigravity 2.39.0 Closure-Compiler IIFE bundles via a Node 24-safe one-shot CDP scope bridge and trampoline hooks, keeping full backward compatibility with Antigravity 2.38.0 and earlier
+- **title-translator** Allowed auto-translating newly created pinned conversations instead of skipping all pinned threads (#420, #449)
+
 ### v2.20.0-beta.21
 
 **Features**

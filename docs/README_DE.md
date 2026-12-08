@@ -316,6 +316,16 @@ Die folgenden Erweiterungen werden unabhängig von Community-Autoren gepflegt un
 
 ## Changelog
 
+### v2.20.0-beta.22
+
+**Neue Funktionen**
+- **i18n** Alle Begrüßungen und alle 5 Persona-Karten des Antigravity-Startbildschirms ab v2.38 in allen 13 Sprachen lokalisiert (#443)
+- **ui** Optionalen Schalter **Sprachmodus-Schaltfläche im Eingabefeld ausblenden** unter Einstellungen -> Oberfläche hinzugefügt, standardmäßig aus (#447)
+
+**Fehlerbehebungen und Feinschliff**
+- **compat** Volle Kompatibilität mit dem Closure-IIFE-Bundle von Antigravity 2.39.0 über eine Node-24-sichere einmalige CDP-Scope-Brücke und Trampoline-Hooks wiederhergestellt, vollständig abwärtskompatibel zu Antigravity 2.38.0 und älter
+- **title-translator** Automatische Titelübersetzung für neu erstellte angeheftete Konversationen zugelassen (#420, #449)
+
 ### v2.20.0-beta.21
 
 **Neue Funktionen**

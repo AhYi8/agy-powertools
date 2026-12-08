@@ -316,6 +316,16 @@ Les extensions ci-dessous sont maintenues et publiées indépendamment par des a
 
 ## Historique des versions
 
+### v2.20.0-beta.22
+
+**Nouveautés**
+- **i18n** Localisation complète des messages d’accueil et des 5 cartes de profil de l’écran de démarrage d’Antigravity v2.38+ dans les 13 langues (#443)
+- **ui** Ajout d’une option **Masquer le bouton du mode vocal dans la zone de saisie** dans Paramètres -> Interface, désactivée par défaut (#447)
+
+**Corrections et améliorations**
+- **compat** Compatibilité complète rétablie avec le bundle Closure-IIFE d’Antigravity 2.39.0 via un pont de portée CDP unique compatible Node 24 et des hooks trampoline, en conservant une rétrocompatibilité totale avec Antigravity 2.38.0 et antérieures
+- **title-translator** Autorisation de la traduction automatique du titre pour les conversations épinglées nouvellement créées (#420, #449)
+
 ### v2.20.0-beta.21
 
 **Nouveautés**

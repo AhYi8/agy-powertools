@@ -316,6 +316,16 @@ Aşağıdaki uzantılar topluluk yazarları tarafından bağımsız olarak geli�
 
 ## Sürüm Notları
 
+### v2.20.0-beta.22
+
+**Yeni Özellikler**
+- **i18n** Antigravity v2.38+ başlangıç ekranı karşılamaları ve 5 persona kartının tamamı 13 dilin hepsine yerelleştirildi (#443)
+- **ui** Ayarlar -> Arayüz altına varsayılan olarak kapalı **Giriş kutusu ses modu düğmesini gizle** seçeneği eklendi (#447)
+
+**Düzeltmeler ve İyileştirmeler**
+- **compat** Antigravity 2.39.0 Closure-IIFE paketiyle tam uyumluluk Node 24 güvenli tek seferlik CDP kapsam köprüsü ve trampoline kancalarıyla geri kazandırıldı; Antigravity 2.38.0 ve öncesiyle tam geriye dönük uyumluluk korundu
+- **title-translator** Yeni oluşturulan sabitlenmiş sohbetlerin başlıklarının otomatik çevrilmesine izin verildi (#420, #449)
+
 ### v2.20.0-beta.21
 
 **Yeni Özellikler**
