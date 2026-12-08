@@ -3910,3 +3910,200 @@ test('Issue #443 & #447: all Antigravity v2.38 start-screen greetings/personas a
   ctx.__agyLocalization.dispose();
   assert.deepEqual(nodes.map(n => n.nodeValue), originals);
 });
+
+test('Issue #470: localizeHostUi=false keeps native host DOM and Swarm boot source in English while Powertools UI localizes across all 13 languages', async () => {
+  const { swarmI18nSource } = await import('../lib/native-host.mjs');
+  const source = readFileSync('lib/native-i18n.js', 'utf8');
+  const makeNode = value => ({
+    nodeType: 3,
+    nodeValue: value,
+    isConnected: true,
+    parentElement: {
+      tagName: 'SPAN',
+      closest: () => null,
+      matches: () => false,
+      childNodes: []
+    }
+  });
+  const nodes = [makeNode('Conversations'), makeNode('Settings')];
+  const doc = {
+    nodeType: 9,
+    body: { nodeType: 1, closest: () => null, matches: () => false, getAttribute: () => null, hasAttribute: () => false, querySelectorAll: () => [] },
+    createTreeWalker: () => {
+      let i = 0;
+      return { nextNode: () => nodes[i++] || null };
+    },
+    querySelectorAll: () => []
+  };
+  const ctx = vm.createContext({
+    document: doc,
+    localStorage: { getItem: () => 'zh-CN', setItem() {} },
+    NodeFilter: { SHOW_TEXT: 4 },
+    MutationObserver: class { observe() {} disconnect() {} },
+    __agyInitialSettings: { enabled: true, language: 'zh-CN', localizeHostUi: false },
+    __agyToZhTw: toZhTw
+  });
+  vm.runInContext(source, ctx);
+
+  // Cold boot with localizeHostUi=false must NOT translate native host DOM nodes
+  assert.equal(ctx.__agyLocalization.language, 'en');
+  assert.deepEqual(nodes.map(n => n.nodeValue), ['Conversations', 'Settings']);
+
+  // Powertools own UI strings still localize across all 13 languages without forbidden dots
+  const { uiText } = ctx.__agyI18n;
+  const forbiddenDot = /[\u00b7\u2022\u2027\u30fb]/u;
+  const labelZh = '汉化 Antigravity 原生界面';
+  const labelEn = 'Localize Antigravity native UI';
+  const descZh = '默认开启。关闭后保持 Antigravity 原生界面为英文，仅将所选语言应用于 Powertools 自身界面。';
+  const descEn = 'On by default. Turn off to keep Antigravity native UI in English and apply the selected language only to Powertools itself.';
+  for (const lang of SUPPORTED_LANGUAGES) {
+    ctx.__agyLocalePack = getLocalePack(lang);
+    const label = uiText(labelZh, labelEn, lang);
+    const desc = uiText(descZh, descEn, lang);
+    assert.doesNotMatch(label, forbiddenDot, `${lang}: forbidden dot in label`);
+    assert.doesNotMatch(desc, forbiddenDot, `${lang}: forbidden dot in desc`);
+    if (lang === 'en') {
+      assert.equal(label, labelEn);
+      assert.equal(desc, descEn);
+    } else if (lang === 'zh-CN') {
+      assert.equal(label, labelZh);
+      assert.equal(desc, descZh);
+    } else if (lang === 'zh-TW') {
+      assert.equal(label, '漢化 Antigravity 原生介面');
+      assert.equal(desc, '預設開啟。關閉後保持 Antigravity 原生介面為英文，僅將所選語言應用於 Powertools 自身介面。');
+    } else {
+      assert.notEqual(label, labelEn, `${lang}: missing translation for ${labelEn}`);
+      assert.notEqual(desc, descEn, `${lang}: missing translation for ${descEn}`);
+    }
+  }
+
+  // Settings search keywords cover Traditional Chinese query "漢化"
+  const panelsSrc = readFileSync(new URL('../lib/native-panels.js', import.meta.url), 'utf8');
+  assert.match(panelsSrc, /id:'localizeHostUi'[\s\S]*?'漢化'/);
+
+  // Swarm boot source applies 'en' when localizeHostUi=false and 'zh-CN' when localizeHostUi=true
+  const swarmOff = swarmI18nSource({ enabled: true, language: 'zh-CN', localizeHostUi: false });
+  assert.match(swarmOff, /globalThis\.__agyLocalization\?\.apply\("en",false\)/);
+  const swarmOn = swarmI18nSource({ enabled: true, language: 'zh-CN', localizeHostUi: true });
+  assert.match(swarmOn, /globalThis\.__agyLocalization\?\.apply\("zh-CN",false\)/);
+
+  ctx.__agyLocalization.dispose();
+});
+
+test('Issue #452: native-i18n pauses MutationObserver when host UI is English and skips subtree walks on untouched streamed markdown', () => {
+  const source = readFileSync('lib/native-i18n.js', 'utf8');
+  let observeCalls = 0;
+  let disconnectCalls = 0;
+  let observerCallback = null;
+  let walkerCalls = 0;
+  let proseQueryCalls = 0;
+
+  const uiSpan = {
+    nodeType: 1,
+    tagName: 'SPAN',
+    parentElement: null,
+    childNodes: [],
+    closest: () => null,
+    matches: () => false,
+    getAttribute: () => null,
+    hasAttribute: () => false,
+    querySelectorAll: () => []
+  };
+  const uiTextNode = { nodeType: 3, nodeValue: 'Settings', isConnected: true, parentElement: uiSpan };
+  uiSpan.childNodes = [uiTextNode];
+
+  const body = {
+    nodeType: 1,
+    tagName: 'BODY',
+    parentElement: null,
+    childNodes: [uiSpan],
+    closest: () => null,
+    matches: () => false,
+    getAttribute: () => null,
+    hasAttribute: () => false,
+    querySelectorAll: () => []
+  };
+  uiSpan.parentElement = body;
+
+  const doc = {
+    nodeType: 9,
+    body,
+    createTreeWalker: () => {
+      walkerCalls++;
+      let i = 0;
+      const list = [uiTextNode];
+      return { nextNode: () => list[i++] || null };
+    },
+    querySelectorAll: () => []
+  };
+
+  class FakeObserver {
+    constructor(cb) { observerCallback = cb; }
+    observe() { observeCalls++; }
+    disconnect() { disconnectCalls++; }
+  }
+
+  // 1. Booting with localizeHostUi=false does not attach MutationObserver or run TreeWalker
+  const ctx = vm.createContext({
+    document: doc,
+    localStorage: { getItem: () => 'zh-CN', setItem() {} },
+    NodeFilter: { SHOW_TEXT: 4, SHOW_ELEMENT: 1, FILTER_ACCEPT: 1, FILTER_REJECT: 2 },
+    MutationObserver: FakeObserver,
+    __agyInitialSettings: { enabled: true, language: 'zh-CN', localizeHostUi: false },
+    __agyToZhTw: toZhTw
+  });
+  vm.runInContext(source, ctx);
+  assert.equal(observeCalls, 0);
+  assert.equal(walkerCalls, 0);
+  assert.equal(uiTextNode.nodeValue, 'Settings');
+
+  // 2. Enabling zh-CN attaches observer and translates UI node
+  ctx.__agyLocalization.apply('zh-CN', false);
+  assert.equal(observeCalls, 1);
+  assert.equal(uiTextNode.nodeValue, '设置');
+
+  // 3. Streamed markdown paragraph inside [data-markdown-root] performs 0 TreeWalker scans and 0 popup querySelectorAll calls
+  const markdownRoot = {
+    nodeType: 1,
+    tagName: 'DIV',
+    parentElement: body,
+    childElementCount: 1,
+    childNodes: [],
+    matches: sel => sel.includes('[data-markdown-root]'),
+    closest: sel => sel.includes('[data-markdown-root]') ? markdownRoot : null,
+    getAttribute: () => null,
+    hasAttribute: () => false,
+    querySelectorAll: () => { proseQueryCalls++; return []; }
+  };
+  const streamedP = {
+    nodeType: 1,
+    tagName: 'P',
+    parentElement: markdownRoot,
+    childElementCount: 2,
+    childNodes: [{ nodeType: 3, nodeValue: 'Settings', isConnected: true }],
+    matches: () => false,
+    closest: sel => sel.includes('[data-markdown-root]') ? markdownRoot : null,
+    getAttribute: () => null,
+    hasAttribute: () => false,
+    querySelectorAll: () => { proseQueryCalls++; return []; }
+  };
+  const walkerBefore = walkerCalls;
+  observerCallback([{ type: 'childList', target: markdownRoot, addedNodes: [streamedP], removedNodes: [] }]);
+  assert.equal(walkerCalls, walkerBefore, 'streamed markdown paragraph must not invoke TreeWalker');
+  assert.equal(proseQueryCalls, 0, 'prose tag inside markdown must not run querySelectorAll for popups');
+  assert.equal(streamedP.childNodes[0].nodeValue, 'Settings');
+
+  // 4. Switching back to English disconnects observer and restores tracked UI node
+  ctx.__agyLocalization.apply('en', false);
+  assert.equal(disconnectCalls, 1);
+  assert.equal(uiTextNode.nodeValue, 'Settings');
+
+  // 5. Re-enabling zh-CN re-attaches observer cleanly
+  ctx.__agyLocalization.apply('zh-CN', false);
+  assert.equal(observeCalls, 2);
+  assert.equal(uiTextNode.nodeValue, '设置');
+
+  ctx.__agyLocalization.dispose();
+  assert.equal(disconnectCalls, 2);
+  assert.equal(uiTextNode.nodeValue, 'Settings');
+});
