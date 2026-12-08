@@ -1891,11 +1891,13 @@ test('Pricing provides standard vs API promo basis switch, clean single-row rate
     { rates: sampleDash.pricing.rates, onChange: patch => changes.push(patch) }
   );
 
-  // 1. Default standard mode: clean toolbar without bloated context banner, single-line standard prices ($4/$20/$0.2), no promo tag noise
-  let priceTree = ui.renderPricing(sampleDash);
+  // 1. Standard list pricing is always shown cleanly without a pricing-mode switcher or promo tag noise,
+  // even when rates contain a future promotional window (e.g. API-only Flash discounts).
+  const priceTree = ui.renderPricing(sampleDash);
   assert.equal(ui.find(priceTree, 'agy-price-context'), null);
-  assert.equal(ui.find(priceTree, 'agy-pricing-mode-standard')?.props?.['aria-pressed'], true);
-  assert.equal(ui.find(priceTree, 'agy-pricing-mode-promo')?.props?.['aria-pressed'], false);
+  assert.equal(ui.find(priceTree, 'agy-pricing-mode'), null);
+  assert.equal(ui.find(priceTree, 'agy-pricing-mode-standard'), null);
+  assert.equal(ui.find(priceTree, 'agy-pricing-mode-promo'), null);
 
   const carbonRow = ui.findAll(priceTree, n => n.type === 'tr' && n.props?.['data-model'] === 'gemini-4-carbon')[0];
   const neonRow = ui.findAll(priceTree, n => n.type === 'tr' && n.props?.['data-model'] === 'gemini-4-neon')[0];
@@ -1912,7 +1914,7 @@ test('Pricing provides standard vs API promo basis switch, clean single-row rate
     assert.equal(ui.collectText(priceTree).includes(forbidden), false);
   }
 
-  // 2. The request table retains the pricing tooltip.
+  // 2. Request table uses clean standard-price tooltip; Settings and search omit pricingMode completely.
   const ovStd = ui.renderOverview(sampleDash);
   assert.equal(ui.find(ovStd, 'agy-overview-cost-basis'), null);
   const costCard = ui.findAll(ovStd, n => n.props?.className === 'pt-card pt-metric' && ui.collectText(n).includes('费用'))[0];
@@ -1923,44 +1925,26 @@ test('Pricing provides standard vs API promo basis switch, clean single-row rate
   assert.equal(overviewCostHeader.props['data-pt-tip'], undefined);
   const reqStd = ui.renderEventTable(sampleDash, false);
   const costTh = ui.findAll(reqStd, n => n.type === 'th' && n.props?.className?.includes('pt-cost-th'))[0];
-  assert.ok(costTh?.props?.['data-pt-tip']?.includes('正式标准单价'));
+  assert.ok(costTh?.props?.['data-pt-tip']?.includes('标准单价'));
   let settingsTree = ui.renderSettings();
   ui.find(settingsTree, 'agy-settings-cat-features').props.onClick();
   settingsTree = ui.renderSettings();
-  assert.ok(ui.find(settingsTree, 'agy-setting-row-pricingMode'));
-  assert.equal(ui.find(settingsTree, 'agy-pricing-mode-select-standard')?.props?.selected, true);
-  assert.ok(ui.collectText(ui.find(settingsTree, 'agy-pricing-mode-select')).includes('正式标准价'));
+  assert.equal(ui.find(settingsTree, 'agy-setting-row-pricingMode'), null);
   ui.find(settingsTree, 'agy-settings-search').props.onChange({ target: { value: '费用估算口径' } });
-  assert.ok(ui.find(ui.renderSettings(), 'agy-setting-row-pricingMode'));
+  assert.equal(ui.find(ui.renderSettings(), 'agy-setting-row-pricingMode'), null);
 
-  // 3. Switch to promo mode via segmented control: shows $2/$10/$0.1 single-row values and active expiry tag
-  ui.find(priceTree, 'agy-pricing-mode-promo').props.onClick();
-  assert.equal(changes.length, 1);
-  assert.equal(changes[0].pricingMode, 'promo');
-  priceTree = ui.renderPricing({ ...sampleDash, pricing: { ...sampleDash.pricing, mode: 'promo' } });
-  assert.equal(ui.find(priceTree, 'agy-pricing-mode-promo')?.props?.['aria-pressed'], true);
-  const promoCarbonRow = ui.findAll(priceTree, n => n.type === 'tr' && n.props?.['data-model'] === 'gemini-4-carbon')[0];
-  const promoTag = ui.find(promoCarbonRow, 'agy-price-promo-tag');
-  assert.equal(promoTag?.props?.['data-active'], 'true');
-  const promoText = ui.collectText(promoCarbonRow);
-  assert.ok(promoText.includes('API 优惠至 2099-11-30'));
-  assert.ok(promoText.includes('$2'));
-  assert.ok(promoText.includes('$10'));
-  assert.equal(promoText.includes('正式 $4'), false);
-  assert.equal(ui.find(ui.renderOverview(sampleDash), 'agy-overview-cost-basis'), null);
-  const reqPromo = ui.renderEventTable(sampleDash, false);
-  const promoCostHeader = ui.findAll(reqPromo, n => n.type === 'th' && n.props?.className?.includes('pt-cost-th'))[0];
-  assert.match(promoCostHeader?.props?.['data-pt-tip'], /限时首发优惠/);
-
-  // 4. English locale in promo mode shows clean expiry badge with zero middle dots (and hides it in standard mode)
+  // 3. Legacy promo setting still renders standard list rates cleanly in English with zero forbidden dots.
   const enUi = createPanelHarness(
-    { activeId: 'acct-1', accounts: [{ id: 'acct-1', email: 'alice@example.com', tier: { id: 'g1-pro-tier', name: 'Google AI Pro' }, groups: [] }] },
-    { enabled: true, language: 'en', pricingMode: 'promo' }
+    { activeId: 'acct-1', accounts: [{ id: 'acct-1', email: 'alice@example.com', name: 'Alice Chen', tier: { id: 'g1-pro-tier', name: 'Google AI Pro' }, groups: [] }] },
+    { enabled: true, language: 'en', pricingMode: 'promo' },
+    { rates: sampleDash.pricing.rates }
   );
   const enTree = enUi.renderPricing({ ...sampleDash, pricing: { ...sampleDash.pricing, mode: 'promo' } });
   const enText = enUi.collectText(enTree);
-  assert.ok(enText.includes('API promo thru 2099-11-30'));
-  assert.equal(enText.includes('API promo $2'), false);
+  assert.equal(enUi.find(enTree, 'agy-pricing-mode'), null);
+  assert.equal(enUi.find(enTree, 'agy-price-promo-tag'), null);
+  assert.ok(enText.includes('$4'));
+  assert.ok(enText.includes('$20'));
   for (const forbidden of ['\u00b7', '\u2022', '\u2027', '\u30fb']) {
     assert.equal(enText.includes(forbidden), false);
   }
@@ -1987,7 +1971,8 @@ test('Inactive API promotions are absent from Settings, search, Pricing, and the
       assert.equal(ui.find(ui.renderPricing(dashboard), 'agy-pricing-mode'), null);
       const eventTable = ui.renderEventTable(dashboard, false);
       const costHeader = ui.findAll(eventTable, n => n.type === 'th' && n.props?.className?.includes('pt-cost-th'))[0];
-      assert.equal(costHeader?.props?.['data-pt-tip'], 'Estimated API-equivalent cost using official public API list rates. Subscription billing is separate.');
+      assert.match(costHeader?.props?.['data-pt-tip'] || '', /^Estimated API-equivalent cost using official public API list rates\./);
+      assert.equal(/introductory promos|Switch basis/i.test(costHeader?.props?.['data-pt-tip'] || ''), false);
       const overview = ui.renderOverview(dashboard);
       assert.deepEqual(ui.findAll(overview, n => /introductory promos|Switch basis/i.test(n.props?.['data-pt-tip'] || '')), []);
     }
