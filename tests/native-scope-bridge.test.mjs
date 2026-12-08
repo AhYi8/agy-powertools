@@ -339,3 +339,80 @@ test('declaredNativeNames captures function declarations and cache format v2 inv
   assert.deepEqual(receivedHeaders, {}, 'stale v1 cache must not send If-None-Match');
   assert.deepEqual(fresh, ['M', 'kS', 'hid', 'genFn']);
 });
+
+test('Antigravity 2.39.0 quota adapter falls back from conversationService to core.cloudCodeService(boolean) and Redux modelQuotaApi', async () => {
+  const vm = await import('node:vm');
+  const clientSource = readFileSync(new URL('../lib/native-client.js', import.meta.url), 'utf8');
+
+  const cloudCalls = [];
+  const sampleGroup = {
+    displayName: 'Gemini Models',
+    buckets: [{ bucketId: 'gemini-5h', window: '5h', remaining: { case: 'remainingFraction', value: 0.75 } }]
+  };
+  let cloudCodeSvc = {
+    async retrieveUserQuotaSummary(forceRefresh) {
+      cloudCalls.push(forceRefresh);
+      return { response: { groups: [sampleGroup] } };
+    }
+  };
+  let legacySvc = { forkConversation() {} }; // Antigravity 2.39.0 conversationService without retrieveUserQuotaSummary
+  let reduxState = {
+    modelQuotaApi: {
+      queries: { all: { data: { groups: [{ displayName: 'Fallback', buckets: [] }] } } }
+    }
+  };
+
+  const fiberRoot = {
+    tag: 10,
+    type: { _context: 'store' },
+    memoizedProps: { value: { store: { getState: () => reduxState, dispatch() {} } } },
+    return: {
+      tag: 10,
+      type: { _context: 'core' },
+      memoizedProps: { value: { core: { get cloudCodeService() { return cloudCodeSvc; } } } },
+      return: {
+        tag: 10,
+        type: { _context: 'conv' },
+        memoizedProps: { value: legacySvc },
+        return: null
+      }
+    }
+  };
+  const fakeEl = { __reactFiber$test: fiberRoot };
+  const sandbox = {
+    document: { querySelector: () => fakeEl },
+    location: { pathname: '/' },
+    B: { createElement: () => null },
+    console,
+    setTimeout,
+    clearTimeout,
+    URL,
+    Promise
+  };
+  sandbox.globalThis = sandbox;
+  vm.runInNewContext(clientSource, sandbox);
+  const adapter = sandbox.__agyNativeAdapter;
+
+  // 1. 2.39.0 core.cloudCodeService receives strict boolean (false, then true)
+  const r1 = await adapter.retrieveUserQuotaSummary({});
+  assert.equal(r1.response.groups[0].displayName, 'Gemini Models');
+  const r2 = await adapter.retrieveUserQuotaSummary({ forceRefresh: true });
+  assert.equal(r2.response.groups[0].displayName, 'Gemini Models');
+  assert.deepEqual(cloudCalls, [false, true]);
+
+  // 2. Redux modelQuotaApi fallback when cloudCodeService is momentarily absent
+  cloudCodeSvc = null;
+  const r3 = await adapter.retrieveUserQuotaSummary({});
+  assert.equal(r3.response.groups[0].displayName, 'Fallback');
+
+  // 3. Legacy <= 2.38.0 conversationService.retrieveUserQuotaSummary({ forceRefresh }) still wins when present
+  const legacyCalls = [];
+  legacySvc.retrieveUserQuotaSummary = async opts => {
+    legacyCalls.push(opts);
+    return { response: { groups: [{ displayName: 'Legacy', buckets: [] }] } };
+  };
+  const r4 = await adapter.retrieveUserQuotaSummary({ forceRefresh: true });
+  assert.equal(r4.response.groups[0].displayName, 'Legacy');
+  assert.equal(legacyCalls.length, 1);
+  assert.equal(legacyCalls[0].forceRefresh, true);
+});
