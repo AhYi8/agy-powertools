@@ -155,6 +155,9 @@ test('local state revises cached pricing at UTC midnight and sends settings chan
     }
   });
   const state = knownRev => rpc('state', undefined, { conversationId, knownRev });
+  writeFileSync(join(dataDir, 'pricing.json'), JSON.stringify({
+    rates: [{ model: 'gemini-4-argon', input: 2, cache: 0.1, output: 10, until: '2026-12-01', next: { input: 4, cache: 0.2, output: 20 } }]
+  }));
   const first = await state();
   assert.equal(first.costUsd, 4);
   assert.equal(parses, 1);

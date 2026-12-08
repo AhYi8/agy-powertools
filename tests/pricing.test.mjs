@@ -7,10 +7,26 @@ import { join } from 'node:path';
 import {
   createExchangeRateStore, createPricingStore, CURRENCIES, CURRENCY_META, DEFAULT_CNY_RATE, DEFAULT_FX_RATES,
   estimateCacheSavingsUsd, estimateCost, formatCurrency, FX_CURRENCIES, isValidFxRate, parseExchangeRate,
-  parseExchangeRates, parseOfficialPricing
+  parseExchangeRates, parseOfficialPricing, resolveRate
 } from '../lib/pricing.mjs';
 import { nativeSource, startNativeIntegration } from '../lib/native-host.mjs';
 import { createSettingsStore } from '../lib/settings.mjs';
+
+test('the baseline uses settled Carbon and Argon rates in both pricing modes', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'agy-settled-prices-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const { rates } = createPricingStore(dir).get();
+  for (const model of ['gemini-4-carbon', 'gemini-4-argon']) {
+    const rate = rates.find(candidate => candidate.model === model);
+    const date = '2026-11-24';
+    assert.equal(resolveRate(rate, { date }).hasScheduled, false);
+    assert.deepEqual({ input: rate.input, cache: rate.cache, output: rate.output }, { input: 4, cache: 0.2, output: 20 });
+    const request = { model, inputTokens: 1e6, cacheReadTokens: 1e6, outputTokens: 1e6 };
+    for (const pricingMode of ['promo', 'standard']) {
+      assert.equal(estimateCost(request, rates, { pricingMode, date }), 24.2);
+    }
+  }
+});
 
 test('CURRENCIES, CURRENCY_META, and formatCurrency support all 16 global currencies including zero-decimal formatting', () => {
   assert.deepEqual([...CURRENCIES], ['USD', 'CNY', 'HKD', 'TWD', 'EUR', 'GBP', 'JPY', 'KRW', 'THB', 'SGD', 'CAD', 'AUD', 'BRL', 'TRY', 'VND', 'RUB']);

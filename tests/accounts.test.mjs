@@ -19,6 +19,7 @@ import {
 } from '../lib/account-helpers.mjs';
 import { createAccountsStore } from '../lib/accounts.mjs';
 import { createSshHostAccountsManager } from '../lib/ssh-accounts-store.mjs';
+import { resolveRate } from '../lib/pricing.mjs';
 import { createQuotaTracker } from '../lib/quota.mjs';
 import { toZhTw } from '../lib/zh-tw.mjs';
 import { getLocalePack, SUPPORTED_LANGUAGES } from '../lib/locales/index.mjs';
@@ -374,6 +375,7 @@ function createPanelHarness(accountsData, opts = {}, hooks = {}) {
     Intl,
     URL,
     __agyToZhTw: toZhTw,
+    __agyResolveRate: resolveRate,
     ...(hooks.i18n ? { __agyI18n: hooks.i18n } : {}),
     window: hooks.window || { addEventListener() {}, removeEventListener() {} },
     ...hooks.browserGlobals,
@@ -420,6 +422,7 @@ function createPanelHarness(accountsData, opts = {}, hooks = {}) {
     account: () => hooks.account ?? null,
     accountFetchedAt: () => hooks.accountFetchedAt ?? null,
     dashboard: () => typeof hooks.dashboard === 'function' ? hooks.dashboard() : (hooks.dashboard ?? null),
+    rates: () => typeof hooks.rates === 'function' ? hooks.rates() : hooks.rates,
     proxyStatus: () => typeof hooks.proxyStatus === 'function' ? hooks.proxyStatus() : (hooks.proxyStatus ?? null),
     capabilities: () => hooks.capabilities ?? { plan: 'Google AI Ultra', planId: 'g1-ultra-tier', email: 'alice@example.com', name: 'Alice Chen' },
     estimates: () => hooks.estimates ?? [],
@@ -1885,7 +1888,7 @@ test('Pricing provides standard vs API promo basis switch, clean single-row rate
   const ui = createPanelHarness(
     { activeId: 'acct-1', accounts: [{ id: 'acct-1', email: 'alice@example.com', name: 'Alice Chen', tier: { id: 'g1-ultra-tier', name: 'Google AI Ultra 20x' }, groups: [] }] },
     { enabled: true, language: 'zh-CN', pricingMode: 'standard', overviewRange: '24h' },
-    { onChange: patch => changes.push(patch) }
+    { rates: sampleDash.pricing.rates, onChange: patch => changes.push(patch) }
   );
 
   // 1. Default standard mode: clean toolbar without bloated context banner, single-line standard prices ($4/$20/$0.2), no promo tag noise
@@ -1927,6 +1930,8 @@ test('Pricing provides standard vs API promo basis switch, clean single-row rate
   assert.ok(ui.find(settingsTree, 'agy-setting-row-pricingMode'));
   assert.equal(ui.find(settingsTree, 'agy-pricing-mode-select-standard')?.props?.selected, true);
   assert.ok(ui.collectText(ui.find(settingsTree, 'agy-pricing-mode-select')).includes('正式标准价'));
+  ui.find(settingsTree, 'agy-settings-search').props.onChange({ target: { value: '费用估算口径' } });
+  assert.ok(ui.find(ui.renderSettings(), 'agy-setting-row-pricingMode'));
 
   // 3. Switch to promo mode via segmented control: shows $2/$10/$0.1 single-row values and active expiry tag
   ui.find(priceTree, 'agy-pricing-mode-promo').props.onClick();
@@ -1943,6 +1948,9 @@ test('Pricing provides standard vs API promo basis switch, clean single-row rate
   assert.ok(promoText.includes('$10'));
   assert.equal(promoText.includes('正式 $4'), false);
   assert.equal(ui.find(ui.renderOverview(sampleDash), 'agy-overview-cost-basis'), null);
+  const reqPromo = ui.renderEventTable(sampleDash, false);
+  const promoCostHeader = ui.findAll(reqPromo, n => n.type === 'th' && n.props?.className?.includes('pt-cost-th'))[0];
+  assert.match(promoCostHeader?.props?.['data-pt-tip'], /限时首发优惠/);
 
   // 4. English locale in promo mode shows clean expiry badge with zero middle dots (and hides it in standard mode)
   const enUi = createPanelHarness(
@@ -1955,6 +1963,34 @@ test('Pricing provides standard vs API promo basis switch, clean single-row rate
   assert.equal(enText.includes('API promo $2'), false);
   for (const forbidden of ['\u00b7', '\u2022', '\u2027', '\u30fb']) {
     assert.equal(enText.includes(forbidden), false);
+  }
+});
+
+test('Inactive API promotions are absent from Settings, search, Pricing, and the cost tooltip', () => {
+  const settledRate = { model: 'gemini-4-carbon', input: 4, output: 20, cache: 0.2 };
+  const expiredRate = { ...settledRate, input: 2, output: 10, cache: 0.1, until: '2000-01-01', next: settledRate };
+  for (const pricingMode of ['promo', 'standard']) {
+    for (const rate of [settledRate, expiredRate]) {
+      const rates = [rate];
+      const ui = createPanelHarness(null, { language: 'en', pricingMode }, { rates, defaults: { pricingMode: 'standard' } });
+      let tree = ui.renderSettings();
+      ui.find(tree, 'agy-settings-cat-features').props.onClick();
+      tree = ui.renderSettings();
+      assert.equal(ui.find(tree, 'agy-setting-row-pricingMode'), null);
+      assert.equal(ui.find(tree, 'agy-section-reset-features-telemetry'), null);
+      ui.find(tree, 'agy-settings-search').props.onChange({ target: { value: 'Cost estimation basis' } });
+      tree = ui.renderSettings();
+      assert.equal(ui.find(tree, 'agy-setting-row-pricingMode'), null);
+      assert.ok(ui.find(tree, 'agy-settings-search-empty'));
+
+      const dashboard = { pricing: { mode: pricingMode, rates }, requests: [], errors: [] };
+      assert.equal(ui.find(ui.renderPricing(dashboard), 'agy-pricing-mode'), null);
+      const eventTable = ui.renderEventTable(dashboard, false);
+      const costHeader = ui.findAll(eventTable, n => n.type === 'th' && n.props?.className?.includes('pt-cost-th'))[0];
+      assert.equal(costHeader?.props?.['data-pt-tip'], 'Estimated API-equivalent cost using official public API list rates. Subscription billing is separate.');
+      const overview = ui.renderOverview(dashboard);
+      assert.deepEqual(ui.findAll(overview, n => /introductory promos|Switch basis/i.test(n.props?.['data-pt-tip'] || '')), []);
+    }
   }
 });
 
@@ -2678,7 +2714,7 @@ test('Settings renders 5 category tabs, live cross-category search, nested subor
   const expectedCats = [
     ['general', '常规与外观', 'agy-setting-row-language'],
     ['beams', '动效与侧栏', 'agy-setting-row-composerWorkingBeam'],
-    ['features', '统计与增强', 'agy-setting-row-pricingMode'],
+    ['features', '统计与增强', 'agy-setting-row-tokenUnit'],
     ['accounts', '账号与网络', 'agy-setting-row-multiAccount'],
     ['system', '系统与维护', 'agy-setting-row-configTransfer']
   ];
@@ -9289,6 +9325,7 @@ test('PR #433 audit edge cases: partial syncActive preserves enrichment, 5x->20x
     const dash = {
       activeAccountEmail: 'upgraded@example.com',
       accountEmails: ['upgraded@example.com', 'other@example.com'],
+      pricing: { rates: [{ model: 'gemini-4-neon', input: 1.5, cache: 0.075, output: 7.5, until: '2099-12-01', next: { input: 3, cache: 0.15, output: 15 } }] },
       requests: [
         { id: 'r1', model: 'Gemini 4 Neon', timestampMs: now - 20_000, status: 'success', inputTokens: 1000, cacheReadTokens: 0, outputTokens: 200, costUsd: 0.01, accountEmail: 'upgraded@example.com' },
         { id: 'r2', model: 'Claude Opus 5.5', timestampMs: now - 10_000, status: 'error', error: 'timeout', inputTokens: 0, cacheReadTokens: 0, outputTokens: 0, accountEmail: 'other@example.com' },
