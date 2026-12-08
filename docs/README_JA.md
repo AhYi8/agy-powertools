@@ -316,6 +316,11 @@ sh ./install.sh
 
 ## 変更履歴
 
+### v2.20.0-beta.23
+
+**不具合修正と改善**
+- **quota** Antigravity 2.39.0 で `retrieveUserQuotaSummary` が `core.cloudCodeService`（真偽値引数）と Redux `modelQuotaApi` に移行された変更に対応し、概要パネルの残量表示、入力欄インジケーター、マルチアカウント残量同期を復旧
+
 ### v2.20.0-beta.22
 
 **新機能**

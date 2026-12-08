@@ -316,6 +316,11 @@ sh ./install.sh
 
 ## 변경 이력
 
+### v2.20.0-beta.23
+
+**버그 수정 및 개선**
+- **quota** Antigravity 2.39.0에서 `retrieveUserQuotaSummary`가 `core.cloudCodeService`(불리언 인자)와 Redux `modelQuotaApi`로 이동된 변경에 대응하여 개요 할당량, 입력창 할당량 표시기 및 다중 계정 동기화를 복구
+
 ### v2.20.0-beta.22
 
 **새 기능**

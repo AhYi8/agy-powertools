@@ -316,6 +316,11 @@ Die folgenden Erweiterungen werden unabhängig von Community-Autoren gepflegt un
 
 ## Changelog
 
+### v2.20.0-beta.23
+
+**Fehlerbehebungen und Feinschliff**
+- **quota** Anpassung an die Verschiebung von `retrieveUserQuotaSummary` in Antigravity 2.39.0 nach `core.cloudCodeService` (boolescher Parameter) mit Redux-`modelQuotaApi`-Fallback; Übersichtskontingent, Eingabefeld-Anzeige und Kontosynchronisierung wiederhergestellt
+
 ### v2.20.0-beta.22
 
 **Neue Funktionen**

@@ -316,6 +316,11 @@ The extensions below are maintained and published independently by community aut
 
 ## Changelog
 
+### v2.20.0-beta.23
+
+**Fixes & Polish**
+- **quota** Adapted to Antigravity 2.39.0 moving `retrieveUserQuotaSummary` from the conversation service to `core.cloudCodeService` (boolean argument) with Redux `modelQuotaApi` fallback, restoring Overview quota, composer quota indicator, and multi-account quota sync
+
 ### v2.20.0-beta.22
 
 **Features**

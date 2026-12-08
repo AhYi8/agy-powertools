@@ -316,6 +316,11 @@ Các tiện ích dưới đây do tác giả cộng đồng duy trì và phát h
 
 ## Lịch sử phiên bản
 
+### v2.20.0-beta.23
+
+**Sửa lỗi và cải thiện**
+- **quota** Thích ứng với việc Antigravity 2.39.0 chuyển `retrieveUserQuotaSummary` sang `core.cloudCodeService` (tham số boolean) kèm dự phòng Redux `modelQuotaApi`, khôi phục hạn mức ở bảng tổng quan, chỉ báo ô nhập liệu và đồng bộ nhiều tài khoản
+
 ### v2.20.0-beta.22
 
 **Tính năng mới**

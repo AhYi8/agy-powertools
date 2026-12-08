@@ -316,6 +316,11 @@ Aşağıdaki uzantılar topluluk yazarları tarafından bağımsız olarak geli�
 
 ## Sürüm Notları
 
+### v2.20.0-beta.23
+
+**Düzeltmeler ve İyileştirmeler**
+- **quota** Antigravity 2.39.0 sürümünde `retrieveUserQuotaSummary` yönteminin `core.cloudCodeService` (mantıksal parametre) ve Redux `modelQuotaApi` yedeğine taşınmasına uyum sağlanarak genel bakış kotası, giriş kutusu göstergesi ve çoklu hesap eşitlemesi geri kazandırıldı
+
 ### v2.20.0-beta.22
 
 **Yeni Özellikler**

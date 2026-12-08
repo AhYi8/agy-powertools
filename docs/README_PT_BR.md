@@ -316,6 +316,11 @@ As extensões abaixo são mantidas e publicadas de forma independente por autore
 
 ## Registro de alterações
 
+### v2.20.0-beta.23
+
+**Correções e melhorias**
+- **quota** Adaptado à migração de `retrieveUserQuotaSummary` no Antigravity 2.39.0 para `core.cloudCodeService` (argumento booleano) com fallback no Redux `modelQuotaApi`, restaurando a cota na visão geral, o indicador do compositor e a sincronização multiconta
+
 ### v2.20.0-beta.22
 
 **Novidades**

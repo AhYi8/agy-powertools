@@ -316,6 +316,11 @@ sh ./install.sh
 
 ## 更新日誌
 
+### v2.20.0-beta.23
+
+**問題修復與最佳化**
+- **quota** 適配 Antigravity 2.39.0 將額度介面 `retrieveUserQuotaSummary` 遷移至 `core.cloudCodeService`（布林參數）與 Redux `modelQuotaApi` 快取的變更，恢復右側概覽面板、輸入框額度指示器與多帳號額度同步
+
 ### v2.20.0-beta.22
 
 **新功能**
