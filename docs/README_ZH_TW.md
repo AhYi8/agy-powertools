@@ -316,6 +316,12 @@ sh ./install.sh
 
 ## 更新日誌
 
+### v2.19.22
+
+**問題修復與加固**
+- **compat** 緊急適配 Antigravity 2.39.0 的 Closure 閉包 IIFE 打包變更，透過 Node 24 安全的單次 CDP 作用域橋接與安全 trampoline 掛載恢復全部原生元件繫結與 Hook，完全向下相容 Antigravity 2.38.0 及更早版本
+- **quota** 適配 Antigravity 2.39.0 將額度介面 `retrieveUserQuotaSummary` 遷移至 `core.cloudCodeService`（布林參數）與 Redux `modelQuotaApi` 快取的變更，恢復右側概覽面板、輸入框額度指示器與多帳號額度同步
+
 ### v2.19.21
 
 **問題修復與加固**

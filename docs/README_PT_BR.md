@@ -316,6 +316,12 @@ As extensões abaixo são mantidas e publicadas de forma independente por autore
 
 ## Registro de alterações
 
+### v2.19.22
+
+**Correções e estabilidade**
+- **compat** Compatibilidade total restaurada com o bundle Closure-IIFE do Antigravity 2.39.0 por meio de ponte de escopo CDP única compatível com Node 24 e hooks trampoline, mantendo retrocompatibilidade total com o Antigravity 2.38.0 e anteriores
+- **quota** Adaptado à migração de `retrieveUserQuotaSummary` no Antigravity 2.39.0 para `core.cloudCodeService` (argumento booleano) com fallback no Redux `modelQuotaApi`, restaurando a cota na visão geral, o indicador do compositor e a sincronização multiconta
+
 ### v2.19.21
 
 **Correções e estabilidade**

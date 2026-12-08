@@ -316,6 +316,12 @@ sh ./install.sh
 
 ## 変更履歴
 
+### v2.19.22
+
+**不具合修正と堅牢化**
+- **compat** Antigravity 2.39.0 の Closure IIFE バンドルに完全対応。Node 24 でも安全な単発 CDP スコープブリッジと trampoline フックにより全ネイティブバインディングを復旧し、Antigravity 2.38.0 以前との互換性も維持
+- **quota** Antigravity 2.39.0 で `retrieveUserQuotaSummary` が `core.cloudCodeService`（真偽値引数）と Redux `modelQuotaApi` に移行された変更に対応し、概要パネルの残量表示、入力欄インジケーター、マルチアカウント残量同期を復旧
+
 ### v2.19.21
 
 **不具合修正と堅牢化**

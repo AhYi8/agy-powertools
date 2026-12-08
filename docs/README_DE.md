@@ -316,6 +316,12 @@ Die folgenden Erweiterungen werden unabhängig von Community-Autoren gepflegt un
 
 ## Changelog
 
+### v2.19.22
+
+**Fehlerbehebungen und Härtung**
+- **compat** Volle Kompatibilität mit dem Closure-IIFE-Bundle von Antigravity 2.39.0 über eine Node-24-sichere einmalige CDP-Scope-Brücke und Trampoline-Hooks wiederhergestellt, vollständig abwärtskompatibel zu Antigravity 2.38.0 und älter
+- **quota** Anpassung an die Verschiebung von `retrieveUserQuotaSummary` in Antigravity 2.39.0 nach `core.cloudCodeService` (boolescher Parameter) mit Redux-`modelQuotaApi`-Fallback; Übersichtskontingent, Eingabefeld-Anzeige und Kontosynchronisierung wiederhergestellt
+
 ### v2.19.21
 
 **Fehlerbehebungen und Härtung**

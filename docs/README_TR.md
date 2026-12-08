@@ -316,6 +316,12 @@ Aşağıdaki uzantılar topluluk yazarları tarafından bağımsız olarak geli�
 
 ## Sürüm Notları
 
+### v2.19.22
+
+**Hata Düzeltmeleri ve Güçlendirme**
+- **compat** Antigravity 2.39.0 Closure-IIFE paketiyle tam uyumluluk Node 24 güvenli tek seferlik CDP kapsam köprüsü ve trampoline kancalarıyla geri kazandırıldı; Antigravity 2.38.0 ve öncesiyle tam geriye dönük uyumluluk korundu
+- **quota** Antigravity 2.39.0 sürümünde `retrieveUserQuotaSummary` yönteminin `core.cloudCodeService` (mantıksal parametre) ve Redux `modelQuotaApi` yedeğine taşınmasına uyum sağlanarak genel bakış kotası, giriş kutusu göstergesi ve çoklu hesap eşitlemesi geri kazandırıldı
+
 ### v2.19.21
 
 **Hata Düzeltmeleri ve Güçlendirme**

@@ -316,6 +316,12 @@ sh ./install.sh
 
 ## 변경 이력
 
+### v2.19.22
+
+**버그 수정 및 안정화**
+- **compat** Antigravity 2.39.0의 Closure IIFE 번들에 완전 대응하여 Node 24 안전한 단발성 CDP 스코프 브리지와 trampoline 훅으로 모든 네이티브 바인딩을 복구했으며 Antigravity 2.38.0 이하 버전과도 완벽 호환
+- **quota** Antigravity 2.39.0에서 `retrieveUserQuotaSummary`가 `core.cloudCodeService`(불리언 인자)와 Redux `modelQuotaApi`로 이동된 변경에 대응하여 개요 할당량, 입력창 할당량 표시기 및 다중 계정 동기화를 복구
+
 ### v2.19.21
 
 **버그 수정 및 안정화**

@@ -316,6 +316,12 @@ Las extensiones siguientes son mantenidas y publicadas de forma independiente po
 
 ## Registro de cambios
 
+### v2.19.22
+
+**Correcciones y endurecimiento**
+- **compat** Restaurada la compatibilidad total con el paquete Closure-IIFE de Antigravity 2.39.0 mediante un puente de ámbito CDP único compatible con Node 24 y ganchos trampoline, manteniendo plena compatibilidad con Antigravity 2.38.0 y anteriores
+- **quota** Adaptado al traslado de `retrieveUserQuotaSummary` en Antigravity 2.39.0 a `core.cloudCodeService` (parámetro booleano) con respaldo en Redux `modelQuotaApi`, restaurando la cuota en el panel general, el indicador del compositor y la sincronización multicuenta
+
 ### v2.19.21
 
 **Correcciones y endurecimiento**

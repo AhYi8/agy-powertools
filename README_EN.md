@@ -316,6 +316,12 @@ The extensions below are maintained and published independently by community aut
 
 ## Changelog
 
+### v2.19.22
+
+**Bug Fixes & Hardening**
+- **compat** Restored full compatibility with Antigravity 2.39.0 Closure-Compiler IIFE bundles via a Node 24-safe one-shot CDP scope bridge and trampoline hooks, keeping full backward compatibility with Antigravity 2.38.0 and earlier
+- **quota** Adapted to Antigravity 2.39.0 moving `retrieveUserQuotaSummary` from the conversation service to `core.cloudCodeService` (boolean argument) with Redux `modelQuotaApi` fallback, restoring Overview quota, composer quota indicator, and multi-account quota sync
+
 ### v2.19.21
 
 **Bug Fixes & Hardening**

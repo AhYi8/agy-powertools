@@ -316,6 +316,12 @@ Các tiện ích dưới đây do tác giả cộng đồng duy trì và phát h
 
 ## Lịch sử phiên bản
 
+### v2.19.22
+
+**Sửa lỗi và gia cố ổn định**
+- **compat** Khôi phục tương thích hoàn toàn với gói Closure-IIFE của Antigravity 2.39.0 thông qua cầu phạm vi CDP một lần an toàn cho Node 24 và trampoline hook, giữ nguyên tương thích ngược với Antigravity 2.38.0 trở về trước
+- **quota** Thích ứng với việc Antigravity 2.39.0 chuyển `retrieveUserQuotaSummary` sang `core.cloudCodeService` (tham số boolean) kèm dự phòng Redux `modelQuotaApi`, khôi phục hạn mức ở bảng tổng quan, chỉ báo ô nhập liệu và đồng bộ nhiều tài khoản
+
 ### v2.19.21
 
 **Sửa lỗi và gia cố ổn định**
