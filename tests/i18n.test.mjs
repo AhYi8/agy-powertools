@@ -3952,7 +3952,7 @@ test('Issue #470: localizeHostUi=false keeps native host DOM and Swarm boot sour
   // Powertools own UI strings still localize across all 13 languages without forbidden dots
   const { uiText } = ctx.__agyI18n;
   const forbiddenDot = /[\u00b7\u2022\u2027\u30fb]/u;
-  const labelZh = '汉化 Antigravity 原生界面';
+  const labelZh = '翻译 Antigravity 原生界面';
   const labelEn = 'Localize Antigravity native UI';
   const descZh = '默认开启。关闭后保持 Antigravity 原生界面为英文，仅将所选语言应用于 Powertools 自身界面。';
   const descEn = 'On by default. Turn off to keep Antigravity native UI in English and apply the selected language only to Powertools itself.';
@@ -3969,7 +3969,7 @@ test('Issue #470: localizeHostUi=false keeps native host DOM and Swarm boot sour
       assert.equal(label, labelZh);
       assert.equal(desc, descZh);
     } else if (lang === 'zh-TW') {
-      assert.equal(label, '漢化 Antigravity 原生介面');
+      assert.equal(label, '翻譯 Antigravity 原生介面');
       assert.equal(desc, '預設開啟。關閉後保持 Antigravity 原生介面為英文，僅將所選語言應用於 Powertools 自身介面。');
     } else {
       assert.notEqual(label, labelEn, `${lang}: missing translation for ${labelEn}`);
