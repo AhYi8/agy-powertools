@@ -8,7 +8,7 @@
     <a href="https://github.com/WhiteBr1ck/agy-powertools/releases"><img src="https://img.shields.io/github/v/release/WhiteBr1ck/agy-powertools?label=Release&color=2563eb" height="20" alt="Release" /></a>
     <a href="https://github.com/WhiteBr1ck/agy-powertools/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/WhiteBr1ck/agy-powertools/ci.yml?label=CI" height="20" alt="CI" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/github/license/WhiteBr1ck/agy-powertools?label=License&color=16a34a" height="20" alt="MIT License" /></a>
-    <img src="https://img.shields.io/badge/Antigravity-2.33--2.38%2B-0f172a" height="20" alt="Antigravity 2.33-2.38+" />
+    <img src="https://img.shields.io/badge/Antigravity-2.33--2.39%2B-0f172a" height="20" alt="Antigravity 2.33-2.39+" />
     <img src="https://img.shields.io/badge/Node.js-%3E%3D22.13-339933" height="20" alt="Node.js >= 22.13" />
     <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20WSL2-475569" height="20" alt="Platform" />
   </p>
@@ -128,7 +128,7 @@ Powertools maintains two release channels, **Stable** and **Beta**, sharing the 
 
 | Item | Stable | Beta |
 | --- | --- | --- |
-| Version line | `v2.19.x` | `v2.20.0-beta.x` |
+| Version line | `v2.20.x` | `v2.21.0-beta.x` |
 | Default channel | Active on fresh install | Opt-in via Settings |
 | Release cadence | Steadier, focused on verified fixes and client compatibility | More frequent, introducing new features while they settle |
 | Recommended for | Daily work where predictable behavior matters | Testing upcoming features and sharing feedback |
@@ -139,9 +139,9 @@ Powertools maintains two release channels, **Stable** and **Beta**, sharing the 
 2. Change **Update channel** to **Beta** or **Stable**, then click **Check for updates** to install.
 3. Returning from Beta to Stable **does not force a downgrade**. The plugin stays on your current build until a newer Stable version is published. Switching channels preserves settings, saved accounts, and local usage history.
 
-### Features currently exclusive to v2.20 Beta
+### Highlights Graduated in v2.20.0 Stable
 
-The following features are currently available in `v2.20.0-beta.x` and will graduate to Stable after validation:
+The following features from the `v2.20.0-beta.x` cycle have graduated into `v2.20.0` Stable (upcoming experimental features will ship first in `v2.21.0-beta.x`):
 
 - **Workspace and offline previews**: Composer Git status and branch switcher bar (open workspace folder, search and switch local branches, inspect worktree checkouts, off by default); offline Office preview for `.xlsx`, `.csv`, `.tsv`, and `.docx` (off by default); local HTML preview in the built-in browser (off by default).
 - **AI helpers and external subagents**: Local **Claude Code CLI** backend for external subagents; unified multi-column provider, model, and reasoning-effort picker; composer prompt enhancer (`Alt+Shift+E` by default with custom hotkey recording and one-click restore, off by default); separate translation target language and custom sidebar title translation prompt.
@@ -317,6 +317,24 @@ The extensions below are maintained and published independently by community aut
 ---
 
 ## Changelog
+
+### v2.20.0
+
+**Milestone Stable Release**
+- **Graduation** Brings the entire `v2.20.0-beta.1` through `beta.23` cycle to Stable: Antigravity 2.39.0 compatibility and quota support, local Claude Code CLI subagent backend with native zero-polling wakeup (#437), unified external Antigravity ACP discovery with per-account quota attribution, composer Git branch bar, offline Office and local HTML previews, multi-theme custom CSS manager, WebDAV non-secret sync, prompt enhancer, 7-day weekly quota pace line, model routing variant comparison, and curated companion extensions directory
+
+**New Features**
+- **i18n** Added an independent "Localize Antigravity native UI" (`localizeHostUi`) toggle to keep Antigravity native UI in English while applying the chosen language only to Powertools (#470, PR #471)
+- **ui** Added composer working border beam thickness control (PR #445), aligned the intent-prediction `[Tab]` badge and refresh icon (PR #451), and matched the Actual model row font size in Session Stats
+- **subagents** Exposed and forwarded `contextWindow` in external subagent MCP results (PR #426) and added Agent Commander ACP Bridge to the curated companion extensions directory (PR #466)
+
+**Fixes & Polish**
+- **perf** Cut `native-i18n.js` streaming overhead with O(1) translated-subtree tracking, skipping markdown bodies in `TreeWalker`, and disconnecting `MutationObserver` when host UI localization is English or off (#452)
+- **update** Replaced `cpSync`/`rmSync` on Windows for non-ASCII paths (#454, PR #456) and added retry backoff plus orphan temp cleanup on in-place backup rename (#461)
+- **external-agent** Expanded output budget and added recovery for Direct-API reasoning-model compaction truncation (#472, PR #473)
+- **sidebar** Locked running-group FIFO ordering and fixed keep-read item drops (PR #450)
+- **intent-predict** Improved Markdown-to-DOM transcript matching and mixed-step assistant reply extraction (#458)
+- **sidecar / ssh** Added ISO timestamps to `sidecar.log` status lines (#453), skipped launcher healing when disabled and added an Antigravity FAQ risk warning on auto-switch (#444), and extended SSH auth-failure backoff to 5 minutes with actionable `ssh-agent` guidance (#463)
 
 ### v2.20.0-beta.23
 

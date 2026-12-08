@@ -8,7 +8,7 @@
     <a href="https://github.com/WhiteBr1ck/agy-powertools/releases"><img src="https://img.shields.io/github/v/release/WhiteBr1ck/agy-powertools?label=Release&color=2563eb" height="20" alt="Release" /></a>
     <a href="https://github.com/WhiteBr1ck/agy-powertools/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/WhiteBr1ck/agy-powertools/ci.yml?label=CI" height="20" alt="CI" /></a>
     <a href="../LICENSE"><img src="https://img.shields.io/github/license/WhiteBr1ck/agy-powertools?label=License&color=16a34a" height="20" alt="MIT License" /></a>
-    <img src="https://img.shields.io/badge/Antigravity-2.33--2.38%2B-0f172a" height="20" alt="Antigravity 2.33-2.38+" />
+    <img src="https://img.shields.io/badge/Antigravity-2.33--2.39%2B-0f172a" height="20" alt="Antigravity 2.33-2.39+" />
     <img src="https://img.shields.io/badge/Node.js-%3E%3D22.13-339933" height="20" alt="Node.js >= 22.13" />
     <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20WSL2-475569" height="20" alt="Platform" />
   </p>
@@ -128,7 +128,7 @@ Powertools, aynı yerel ayarları ve kullanım verilerini paylaşan **Kararlı**
 
 | Öğe | Kararlı | Beta |
 | --- | --- | --- |
-| Sürüm hattı | `v2.19.x` | `v2.20.0-beta.x` |
+| Sürüm hattı | `v2.20.x` | `v2.21.0-beta.x` |
 | Varsayılan kanal | Yeni kurulumda etkindir | Ayarlar üzerinden isteğe bağlı etkinleştirilir |
 | Sürüm sıklığı | Daha dengeli; doğrulanmış düzeltmelere ve istemci uyumluluğuna odaklıdır | Daha sık; yeni özellikleri olgunlaşırken kullanıma sunar |
 | Önerilen kullanım | Öngörülebilir davranışın önemli olduğu günlük çalışmalar | Yaklaşan özellikleri denemek ve geri bildirim paylaşmak |
@@ -139,9 +139,9 @@ Powertools, aynı yerel ayarları ve kullanım verilerini paylaşan **Kararlı**
 2. **Güncelleme kanalı** seçeneğini **Beta** veya **Kararlı** olarak değiştirin, ardından yüklemek için **Güncellemeleri denetle** düğmesine tıklayın.
 3. Beta'dan Kararlı kanala dönmek **zorunlu sürüm düşürme yapmaz**. Daha yeni bir Kararlı sürüm yayınlanana kadar eklenti mevcut derlemede kalır. Kanal değişikliği ayarları, kayıtlı hesapları ve yerel kullanım geçmişini korur.
 
-### Şu anda yalnızca v2.20 Beta'ya özgü özellikler
+### v2.20.0 Kararlı Sürüme Aktarılan Öne Çıkanlar
 
-Aşağıdaki özellikler şu anda `v2.20.0-beta.x` sürümünde mevcuttur ve doğrulama sonrasında Kararlı kanala aktarılacaktır:
+`v2.20.0-beta.x` döngüsündeki aşağıdaki özellikler doğrulanarak `v2.20.0` Kararlı sürüme aktarıldı (yeni deneysel özellikler önce `v2.21.0-beta.x` kanalında yayınlanacaktır):
 
 - **Çalışma alanı ve çevrimdışı önizlemeler**: Yazım kutusu Git durumu ve dal değiştirici çubuğu (çalışma alanı klasörünü açma, yerel dalları arama ve değiştirme, worktree dizinlerini inceleme, varsayılan kapalı); `.xlsx`, `.csv`, `.tsv` ve `.docx` için çevrimdışı Office önizlemesi (varsayılan kapalı); yerleşik tarayıcıda yerel HTML önizlemesi (varsayılan kapalı).
 - **Yapay zeka yardımcıları ve harici alt ajanlar**: Harici alt ajanlar için yerel **Claude Code CLI** arka ucu; birleşik çok sütunlu sağlayıcı, model ve akıl yürütme düzeyi seçicisi; yazım kutusu istem geliştirici (varsayılan `Alt+Shift+E`, özel kısayol kaydı ve tek tıkla geri yükleme ile, varsayılan kapalı); ayrı çeviri hedef dili ve özel kenar çubuğu başlık çevirisi istemi.
@@ -317,6 +317,16 @@ Aşağıdaki uzantılar topluluk yazarları tarafından bağımsız olarak geli�
 ---
 
 ## Sürüm Notları
+
+### v2.20.0
+
+**Ana Kararlı Sürüm**
+- **Geçiş** `v2.20.0-beta.1` ile `beta.23` arasındaki tüm özellikleri Kararlı kanala taşır: Antigravity 2.39.0 uyumluluğu ve kota desteği, yerel Claude Code CLI alt ajan motoru ve yoklamasız yerel uyandırma (#437), hesap kotasıyla birleşik harici ACP algılama, Git dal çubuğu, çevrimdışı Office ve yerel HTML önizleme, çok temalı CSS yöneticisi, WebDAV eşitleme, istem geliştirici, 7 günlük haftalık kota hız çizgisi, yönlendirme varyantı karşılaştırması ve eklenti kataloğu
+
+**Yeni Özellikler ve Düzeltmeler**
+- **i18n / perf** Antigravity yerel arayüzünü yerelleştirmek için bağımsız `localizeHostUi` anahtarı (#470, PR #471) ve İngilizce modda `MutationObserver` durduran O(1) akış optimizasyonu (#452)
+- **ui / subagents** Çalışan kenar ışını kalınlık ayarı (PR #445), `[Tab]` ve yenileme simgesi hizalaması (PR #451), Gerçek model satırı yazı boyutu uyumu, MCP `contextWindow` aktarımı (PR #426) ve Agent Commander ACP Bridge eklentisi (PR #466)
+- **Kararlılık** Windows ASCII dışı yol güncelleme ve yedek yeniden adlandırma denemesi düzeltmeleri (#454, PR #456, #461), Direct-API sıkıştırma bütçe kurtarma (#472, PR #473), kenar çubuğu FIFO sırası (PR #450), Markdown uyumlu niyet tahmini eşleşmesi (#458), `sidecar.log` ISO zaman damgaları (#453), kapalıyken başlatıcı onarımını atlama ve SSS uyarısı (#444), SSH kimlik doğrulama hatasında 5 dk bekleme ve `ssh-agent` yönlendirmesi (#463)
 
 ### v2.20.0-beta.23
 

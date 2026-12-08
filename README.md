@@ -8,7 +8,7 @@
     <a href="https://github.com/WhiteBr1ck/agy-powertools/releases"><img src="https://img.shields.io/github/v/release/WhiteBr1ck/agy-powertools?label=Release&color=2563eb" height="20" alt="Release" /></a>
     <a href="https://github.com/WhiteBr1ck/agy-powertools/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/WhiteBr1ck/agy-powertools/ci.yml?label=CI" height="20" alt="CI" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/github/license/WhiteBr1ck/agy-powertools?label=License&color=16a34a" height="20" alt="MIT License" /></a>
-    <img src="https://img.shields.io/badge/Antigravity-2.33--2.38%2B-0f172a" height="20" alt="Antigravity 2.33-2.38+" />
+    <img src="https://img.shields.io/badge/Antigravity-2.33--2.39%2B-0f172a" height="20" alt="Antigravity 2.33-2.39+" />
     <img src="https://img.shields.io/badge/Node.js-%3E%3D22.13-339933" height="20" alt="Node.js >= 22.13" />
     <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20WSL2-475569" height="20" alt="Platform" />
   </p>
@@ -128,7 +128,7 @@ Powertools 提供 **稳定版（Stable）** 与 **测试版（Beta）** 两条�
 
 | 对比项 | 稳定版（Stable） | 测试版（Beta） |
 | --- | --- | --- |
-| 当前版本线 | `v2.19.x` | `v2.20.0-beta.x` |
+| 当前版本线 | `v2.20.x` | `v2.21.0-beta.x` |
 | 默认状态 | 新安装默认使用 | 需在设置中手动切换 |
 | 更新节奏 | 较稳健，合入已验证的修复与客户端适配 | 较频繁，优先发布正在打磨的新特性 |
 | 适用场景 | 日常主力使用，看重界面与行为稳定 | 想提前体验新功能并反馈问题 |
@@ -139,9 +139,9 @@ Powertools 提供 **稳定版（Stable）** 与 **测试版（Beta）** 两条�
 2. 将 **更新渠道** 切换为 **测试版 (Beta)** 或 **稳定版 (Stable)**，然后点击 **检查更新** 即可安装对应版本。
 3. 从测试版切回稳定版时**不会强制降级**，客户端会保留当前版本，待更高版本号的稳定版发布后自动汇合。切换渠道不影响个人设置、已保存账号与本地用量记录。
 
-### 当前 v2.20 Beta 独有功能
+### v2.20.0 稳定版亮点功能
 
-以下功能目前仅在 `v2.20.0-beta.x` 测试版提供，稳定版将在验证成熟后逐步合并：
+以下原 `v2.20.0-beta.x` 测试版功能已验证成熟并正式毕业合入 `v2.20.0` 稳定版（后续新特性将在 `v2.21.0-beta.x` 渠道优先体验）：
 
 - **工作区与离线预览**：输入框顶部 Git 状态与分支切换栏（查看当前目录、搜索并切换本地分支、识别其他 Worktree 占用，默认关闭）；离线 Office 文档预览（`.xlsx` / `.csv` / `.tsv` / `.docx`，默认关闭）；内置浏览器本地 HTML 文件预览（默认关闭）。
 - **AI 辅助与外部子智能体**：外部子智能体新增本机 **Claude Code CLI** 后端；统一的多列供应商、模型与思考级别选择器；输入框提示词增强（默认 `Alt+Shift+E`，支持自定义快捷键原位改写与还原，默认关闭）；翻译支持独立目标语言和自定义侧栏标题翻译提示词。
@@ -317,6 +317,24 @@ sh ./install.sh
 ---
 
 ## 更新日志
+
+### v2.20.0
+
+**里程碑正式版发布**
+- **毕业合入** 完整整合 `v2.20.0-beta.1` 至 `beta.23` 全部功能：Antigravity 2.39.0 兼容与额度适配、外部子智能体本机 Claude Code CLI 后端与官方原生零轮询唤醒（#437）、统一外部 Antigravity ACP 自动发现与账号额度归属、输入框 Git 分支栏、离线 Office 与本地 HTML 预览、多主题自定义 CSS 管理器、WebDAV 非敏感配置同步、提示词增强、周限额 7 天节奏线、模型路由变体对照与社区伴生扩展目录
+
+**新功能**
+- **i18n** 新增「翻译 Antigravity 原生界面」（`localizeHostUi`）独立开关，关闭后可将原生界面保持为英文，仅将所选语言应用于 Powertools 自身界面（#470，PR #471）
+- **ui** 新增工作时输入框流光边框粗细设置（PR #445）；优化输入框意图预测 `[Tab]` 标签与刷新图标基线对齐（PR #451）；统一会话统计浮窗「实际模型」行字号
+- **subagents** 外部子智能体 MCP 工具结果暴露并透传实时 `contextWindow`（PR #426）；社区伴生插件目录新增 Agent Commander ACP Bridge（PR #466）
+
+**问题修复与优化**
+- **perf** 优化 `native-i18n.js` 流式输出性能：新增 O(1) 已翻译子树追踪、跳过 Markdown 正文 `TreeWalker` 遍历，在原生界面为英文或关闭翻译时直接暂停 `MutationObserver`（#452）
+- **update** 用纯 Node.js 文件操作替换 Windows 中文等非 ASCII 路径下易报 `ENOENT` 的 `cpSync`/`rmSync`（#454，PR #456），并为就地更新备份目录重命名增加退避重试与孤儿目录清理（#461）
+- **external-agent** 修复 Direct-API 外部子智能体在推理模型下触发长度截断的问题，自动扩容预算并支持回退恢复（#472，PR #473）
+- **sidebar** 锁定侧栏「进行中」分组 FIFO 顺序并修复「保留已读」丢项问题（PR #450）
+- **intent-predict** 增强意图预测上下文对 Markdown 与混合回复步骤的匹配与提取（#458）
+- **sidecar / ssh** 为 `sidecar.log` 状态日志补齐 ISO 时间戳（#453）；停用状态下跳过启动器自愈并为自动切号补充 FAQ 风控提示（#444）；SSH 认证失败退避延长至 5 分钟并升级 `ssh-agent` 指引（#463）
 
 ### v2.20.0-beta.23
 

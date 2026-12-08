@@ -8,7 +8,7 @@
     <a href="https://github.com/WhiteBr1ck/agy-powertools/releases"><img src="https://img.shields.io/github/v/release/WhiteBr1ck/agy-powertools?label=Release&color=2563eb" height="20" alt="Release" /></a>
     <a href="https://github.com/WhiteBr1ck/agy-powertools/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/WhiteBr1ck/agy-powertools/ci.yml?label=CI" height="20" alt="CI" /></a>
     <a href="../LICENSE"><img src="https://img.shields.io/github/license/WhiteBr1ck/agy-powertools?label=License&color=16a34a" height="20" alt="MIT License" /></a>
-    <img src="https://img.shields.io/badge/Antigravity-2.33--2.38%2B-0f172a" height="20" alt="Antigravity 2.33-2.38+" />
+    <img src="https://img.shields.io/badge/Antigravity-2.33--2.39%2B-0f172a" height="20" alt="Antigravity 2.33-2.39+" />
     <img src="https://img.shields.io/badge/Node.js-%3E%3D22.13-339933" height="20" alt="Node.js >= 22.13" />
     <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20WSL2-475569" height="20" alt="Platform" />
   </p>
@@ -128,7 +128,7 @@ Powertools duy trì hai kênh phát hành là **Ổn định (Stable)** và **Be
 
 | Hạng mục | Ổn định (Stable) | Beta |
 | --- | --- | --- |
-| Nhánh phiên bản | `v2.19.x` | `v2.20.0-beta.x` |
+| Nhánh phiên bản | `v2.20.x` | `v2.21.0-beta.x` |
 | Kênh mặc định | Bật sẵn khi cài mới | Chủ động chuyển trong Cài đặt |
 | Nhịp phát hành | Ổn định hơn, tập trung vào bản sửa đã kiểm chứng và tương thích ứng dụng | Thường xuyên hơn, đưa tính năng mới ra sớm để hoàn thiện |
 | Phù hợp cho | Công việc hằng ngày cần hành vi ổn định | Trải nghiệm sớm tính năng mới và đóng góp phản hồi |
@@ -139,9 +139,9 @@ Powertools duy trì hai kênh phát hành là **Ổn định (Stable)** và **Be
 2. Đổi **Kênh cập nhật** sang **Beta** hoặc **Ổn định (Stable)**, sau đó nhấn **Kiểm tra cập nhật** để cài đặt.
 3. Khi chuyển từ Beta về Stable, plugin **không ép hạ phiên bản**. Bản dựng hiện tại sẽ được giữ nguyên cho tới khi có phiên bản Stable mới hơn được phát hành. Việc chuyển kênh giữ nguyên cài đặt, tài khoản đã lưu và lịch sử sử dụng cục bộ.
 
-### Các tính năng hiện chỉ có trên v2.20 Beta
+### Điểm nổi bật đã lên bản v2.20.0 Stable
 
-Những tính năng sau hiện có trong `v2.20.0-beta.x` và sẽ được đưa lên bản Stable sau khi kiểm chứng ổn định:
+Các tính năng sau từ chu kỳ `v2.20.0-beta.x` đã được kiểm chứng và đưa chính thức vào bản `v2.20.0` Stable (tính năng thử nghiệm mới sẽ có trước trên `v2.21.0-beta.x`):
 
 - **Không gian làm việc và xem trước ngoại tuyến**: Thanh trạng thái Git và chuyển nhánh phía trên khung nhập (mở thư mục làm việc, tìm và chuyển nhánh cục bộ, nhận diện worktree đang dùng, mặc định tắt); xem trước tài liệu Office ngoại tuyến cho `.xlsx`, `.csv`, `.tsv` và `.docx` (mặc định tắt); xem trước tệp HTML cục bộ trong trình duyệt tích hợp (mặc định tắt).
 - **Trợ lý AI và tác nhân phụ bên ngoài**: Bổ sung backend **Claude Code CLI** cục bộ cho tác nhân phụ bên ngoài; bộ chọn nhiều cột hợp nhất cho nhà cung cấp, mô hình và mức độ suy luận; công cụ cải thiện lời nhắc trong khung nhập (mặc định `Alt+Shift+E`, hỗ trợ ghi phím tắt tùy chỉnh và khôi phục một chạm, mặc định tắt); tùy chọn ngôn ngữ đích dịch độc lập và lời nhắc dịch tiêu đề thanh bên tùy chỉnh.
@@ -317,6 +317,16 @@ Các tiện ích dưới đây do tác giả cộng đồng duy trì và phát h
 ---
 
 ## Lịch sử phiên bản
+
+### v2.20.0
+
+**Bản phát hành ổn định cột mốc**
+- **Tốt nghiệp lên Stable** Hợp nhất toàn bộ chu kỳ `v2.20.0-beta.1` đến `beta.23`: tương thích và hạn mức Antigravity 2.39.0, tác nhân phụ Claude Code CLI cục bộ kèm đánh thức gốc không cần thăm dò (#437), tự động phát hiện ACP bên ngoài và cộng dồn hạn mức theo tài khoản, thanh nhánh Git, xem trước Office ngoại tuyến và HTML cục bộ, trình quản lý CSS đa chủ đề, đồng bộ WebDAV, tối ưu prompt, vạch nhịp hạn mức tuần 7 ngày, đối chiếu biến thể định tuyến và danh mục tiện ích đồng hành
+
+**Tính năng mới và sửa lỗi**
+- **i18n / perf** Thêm công tắc độc lập bản địa hóa giao diện gốc Antigravity (`localizeHostUi`, #470, PR #471) và tối ưu luồng `native-i18n.js` O(1) kèm ngắt `MutationObserver` khi giữ tiếng Anh (#452)
+- **ui / subagents** Chỉnh độ dày viền sáng khung nhập (PR #445), căn chỉnh `[Tab]` và nút làm mới (PR #451), đồng bộ cỡ chữ dòng mô hình thực tế, truyền `contextWindow` qua MCP (PR #426) và bổ sung Agent Commander ACP Bridge (PR #466)
+- **Ổn định** Sửa cập nhật Windows với đường dẫn không phải ASCII và thử lại đổi tên bản sao lưu (#454, PR #456, #461), phục hồi nén ngữ cảnh Direct-API khi bị cắt độ dài (#472, PR #473), khóa thứ tự FIFO thanh bên (PR #450), khớp Markdown cho dự đoán ý định (#458), thêm dấu thời gian ISO vào `sidecar.log` (#453), bỏ sửa trình khởi chạy khi tắt và thêm cảnh báo FAQ (#444), cùng thời gian chờ 5 phút kèm hướng dẫn `ssh-agent` khi lỗi xác thực SSH (#463)
 
 ### v2.20.0-beta.23
 

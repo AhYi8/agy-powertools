@@ -8,7 +8,7 @@
     <a href="https://github.com/WhiteBr1ck/agy-powertools/releases"><img src="https://img.shields.io/github/v/release/WhiteBr1ck/agy-powertools?label=Release&color=2563eb" height="20" alt="Release" /></a>
     <a href="https://github.com/WhiteBr1ck/agy-powertools/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/WhiteBr1ck/agy-powertools/ci.yml?label=CI" height="20" alt="CI" /></a>
     <a href="../LICENSE"><img src="https://img.shields.io/github/license/WhiteBr1ck/agy-powertools?label=License&color=16a34a" height="20" alt="Licence MIT" /></a>
-    <img src="https://img.shields.io/badge/Antigravity-2.33--2.38%2B-0f172a" height="20" alt="Antigravity 2.33-2.38+" />
+    <img src="https://img.shields.io/badge/Antigravity-2.33--2.39%2B-0f172a" height="20" alt="Antigravity 2.33-2.39+" />
     <img src="https://img.shields.io/badge/Node.js-%3E%3D22.13-339933" height="20" alt="Node.js >= 22.13" />
     <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20WSL2-475569" height="20" alt="Plateforme" />
   </p>
@@ -128,7 +128,7 @@ Powertools maintient deux canaux de publication, **Stable** et **Bêta**, qui pa
 
 | Élément | Stable | Bêta |
 | --- | --- | --- |
-| Branche de version | `v2.19.x` | `v2.20.0-beta.x` |
+| Branche de version | `v2.20.x` | `v2.21.0-beta.x` |
 | Canal par défaut | Actif lors d'une nouvelle installation | Activation volontaire dans les Paramètres |
 | Rythme de publication | Plus régulier, centré sur les correctifs vérifiés et la compatibilité client | Plus fréquent, introduisant de nouvelles fonctions en cours de stabilisation |
 | Recommandé pour | Le travail quotidien où un comportement prévisible prime | Tester les prochaines fonctionnalités et partager des retours |
@@ -139,9 +139,9 @@ Powertools maintient deux canaux de publication, **Stable** et **Bêta**, qui pa
 2. Réglez **Canal de mise à jour** sur **Bêta** ou **Stable**, puis cliquez sur **Vérifier les mises à jour** pour installer.
 3. Revenir de Bêta à Stable **n'impose aucune rétrogradation**. Le plugin reste sur votre version actuelle jusqu'à la publication d'une version Stable plus récente. Le changement de canal conserve vos paramètres, comptes enregistrés et historique d'utilisation local.
 
-### Fonctionnalités actuellement exclusives à v2.20 Bêta
+### Nouveautés promues dans v2.20.0 Stable
 
-Les fonctionnalités suivantes sont actuellement disponibles dans `v2.20.0-beta.x` et passeront dans le canal Stable après validation :
+Les fonctionnalités suivantes issues du cycle `v2.20.0-beta.x` sont désormais intégrées à `v2.20.0` Stable (les prochaines nouveautés expérimentales arriveront d’abord sur `v2.21.0-beta.x`) :
 
 - **Espace de travail et aperçus hors ligne** : barre d'état Git et sélecteur de branche dans la zone de saisie (ouvrir le dossier de l'espace de travail, rechercher et changer de branche locale, consulter les checkouts worktree, désactivé par défaut) ; aperçu Office hors ligne pour `.xlsx`, `.csv`, `.tsv` et `.docx` (désactivé par défaut) ; aperçu HTML local dans le navigateur intégré (désactivé par défaut).
 - **Aides IA et sous-agents externes** : backend local **Claude Code CLI** pour les sous-agents externes ; sélecteur unifié multicolonne de fournisseur, modèle et niveau de raisonnement ; améliorateur de prompt dans la zone de saisie (`Alt+Shift+E` par défaut avec enregistrement de raccourci personnalisé et restauration en un clic, désactivé par défaut) ; langue cible de traduction distincte et prompt personnalisé pour la traduction des titres de la barre latérale.
@@ -317,6 +317,16 @@ Les extensions ci-dessous sont maintenues et publiées indépendamment par des a
 ---
 
 ## Historique des versions
+
+### v2.20.0
+
+**Version stable majeure**
+- **Promotion** Intègre l’ensemble du cycle `v2.20.0-beta.1` à `beta.23` en Stable : compatibilité Antigravity 2.39.0 et quotas, moteur local Claude Code CLI avec réveil natif sans polling (#437), découverte ACP externe unifiée avec attribution par compte, barre Git dans la zone de saisie, aperçus hors ligne Office et HTML local, gestionnaire CSS multi-thèmes, synchronisation WebDAV, améliorateur de prompts, repère de rythme hebdomadaire sur 7 jours, suivi des variantes de routage et catalogue d’extensions
+
+**Nouveautés et corrections**
+- **i18n / perf** Option indépendante pour traduire l’interface native d’Antigravity (`localizeHostUi`, #470, PR #471) et optimisation O(1) de `native-i18n.js` déconnectant `MutationObserver` lorsque l’interface hôte reste en anglais (#452)
+- **ui / subagents** Épaisseur du faisceau animé du compositeur (PR #445), alignement de `[Tab]` et du bouton d’actualisation (PR #451), taille de police harmonisée pour le modèle réel, `contextWindow` exposé en MCP (PR #426) et ajout d’Agent Commander ACP Bridge (PR #466)
+- **Stabilité** Correctifs de mise à jour Windows pour chemins non ASCII et renommage de sauvegarde avec réessais (#454, PR #456, #461), reprise sur troncature de compaction Direct-API (#472, PR #473), ordre FIFO de la barre latérale (PR #450), correspondance Markdown en prédiction d’intention (#458), horodatage ISO dans `sidecar.log` (#453), désactivation de la réparation des lanceurs lorsque désactivé et avertissement FAQ (#444), ainsi qu’un délai de 5 min avec guide `ssh-agent` en cas d’échec SSH (#463)
 
 ### v2.20.0-beta.23
 

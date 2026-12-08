@@ -8,7 +8,7 @@
     <a href="https://github.com/WhiteBr1ck/agy-powertools/releases"><img src="https://img.shields.io/github/v/release/WhiteBr1ck/agy-powertools?label=Release&color=2563eb" height="20" alt="Release" /></a>
     <a href="https://github.com/WhiteBr1ck/agy-powertools/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/WhiteBr1ck/agy-powertools/ci.yml?label=CI" height="20" alt="CI" /></a>
     <a href="../LICENSE"><img src="https://img.shields.io/github/license/WhiteBr1ck/agy-powertools?label=License&color=16a34a" height="20" alt="MIT License" /></a>
-    <img src="https://img.shields.io/badge/Antigravity-2.33--2.38%2B-0f172a" height="20" alt="Antigravity 2.33-2.38+" />
+    <img src="https://img.shields.io/badge/Antigravity-2.33--2.39%2B-0f172a" height="20" alt="Antigravity 2.33-2.39+" />
     <img src="https://img.shields.io/badge/Node.js-%3E%3D22.13-339933" height="20" alt="Node.js >= 22.13" />
     <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20WSL2-475569" height="20" alt="Platform" />
   </p>
@@ -128,7 +128,7 @@ Powertools は **安定版 (Stable)** と **ベータ版 (Beta)** の 2 つの�
 
 | 項目 | 安定版 (Stable) | ベータ版 (Beta) |
 | --- | --- | --- |
-| バージョン系列 | `v2.19.x` | `v2.20.0-beta.x` |
+| バージョン系列 | `v2.20.x` | `v2.21.0-beta.x` |
 | 既定のチャネル | 新規インストール時の既定 | 設定から任意に切り替え |
 | 更新ペース | 安定重視で、検証済み修正とクライアント互換性対応を中心 | より高頻度で、新機能を先行提供しながら調整 |
 | おすすめの用途 | 予測可能な動作を重視する日常利用 | 先行機能の検証とフィードバック提供 |
@@ -139,9 +139,9 @@ Powertools は **安定版 (Stable)** と **ベータ版 (Beta)** の 2 つの�
 2. **アップデートチャネル** を **ベータ版 (Beta)** または **安定版 (Stable)** に変更し、**アップデートを確認** をクリックしてインストールします。
 3. ベータ版から安定版に戻しても**強制的なダウングレードは行われません**。より新しい安定版が公開されるまで現在のビルドを維持します。チャネル切り替え時も設定、保存済みアカウント、ローカル使用量履歴は保持されます。
 
-### 現在 v2.20 Beta 限定の機能
+### v2.20.0 安定版の主な新機能
 
-以下の機能は現在 `v2.20.0-beta.x` で利用でき、検証完了後に安定版へ順次取り込まれます。
+以下の `v2.20.0-beta.x` の機能は検証を経て `v2.20.0` 安定版に正式統合されました（今後の新機能は `v2.21.0-beta.x` で先行公開されます）。
 
 - **ワークスペースとオフラインプレビュー**: 入力欄上部の Git ステータスおよびブランチ切り替えバー（ワークスペースフォルダを開く、ローカルブランチの検索と切り替え、Worktree チェックアウトの確認、既定オフ）、`.xlsx`、`.csv`、`.tsv`、`.docx` のオフライン Office プレビュー（既定オフ）、内蔵ブラウザーでのローカル HTML プレビュー（既定オフ）。
 - **AI 補助と外部サブエージェント**: 外部サブエージェント用のローカル **Claude Code CLI** バックエンド、プロバイダー / モデル / 思考レベルを統合した複数列ピッカー、入力欄プロンプト強化（既定 `Alt+Shift+E`、カスタムショートカット録画とワンクリック復元対応、既定オフ）、独立した翻訳対象言語およびカスタムのサイドバータイトル翻訳プロンプト。
@@ -317,6 +317,16 @@ sh ./install.sh
 ---
 
 ## 変更履歴
+
+### v2.20.0
+
+**マイルストーン安定版リリース**
+- **安定版統合** `v2.20.0-beta.1` から `beta.23` までの全機能を正式統合：Antigravity 2.39.0 互換性とクォータ対応、ローカル Claude Code CLI サブエージェントとゼロポーリングネイティブ復帰（#437）、外部 ACP 自動検出とアカウント別クォータ帰属、入力欄 Git ブランチバー、オフライン Office / ローカル HTML プレビュー、マルチテーマ CSS マネージャー、WebDAV 同期、プロンプト強化、週間 7 日ペースライン、ルーティング変体比較、伴生プラグイン一覧
+
+**新機能と修正**
+- **i18n / perf** Antigravity ネイティブ UI の翻訳を独立制御できる `localizeHostUi` スイッチを追加（#470、PR #471）；`native-i18n.js` の O(1) 最適化と英語時 `MutationObserver` 停止を実装（#452）
+- **ui / subagents** 入力欄ボーダービームの太さ設定（PR #445）、予測 `[Tab]` と更新アイコンの整列（PR #451）、実モデル行のフォントサイズ統一、MCP での `contextWindow` 公開（PR #426）、Agent Commander ACP Bridge の掲載（PR #466）
+- **安定性** Windows 非 ASCII パス更新とバックアップ改名リトライ修正（#454、PR #456、#461）、Direct-API 推論モデル圧縮の予算拡張回復（#472、PR #473）、サイドバー FIFO 順固定（PR #450）、Markdown 対応の意図予測照合（#458）、`sidecar.log` ISO タイムスタンプ（#453）、無効時のランチャー修復抑止と FAQ 注意表示（#444）、SSH 認証失敗の 5 分バックオフと `ssh-agent` 案内（#463）
 
 ### v2.20.0-beta.23
 

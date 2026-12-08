@@ -8,7 +8,7 @@
     <a href="https://github.com/WhiteBr1ck/agy-powertools/releases"><img src="https://img.shields.io/github/v/release/WhiteBr1ck/agy-powertools?label=Release&color=2563eb" height="20" alt="Release" /></a>
     <a href="https://github.com/WhiteBr1ck/agy-powertools/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/WhiteBr1ck/agy-powertools/ci.yml?label=CI" height="20" alt="CI" /></a>
     <a href="../LICENSE"><img src="https://img.shields.io/github/license/WhiteBr1ck/agy-powertools?label=License&color=16a34a" height="20" alt="MIT License" /></a>
-    <img src="https://img.shields.io/badge/Antigravity-2.33--2.38%2B-0f172a" height="20" alt="Antigravity 2.33-2.38+" />
+    <img src="https://img.shields.io/badge/Antigravity-2.33--2.39%2B-0f172a" height="20" alt="Antigravity 2.33-2.39+" />
     <img src="https://img.shields.io/badge/Node.js-%3E%3D22.13-339933" height="20" alt="Node.js >= 22.13" />
     <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20WSL2-475569" height="20" alt="Platform" />
   </p>
@@ -128,7 +128,7 @@ Powertools는 동일한 로컬 설정과 사용량 데이터를 공유하는 **�
 
 | 항목 | 안정 버전 (Stable) | 베타 버전 (Beta) |
 | --- | --- | --- |
-| 버전 계열 | `v2.19.x` | `v2.20.0-beta.x` |
+| 버전 계열 | `v2.20.x` | `v2.21.0-beta.x` |
 | 기본 채널 | 신규 설치 시 기본 적용 | 설정에서 선택적 전환 |
 | 릴리스 주기 | 비교적 안정적이며 검증된 수정과 클라이언트 호환성 중심 | 더 자주 배포되며 새 기능을 다듬는 동안 우선 제공 |
 | 권장 대상 | 예측 가능한 동작이 중요한 일상 작업 | 출시 예정 기능 테스트 및 피드백 공유 |
@@ -139,9 +139,9 @@ Powertools는 동일한 로컬 설정과 사용량 데이터를 공유하는 **�
 2. **업데이트 채널**을 **베타 버전 (Beta)** 또는 **안정 버전 (Stable)**으로 변경한 뒤 **업데이트 확인**을 클릭해 설치합니다.
 3. 베타 버전에서 안정 버전으로 돌아가도 **강제 다운그레이드되지 않습니다**. 더 높은 버전의 안정 버전이 출시될 때까지 현재 빌드를 유지합니다. 채널을 전환해도 설정, 저장된 계정 및 로컬 사용량 기록은 보존됩니다.
 
-### 현재 v2.20 Beta 전용 기능
+### v2.20.0 안정 버전 주요 기능
 
-다음 기능은 현재 `v2.20.0-beta.x`에서 사용할 수 있으며 검증을 거쳐 안정 버전으로 순차 반영됩니다.
+다음 `v2.20.0-beta.x` 기능들이 검증을 마치고 `v2.20.0` 안정 버전에 정식 통합되었습니다(후속 실험 기능은 `v2.21.0-beta.x`에서 먼저 제공됩니다).
 
 - **작업 공간 및 오프라인 미리보기**: 입력창 Git 상태 및 브랜치 전환 바(작업 공간 폴더 열기, 로컬 브랜치 검색 및 전환, Worktree 체크아웃 확인, 기본 꺼짐), `.xlsx`, `.csv`, `.tsv`, `.docx` 오프라인 Office 미리보기(기본 꺼짐), 내장 브라우저 로컬 HTML 미리보기(기본 꺼짐).
 - **AI 도우미 및 외부 서브에이전트**: 외부 서브에이전트용 로컬 **Claude Code CLI** 백엔드, 통합 다중 열 공급자/모델/추론 강도 선택기, 입력창 프롬프트 개선(기본 `Alt+Shift+E`, 사용자 지정 단축키 녹화 및 원클릭 복원 지원, 기본 꺼짐), 별도 번역 대상 언어 및 사용자 지정 사이드바 제목 번역 프롬프트.
@@ -317,6 +317,16 @@ sh ./install.sh
 ---
 
 ## 변경 이력
+
+### v2.20.0
+
+**주요 안정 버전 출시**
+- **정식 통합** `v2.20.0-beta.1`부터 `beta.23`까지의 모든 기능을 안정 버전에 반영: Antigravity 2.39.0 호환 및 쿼터 지원, 로컬 Claude Code CLI 서브에이전트와 네이티브 무폴링 깨우기(#437), 통합 외부 ACP 자동 감지 및 계정별 쿼터 합산, 입력창 Git 브랜치 바, 오프라인 Office 및 로컬 HTML 미리보기, 멀티 테마 CSS 관리자, WebDAV 동기화, 프롬프트 개선, 주간 7일 페이스 라인, 모델 라우팅 변형 비교, 동반 플러그인 디렉터리
+
+**신규 기능 및 수정**
+- **i18n / perf** Antigravity 네이티브 UI 현지화를 독립 제어하는 `localizeHostUi` 토글 추가(#470, PR #471) 및 스트리밍 O(1) 최적화와 영어 모드 `MutationObserver` 중단(#452)
+- **ui / subagents** 작업 중 입력창 빔 두께 설정(PR #445), 예측 `[Tab]` 및 새로고침 아이콘 정렬(PR #451), 실제 모델 행 글꼴 크기 통일, MCP `contextWindow` 노출(PR #426), Agent Commander ACP Bridge 등록(PR #466)
+- **안정성** Windows 비-ASCII 경로 업데이트 및 백업 이름 변경 재시도 수정(#454, PR #456, #461), Direct-API 추론 모델 압축 복구(#472, PR #473), 사이드바 FIFO 순서 고정(PR #450), Markdown 의도 예측 매칭 개선(#458), `sidecar.log` ISO 타임스탬프(#453), 비활성 시 런처 복구 생략 및 자동 전환 FAQ 경고(#444), SSH 인증 실패 5분 백오프 및 `ssh-agent` 안내(#463)
 
 ### v2.20.0-beta.23
 
