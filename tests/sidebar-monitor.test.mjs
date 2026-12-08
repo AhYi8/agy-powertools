@@ -1104,7 +1104,7 @@ test('sidebar monitor decorates running rows with flowing beam, hides only 4-dot
   assert.doesNotMatch(css, /\.pt-run-group\{[^}]*border-(?:top|bottom):/);
   assert.match(css, /\.pt-run-title\{[^}]*font-size:var\(--pt-run-title-size,13px\);/);
   assert.match(css, /\.pt-run-title\{[^}]*color:var\(--pt-run-title-color,var\(--secondary-foreground,var\(--foreground\)\)\);/);
-  assert.match(css, /\.pt-run-toggle\{[^}]*color:var\(--muted-foreground\);[^}]*font-size:12px;[^}]*font-weight:var\(--agy-fw-medium,500\);/);
+  assert.match(css, /\.pt-run-toggle\{[^}]*color:var\(--pt-run-head-color,var\(--muted-foreground\)\);[^}]*font-size:var\(--pt-run-head-size,12px\);[^}]*font-weight:var\(--pt-run-head-weight,var\(--agy-fw-semibold,600\)\);/);
   for (const [part, size] of Object.entries({ meta: 12, count: 11, badge: 11 })) {
     assert.match(css, new RegExp(`\\.pt-run-${part}\\{[^}]*font-size:${size}px;`));
   }
@@ -3221,16 +3221,43 @@ function createNativeGroupMetricsFixture(t) {
   return { document, first, inactive, state, monitor, metric };
 }
 
-test('native group metrics keep the section header muted and align it to the native heading', t => {
+test('native group metrics match native section heading typography and geometric left/right rails', t => {
   const { document, state, monitor, metric } = createNativeGroupMetricsFixture(t);
+  const headingSpan = document.querySelector('#heading span');
+  headingSpan.style.fontSize = '12px';
+  headingSpan.style.fontWeight = '600';
+  headingSpan.style.color = 'rgb(110, 110, 116)';
+  headingSpan.style.lineHeight = '16px';
   monitor.sync(true);
   assert.equal(metric('pad-x'), '10px');
   assert.equal(metric('head-pad-start'), '12px');
-  assert.equal(metric('head-size'), '');
-  assert.equal(metric('head-weight'), '');
-  assert.equal(metric('head-color'), '');
+  assert.equal(metric('head-size'), '12px');
+  assert.equal(metric('head-weight'), '600');
+  assert.equal(metric('head-color'), 'rgb(110, 110, 116)');
 
-  document.getElementById('heading').remove();
+  // Geometric rail alignment when host container has different horizontal padding from native 项目 heading
+  const host = document.createElement('span');
+  host.dataset.agyPowertoolsRoot = 'sidebar-running-group';
+  host.getBoundingClientRect = () => ({ left: 16, right: 248, width: 232, height: 32 });
+  document.querySelector('[data-testid="sidebar-navigation-items"]').appendChild(host);
+  headingSpan.getBoundingClientRect = () => ({ left: 12, right: 36, width: 24, height: 16 });
+  const headingRow = document.createElement('div');
+  const filterBtn = document.createElement('button');
+  filterBtn.getBoundingClientRect = () => ({ left: 224, right: 244, width: 20, height: 20 });
+  const headingEl = document.getElementById('heading');
+  headingEl.parentElement.insertBefore(headingRow, headingEl);
+  headingRow.appendChild(headingEl);
+  headingRow.appendChild(filterBtn);
+  monitor.sync(true);
+  // host.left=16, heading.left=12 => deltaStart=-4 => offsetStart=-12px, headPadStart=8px (16 - 12 + 8 = 12px exact!)
+  assert.equal(metric('group-offset-start'), '-12px');
+  assert.equal(metric('head-pad-start'), '8px');
+  // host.right=248, filter.right=244 => deltaEnd=4 => offsetEnd=-4px, headPadEnd=8px (248 - (-4) - 8 = 244px exact!)
+  assert.equal(metric('group-offset-end'), '-4px');
+  assert.equal(metric('head-pad-end'), '8px');
+  host.remove();
+  headingRow.remove();
+
   document.querySelector('[data-project-label]').className = 'text-muted-foreground';
   monitor.sync(true);
   assert.equal(metric('head-pad-start'), '', 'a project folder must not supply header padding');
