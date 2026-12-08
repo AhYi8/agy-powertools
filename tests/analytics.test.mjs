@@ -138,7 +138,7 @@ test('parsePartnerPricing dynamically parses current and future Claude models wi
   assert.equal(rates[2].input,6);assert.equal(rates[2].cache,0.3);assert.equal(rates[2].cacheWrite,undefined);
 });
 
-test('pricingMode standard uses official post-promo list prices while promo respects introductory dates and isolates quota checkpoints',()=>{
+test('pricingMode standard uses official post-promo list prices while promo respects introductory dates and quota checkpoints are repriced',()=>{
   const dir=mkdtempSync(join(tmpdir(),'agy-pricing-mode-'));
   try{
     const carbon={model:'gemini-4-carbon',input:2,cache:0.1,output:10,until:'2026-12-01',next:{input:4,cache:0.2,output:20}};
@@ -151,7 +151,7 @@ test('pricingMode standard uses official post-promo list prices while promo resp
     assert.equal(estimateCost(req,rates,{pricingMode:'promo'}),12.1);
     assert.equal(estimateCost(req,rates,{pricingMode:'standard'}),24.2);
 
-    // Quota tracker isolates checkpoints by pricingMode so switching basis mid-cycle reflects the selected mode cleanly
+    // Switching basis mid-cycle reprices samples from the local request history.
     const tracker=createQuotaTracker(dir);
     const resetTimeMs=Date.parse('2026-11-24T17:00:00Z');
     const baseMs=resetTimeMs-4*3600*1000;
@@ -1068,10 +1068,12 @@ test('CHECKPOINT (step_type=23) compaction classification, enum resolution, fork
       'user@example.com',
       { pricingMode: 'standard' }
     );
-    // The unpriced Flash checkpoint still counts toward the Gemini pool alongside the two generations and four Gemini compactions.
+    // The Flash checkpoint counts toward the Gemini pool alongside the two generations and four Gemini compactions.
     assert.equal(obs.estimates[0].observedRequests, 7);
     assert.ok(obs.estimates[0].estimateTokens > 0);
-    assert.equal(obs.estimates[0].estimateUsd, null);
+    assert.equal(obs.estimates[0].partialPricing, undefined);
+    assert.equal(obs.estimates[0].unpricedRequests, 0);
+    assert.ok(Math.abs(obs.estimates[0].estimateUsd - obs.estimates[0].observedCostUsd / 0.1) < 1e-9);
     assert.ok(obs.estimates[0].observedCostUsd > autoCost + zeroCost);
 
     // Cache anomaly guard: genuine compaction resets baseline; non-compaction checkpoint does NOT reset baseline

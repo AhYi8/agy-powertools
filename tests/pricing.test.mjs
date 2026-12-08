@@ -474,6 +474,28 @@ test('nativeSource injects __agyFxRate and startNativeIntegration refreshes and 
   }
 });
 
+test('bundled Flash rates price known models using standard list rates with no active promo', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'agy-flash-prices-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const { rates } = createPricingStore(dir).get();
+  const request = {
+    inputTokens: 1_000_000, cacheReadTokens: 1_000_000, outputTokens: 1_000_000,
+    timestampMs: Date.UTC(2026, 11, 9)
+  };
+  const cost = (model, pricingMode, timestampMs = request.timestampMs, availableRates = rates) =>
+    estimateCost({ ...request, model, timestampMs }, availableRates, { pricingMode });
+  assert.ok(Math.abs(cost('Gemini 3.5 Flash (High)') - 10.65) < 1e-9);
+  assert.ok(Math.abs(cost('Gemini 3.5 Flash Lite') - 2.83) < 1e-9);
+  assert.ok(Math.abs(cost('Orchestrator (Gemini 3.5 Flash-Lite)') - 2.83) < 1e-9);
+  assert.ok(Math.abs(cost('Gemini 3.7 Flash') - 9.15) < 1e-9);
+  assert.ok(Math.abs(cost('Gemini 3.7 Flash', 'standard') - 9.15) < 1e-9);
+  assert.ok(Math.abs(cost('Gemini 3.7 Flash', 'promo', Date.UTC(2027, 0, 1)) - 9.15) < 1e-9);
+  assert.equal(rates.some(rate => resolveRate(rate, { date: '2026-12-09' })?.promoActive), false);
+  assert.equal(cost('Gemini 3.1 Pro (High)'), null);
+  assert.equal(cost('Gemini 3.5 Flash Lite', 'standard', request.timestampMs,
+    rates.filter(rate => rate.model !== 'gemini-3.5-flash-lite')), null);
+});
+
 test('estimateCost prefers longest model prefix, guards non-finite tokens, and parseOfficialPricing ignores invalid future dates', () => {
   const rates = [
     { model: 'gemini-2.5-flash', input: 0.3, cache: 0.03, output: 2.5 },
