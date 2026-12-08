@@ -3228,6 +3228,36 @@ test('all ten non-Chinese and non-English locale packs translate both Codex quot
   }
 });
 
+test('compact monitor setting has a localized label and description in all 13 languages', () => {
+  const source = readFileSync('lib/native-i18n.js', 'utf8');
+  const panels = readFileSync('lib/native-panels.js', 'utf8');
+  const ctx = vm.createContext({
+    document: { nodeType: 9, createTreeWalker: () => ({ nextNode: () => null }), querySelectorAll: () => [] },
+    NodeFilter: { SHOW_TEXT: 4 },
+    MutationObserver: class { observe() {} disconnect() {} },
+    __agyToZhTw: toZhTw
+  });
+  vm.runInContext(source, ctx);
+  const messages = [
+    ['监控列表单行显示', '監控清單單行顯示', 'Single-line monitor rows'],
+    ['每条会话只占一行，隐藏项目名称和步数。', '每個對話只佔一行，隱藏專案名稱和步數。', 'Show one line per conversation and hide the project name and step count.']
+  ];
+  for (const [zh, tw, en] of messages) {
+    assert.ok(panels.includes(`text('${zh}','${en}')`));
+    const base = { 'zh-CN': zh, 'zh-TW': tw, en };
+    for (const language of SUPPORTED_LANGUAGES) {
+      const pack = getLocalePack(language);
+      ctx.__agyLocalePack = pack;
+      const expected = base[language] ?? pack?.uiEntries[en];
+      assert.ok(expected?.trim(), `${language}: missing ${en}`);
+      const actual = ctx.__agyI18n.uiText(zh, en, language);
+      assert.equal(actual, expected, language);
+      if (pack) assert.notEqual(actual, en, language);
+      assert.doesNotMatch(actual, /[\u00b7\u2022\u2027\u30fb]/u, language);
+    }
+  }
+});
+
 
 test('project and link menus localize across all packs without changing response prose, links, or code', () => {
   const matchesAtom = (el, atom) => {

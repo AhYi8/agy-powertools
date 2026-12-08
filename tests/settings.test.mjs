@@ -2110,6 +2110,22 @@ test('sidebarRunningGroupKeepRead defaults off for existing settings and exports
   }
 });
 
+test('sidebarRunningGroupCompact defaults off, persists, and supports settings export and import', t => {
+  const key = 'sidebarRunningGroupCompact';
+  const dir = mkdtempSync(join(tmpdir(), 'agy-settings-compact-monitor-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  createSettingsStore(dir).set({ sidebarRunningGroup: true });
+  const store = createSettingsStore(dir);
+  assert.equal(DEFAULT_SETTINGS[key], false);
+  assert.equal(store.get()[key], false);
+  for (const value of ['true', 1, null]) assert.throws(() => store.set({ [key]: value }), /设置/);
+  store.set({ [key]: true });
+  assert.equal(createSettingsStore(dir).get()[key], true);
+  const exported = exportSettingsPayload(store.get());
+  assert.equal(exported.settings[key], true);
+  assert.equal(sanitizeImportedSettings(exported).patch[key], true);
+});
+
 
 test('sidebar title prompt is optional, bounded, trimmed, and non-portable', () => {
   const dir = mkdtempSync(join(tmpdir(), 'agy-sidebar-title-prompt-'));

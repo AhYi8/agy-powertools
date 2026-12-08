@@ -1363,7 +1363,7 @@ test('Settings panel renders sidebar running beam palette, hide-spinner toggle, 
     XP: props => ({ type: 'switch', props, children: [] }),
     UP: props => ({ type: 'row', props, children: [props.rightElement, props.extraContent] }),
     TP: ({ children }) => ({ type: 'card', props: {}, children }),
-    VP: ({ children }) => ({ type: 'section', props: {}, children }),
+    VP: ({ children, headerRight }) => ({ type: 'section', props: {}, children: [headerRight, ...children] }),
     dq: props => ({ type: 'icon', props, children: [] }),
     Sy: ({ children }) => children,
     Wz: ({ children }) => children
@@ -1375,7 +1375,7 @@ test('Settings panel renders sidebar running beam palette, hide-spinner toggle, 
       adapter: { router: () => ({ navigate() {} }) },
       t: s => s,
       version: '2.16.3',
-      defaults: opts,
+      defaults: { ...opts, sidebarRunningGroupCompact: false },
       project: { name: 'Agy Powertools', githubUrl: 'https://github.com/whitzard0421/agy-powertools', subscriptionUrl: '' },
       options: () => opts,
       settingsError: () => '',
@@ -1500,13 +1500,19 @@ test('Settings panel renders sidebar running beam palette, hide-spinner toggle, 
   composerSpeedSlider.props.onChange({ target: { value: '175' } });
   composerThicknessSlider.props.onChange({ target: { value: '50' } });
   sbSpeedSlider.props.onChange({ target: { value: '75' } });
+  const compactToggle = onNodes.find(n => n.props?.['data-testid'] === 'agy-setting-sidebarRunningGroupCompact');
+  assert.equal(compactToggle?.props?.checked, false);
+  assert.equal(compactToggle.props['aria-label'], '监控列表单行显示');
+  assert.ok(onNodes.some(n => n.props?.id === compactToggle.props['aria-describedby']));
+  compactToggle.props.onCheckedChange(true);
   assert.deepEqual(JSON.parse(JSON.stringify(changes)), [
     { sidebarRunningBeamStyle: 'pulse-inner' },
     { sidebarRunningBeamStyle: 'sweep' },
     { sidebarRunningBeamPalette: 'neon' },
     { composerWorkingBeamSpeed: 175 },
     { composerWorkingBeamThickness: 50 },
-    { sidebarRunningBeamSpeed: 75 }
+    { sidebarRunningBeamSpeed: 75 },
+    { sidebarRunningGroupCompact: true }
   ]);
   const prevBtn = onNodes.find(n => n.props?.['data-testid'] === 'agy-sidebar-beam-preview-toggle');
   assert.ok(prevBtn);
@@ -1516,18 +1522,22 @@ test('Settings panel renders sidebar running beam palette, hide-spinner toggle, 
 
   const innerTree = renderWith({ enabled: true, language: 'en', sidebarRunningBeam: true, sidebarRunningBeamPalette: 'gemini', sidebarRunningBeamStyle: 'pulse-inner', sidebarHideNativeSpinner: true, sidebarRunningGroup: false, sidebarProjectLimit: 0 });
   const innerNodes = collectNodes(innerTree);
+  assert.equal(innerNodes.find(n => n.props?.['data-testid'] === 'agy-setting-sidebarRunningGroupCompact'), undefined);
   assert.equal(innerNodes.find(n => n.props?.['data-testid'] === 'agy-sidebar-beam-stage')?.props?.['data-style'], 'pulse-inner');
   assert.equal(innerNodes.find(n => n.props?.['data-testid'] === 'agy-sb-style-select-pulse-inner')?.props?.selected, true);
   assert.equal(collectText(innerNodes.find(n => n.props?.['data-testid'] === 'agy-sb-style-select-pulse-inner')), 'Inner pulse');
   assert.equal(collectText(innerNodes.find(n => n.props?.['data-testid'] === 'agy-sb-style-select-pulse-outside')), 'Outer pulse');
   assert.equal(/[\u00b7\u2022\u2027\u30fb]/.test(collectText(innerTree)), false);
 
-  const offTree = renderWith({ enabled: true, language: 'zh-CN', sidebarRunningBeam: false, sidebarRunningBeamPalette: 'gemini', sidebarRunningBeamStyle: 'pulse-inner', sidebarHideNativeSpinner: true, sidebarRunningGroup: true, sidebarProjectLimit: 0 });
+  const offTree = renderWith({ enabled: true, language: 'zh-CN', sidebarRunningBeam: false, sidebarRunningBeamPalette: 'gemini', sidebarRunningBeamStyle: 'pulse-inner', sidebarHideNativeSpinner: true, sidebarRunningGroup: true, sidebarRunningGroupCompact: true, sidebarProjectLimit: 0 });
   const offNodes = collectNodes(offTree);
   assert.equal(offNodes.find(n => n.props?.['data-testid'] === 'agy-setting-row-sidebarRunningBeamStyle'), undefined);
   assert.equal(offNodes.find(n => n.props?.['data-testid'] === 'agy-setting-row-sidebarRunningBeamPalette'), undefined);
   assert.equal(offNodes.find(n => n.props?.['data-testid'] === 'agy-setting-sidebarHideNativeSpinner'), undefined);
   assert.ok(offNodes.find(n => n.props?.['data-testid'] === 'agy-setting-sidebarRunningGroup'));
+  assert.equal(offNodes.find(n => n.props?.['data-testid'] === 'agy-setting-sidebarRunningGroupCompact')?.props?.checked, true);
+  offNodes.find(n => n.props?.['data-testid'] === 'agy-section-reset-beams-sidebar').props.onClick();
+  assert.deepEqual(JSON.parse(JSON.stringify(changes.at(-1))), { sidebarRunningGroupCompact: false });
 });
 
 test('sidebar monitor keeps unread chats in RunningGroup when sidebarRunningGroupKeepUnread is enabled, without beam decoration, and removes them once read', () => {
@@ -3011,6 +3021,39 @@ function createRetentionTestMonitor(overrides = {}) {
 }
 
 const monitorClick = { button: 0, preventDefault() {} };
+
+test('compact monitor rows hide metadata for running, unread, and read conversations and restore it when switched off', t => {
+  const { state, monitor, nodes } = createRetentionTestMonitor({ sidebarRunningGroupKeepRead: true });
+  t.after(() => monitor.dispose());
+  state.running = [{ id: 'running', title: 'Running task', projectName: 'Alpha', stepCount: 4, status: 'running' }];
+  state.unread = [
+    { id: 'unread', title: 'Unread task', projectName: 'Beta', stepCount: 3, status: 'unread' },
+    { id: 'read', title: 'Read task', projectName: 'Gamma', stepCount: 2, status: 'unread' }
+  ];
+  const rows = () => nodes('agy-sidebar-running-item');
+  const metadata = row => collectNodes(row).find(node => node.props?.className === 'pt-run-meta');
+  monitor.sync();
+  rows().find(row => row.props['data-conversation-id'] === 'read').props.onClick(monitorClick);
+  monitor.sync();
+  const regularRows = rows();
+  assert.deepEqual(regularRows.map(row => row.props['data-status']).sort(), ['read', 'running', 'unread']);
+  assert.equal(nodes('agy-sidebar-running-group')[0].props['data-compact'], undefined);
+  assert.ok(regularRows.every(row => metadata(row)));
+
+  state.options.sidebarRunningGroupCompact = true;
+  monitor.sync();
+  assert.equal(nodes('agy-sidebar-running-group')[0].props['data-compact'], 'true');
+  assert.deepEqual(rows().map(row => row.props.href), regularRows.map(row => row.props.href));
+  assert.ok(rows().every(row => !metadata(row) && collectNodes(row).some(node => node.props?.className === 'pt-run-title')));
+  for (const id of ['agy-run-badge-unread', 'agy-run-indicator-running', 'agy-sidebar-running-dismiss-read']) {
+    assert.equal(nodes(id).length, 1);
+  }
+
+  state.options.sidebarRunningGroupCompact = false;
+  monitor.sync();
+  assert.equal(nodes('agy-sidebar-running-group')[0].props['data-compact'], undefined);
+  assert.deepEqual(rows().map(row => collectText(metadata(row))), regularRows.map(row => collectText(metadata(row))));
+});
 
 test('keep-read retains viewed chats past navigation and pointer leave, caps them at 20, and dismisses only read chats', () => {
   const { state, monitor, nodes } = createRetentionTestMonitor({ sidebarRunningGroupKeepRead: true });

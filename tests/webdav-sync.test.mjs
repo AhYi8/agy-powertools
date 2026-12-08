@@ -324,3 +324,25 @@ test('Issue #470: localizeHostUi round-trips through WebDAV portable settings, s
   assert.equal(settings.get().compact, false);
   assert.equal(settings.get().localizeHostUi, false);
 });
+
+test('compact sidebar monitor setting syncs through WebDAV and survives snapshots that omit it', async t => {
+  const key = 'sidebarRunningGroupCompact';
+  assert.throws(() => portableSettings({ [key]: 'true' }, { strict: true }), { code: 'webdavSnapshot' });
+  const { service, settings, puts, publish, preview } = fixture(t);
+  settings.set({ [key]: true });
+  assert.deepEqual(await service.dispatch('upload'), { duplicate: false });
+  const [[file]] = puts;
+
+  settings.set({ [key]: false });
+  const review = await preview(file);
+  assert.ok(review.modes.merge.diff.settings.includes(key));
+  const applied = await service.dispatch('apply', { file, previewToken: review.previewToken, mode: 'merge' });
+  assert.equal(applied.restored, true);
+  assert.equal(settings.get()[key], true);
+
+  const legacyFile = publish({ settings: { compact: false } });
+  const legacy = await preview(legacyFile);
+  await service.dispatch('apply', { file: legacyFile, previewToken: legacy.previewToken, mode: 'merge' });
+  assert.equal(settings.get().compact, false);
+  assert.equal(settings.get()[key], true);
+});
