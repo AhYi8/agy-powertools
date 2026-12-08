@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { JSDOM } from 'jsdom';
 import { nativeSource } from '../lib/native-host.mjs';
 
 const clientSrc = readFileSync(new URL('../lib/native-client.js', import.meta.url), 'utf8');
@@ -1103,7 +1104,7 @@ test('sidebar monitor decorates running rows with flowing beam, hides only 4-dot
   assert.doesNotMatch(css, /\.pt-run-group\{[^}]*border-(?:top|bottom):/);
   assert.match(css, /\.pt-run-title\{[^}]*font-size:var\(--pt-run-title-size,13px\);/);
   assert.match(css, /\.pt-run-title\{[^}]*color:var\(--pt-run-title-color,var\(--secondary-foreground,var\(--foreground\)\)\);/);
-  assert.match(css, /\.pt-run-toggle\{[^}]*font-size:var\(--pt-run-head-size,12px\);/);
+  assert.match(css, /\.pt-run-toggle\{[^}]*color:var\(--muted-foreground\);[^}]*font-size:12px;[^}]*font-weight:var\(--agy-fw-medium,500\);/);
   for (const [part, size] of Object.entries({ meta: 12, count: 11, badge: 11 })) {
     assert.match(css, new RegExp(`\\.pt-run-${part}\\{[^}]*font-size:${size}px;`));
   }
@@ -3163,93 +3164,150 @@ test('side question completion fades normally with both retention settings off',
   monitor.dispose();
 });
 
-test('Issue #416: RunningGroup places chevron after title and syncs native sidebar typography/padding via computed styles', () => {
-  const cssVars = new Map();
-  const titleSpan = {
-    tagName: 'SPAN',
-    className: 'truncate',
-    closest: () => null
-  };
-  const nativeRow = {
-    getAttribute: () => null,
-    querySelector: () => null,
-    querySelectorAll: sel => (sel === 'span.truncate' ? [titleSpan] : []),
-    contains: el => el === titleSpan
-  };
-  const navAnchor = { tagName: 'A' };
-  const sectionBtn = {
-    tagName: 'BUTTON',
-    textContent: '会话',
-    closest: () => null
-  };
-  const navRoot = {
-    querySelectorAll: sel => (sel === 'button[aria-expanded]' ? [sectionBtn] : [])
-  };
-  const styles = new Map([
-    [titleSpan, { fontSize: '13.5px', fontWeight: '400', lineHeight: '18px', color: 'rgb(161, 161, 170)' }],
-    [navAnchor, { paddingLeft: '10px' }],
-    [sectionBtn, { fontSize: '12px', fontWeight: '500', color: 'rgb(113, 113, 122)' }]
-  ]);
-  const doc = {
-    documentElement: {
-      setAttribute() {},
-      removeAttribute() {},
-      style: {
-        setProperty(k, v) { cssVars.set(k, v); },
-        removeProperty(k) { cssVars.delete(k); }
-      }
-    },
-    head: { append() {} },
-    body: { append() {} },
-    createElement: () => ({ dataset: {}, textContent: '', remove() {} }),
-    querySelector: sel => {
-      if (sel.includes('sidebar-navigation-items')) return navAnchor;
-      if (sel.includes('aria-label="Sidebar"')) return navRoot;
-      return null;
-    },
-    querySelectorAll: sel => (sel === '[data-testid="conversation-row-sidebar"]' ? [nativeRow] : [])
-  };
+function createNativeGroupMetricsFixture(t) {
+  const { window } = new JSDOM(`
+    <nav aria-label="Sidebar" role="navigation">
+      <div data-testid="sidebar-navigation-items">
+        <a href="/customizations" style="padding-inline-start:10px">Plugins</a>
+      </div>
+      <button id="folder" aria-expanded="true" style="color:black;font-size:14px;font-weight:700;padding-inline-start:18px">
+        <svg class="lucide-folder" aria-hidden="true"></svg><span data-project-label>02显示器数据库</span>
+      </button>
+      <button id="heading" aria-expanded="true" style="padding-inline-start:12px">
+        <span class="text-muted-foreground">项目</span>
+      </button>
+      <div id="first" class="agy-sidebar-row" data-testid="conversation-row-sidebar">
+        <a href="/c/main"></a>
+        <span class="truncate" style="color:black;font-size:14px;font-weight:600;line-height:20px">Main</span>
+      </div>
+      <div id="inactive" class="agy-sidebar-row" data-testid="conversation-row-sidebar"
+           style="border-radius:6px;padding-top:5px;padding-bottom:5px;padding-inline-start:14px;padding-inline-end:8px">
+        <a href="/c/inactive"></a>
+        <span class="truncate" style="color:rgb(88, 88, 92);font-size:13.5px;font-weight:400;line-height:18px">HKC 天启27H180E</span>
+      </div>
+    </nav>
+  `);
+  const { document } = window;
+  const first = document.getElementById('first');
+  const inactive = document.getElementById('inactive');
+  first.getBoundingClientRect = () => ({ height: 34 });
+  const state = { activeId: 'other', height: 30, compact: true, group: true };
+  inactive.getBoundingClientRect = () => ({ height: state.height });
   const context = vm.createContext({
     React: {
       createElement: (type, props, ...children) => ({ type, props: props || {}, children: children.flat() }),
       useState: init => [typeof init === 'function' ? init() : init, () => {}],
       useSyncExternalStore: (_, get) => get()
     },
-    console, setTimeout, clearTimeout,
-    window: { getComputedStyle: el => styles.get(el) || {} }
+    console, setTimeout, clearTimeout, window
   });
   vm.runInContext(monitorSrc, context);
   const monitor = context.__agySidebarMonitor({
-    document: doc,
-    window: context.window,
-    options: () => ({ enabled: true, sidebarRunningGroup: true, language: 'zh-CN' }),
+    document,
+    window,
+    options: () => ({ enabled: true, sidebarRunningGroup: state.group, sidebarRunningGroupCompact: state.compact, language: 'zh-CN' }),
     adapter: {
       runningConversations: () => [{ id: 'c-1', title: 'Alpha', status: 'running' }],
       unreadConversations: () => []
     },
-    currentId: () => 'other',
+    currentId: () => state.activeId,
     icon: (name, size, extra) => ({ type: 'icon', props: { name, size, ...(extra || {}) }, children: [] })
   });
+  t.after(() => {
+    monitor.dispose();
+    window.close();
+  });
+  const metric = name => document.documentElement.style.getPropertyValue(`--pt-run-${name}`);
+  return { document, first, inactive, state, monitor, metric };
+}
+
+test('native group metrics keep the section header muted and align it to the native heading', t => {
+  const { document, state, monitor, metric } = createNativeGroupMetricsFixture(t);
   monitor.sync(true);
-  assert.equal(cssVars.get('--pt-run-title-size'), '13.5px');
-  assert.equal(cssVars.get('--pt-run-title-weight'), '400');
-  assert.equal(cssVars.get('--pt-run-title-lh'), '18px');
-  assert.equal(cssVars.get('--pt-run-title-color'), 'rgb(161, 161, 170)');
-  assert.equal(cssVars.get('--pt-run-pad-x'), '10px');
-  assert.equal(cssVars.get('--pt-run-head-size'), '12px');
-  assert.equal(cssVars.get('--pt-run-head-weight'), '500');
-  assert.equal(cssVars.get('--pt-run-head-color'), 'rgb(113, 113, 122)');
+  assert.equal(metric('pad-x'), '10px');
+  assert.equal(metric('head-pad-start'), '12px');
+  assert.equal(metric('head-size'), '');
+  assert.equal(metric('head-weight'), '');
+  assert.equal(metric('head-color'), '');
 
-  const tree = monitor.RunningGroup();
-  const toggle = collectNodes(tree).find(n => n.props?.['data-testid'] === 'agy-sidebar-running-toggle');
+  document.getElementById('heading').remove();
+  document.querySelector('[data-project-label]').className = 'text-muted-foreground';
+  monitor.sync(true);
+  assert.equal(metric('head-pad-start'), '', 'a project folder must not supply header padding');
+
+  const toggle = collectNodes(monitor.RunningGroup()).find(node => node.props?.['data-testid'] === 'agy-sidebar-running-toggle');
   assert.ok(toggle);
-  const children = toggle.children.filter(Boolean);
-  assert.equal(children[0].props.className, 'truncate', 'group title must precede chevron like native sidebar sections');
-  assert.equal(children[1].props.className, 'pt-run-chev', 'chevron must sit immediately to the right of the group title');
-  assert.equal(children[2].props.className, 'pt-run-count');
+  assert.deepEqual(toggle.children.filter(Boolean).map(node => node.props.className), ['truncate', 'pt-run-chev', 'pt-run-count']);
 
+  state.group = false;
+  monitor.sync(true);
+  assert.equal(document.documentElement.style.length, 0);
+});
+
+test('native group metrics skip each native indicator of an active conversation', async t => {
+  const indicators = {
+    'current route': ({ state }) => { state.activeId = 'main'; },
+    'aria-current on the link': ({ first }) => first.firstElementChild.setAttribute('aria-current', 'page'),
+    'aria-selected on the row': ({ first }) => first.setAttribute('aria-selected', 'true'),
+    'data-active on the row': ({ first }) => first.setAttribute('data-active', 'true'),
+    'data-selected on the row': ({ first }) => first.setAttribute('data-selected', 'true'),
+    'selected pill on the row': ({ first }) => { first.style.backgroundColor = 'rgb(238, 238, 238)'; },
+    'selected pill on the link': ({ first }) => { first.firstElementChild.style.backgroundColor = 'rgb(238, 238, 238)'; }
+  };
+  for (const [name, select] of Object.entries(indicators)) {
+    await t.test(name, subtest => {
+      const fixture = createNativeGroupMetricsFixture(subtest);
+      select(fixture);
+      const { monitor, metric } = fixture;
+      monitor.sync(true);
+      assert.equal(metric('title-size'), '13.5px');
+      assert.equal(metric('title-weight'), '400');
+      assert.equal(metric('title-lh'), '18px');
+      assert.equal(metric('title-color'), 'rgb(88, 88, 92)');
+      assert.equal(metric('row-height'), '30px');
+    });
+  }
+});
+
+test('compact group rows use the inactive native row geometry and clear it when unavailable', t => {
+  const { document, inactive, state, monitor, metric } = createNativeGroupMetricsFixture(t);
+  state.activeId = 'main';
+  monitor.sync(true);
+  assert.equal(metric('row-height'), '30px');
+  assert.equal(metric('row-radius'), '6px');
+  assert.equal(metric('compact-pad-top'), '5px');
+  assert.equal(metric('compact-pad-bottom'), '5px');
+  assert.equal(metric('compact-pad-start'), '14px');
+  assert.equal(metric('compact-pad-end'), '8px');
+  const css = document.querySelector('[data-agy-sidebar-monitor-style]').textContent;
+  assert.match(css, /\.pt-run-group\[data-compact="true"\] \.pt-run-item\{[^}]*min-block-size:var\(--pt-run-row-height,28px\);[^}]*border-radius:var\(--pt-run-row-radius,8px\);/);
+  assert.match(css, /\.pt-run-group\[data-compact="true"\] \.pt-run-row > \.pt-run-dismiss\{[^}]*inset-inline-end:var\(--pt-run-compact-trailing\);/);
+  assert.match(css, /\[data-agy-powertools-root="sidebar-running-group"\]:empty\{display:none\}/);
+  inactive.removeAttribute('data-testid');
+  inactive.style.paddingInlineStart = '30px';
+  monitor.sync(true);
+  assert.equal(metric('compact-pad-start'), '30px');
+  for (const [height, expected] of [[23, '28px'], [40, '34px']]) {
+    state.height = height;
+    monitor.sync(true);
+    assert.equal(metric('row-height'), expected);
+  }
+
+  state.compact = false;
+  monitor.sync(true);
+  assert.equal(metric('row-height'), '');
+  assert.equal(metric('row-radius'), '');
+  assert.equal(metric('compact-pad-end'), '');
+  assert.equal(metric('title-weight'), '400');
+
+  state.compact = true;
+  inactive.remove();
+  monitor.sync(true);
+  for (const name of ['row-height', 'row-radius', 'title-color', 'title-weight']) {
+    assert.equal(metric(name), '', 'an active-only sidebar must use fallback styling');
+  }
   monitor.dispose();
-  assert.equal(cssVars.size, 0, 'dispose must clean up all synced --pt-run-* CSS variables');
+  assert.equal(document.documentElement.style.length, 0);
 });
 
 test('PR #440 sibling: NativeConversationMenuItems resolves flat __agyNativeBindings.convActions and closure-scoped convActions', async () => {
