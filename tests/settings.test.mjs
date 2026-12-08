@@ -22,6 +22,7 @@ import {
   matchPromptEnhanceHotkey,
   NON_PORTABLE_SETTING_KEYS,
   normalizePromptEnhanceHotkey,
+  normalizeSettings,
   resolveHostUiLanguage,
   resolveTranslateTargetLang,
   sanitizeImportedSettings,
@@ -186,12 +187,16 @@ test('settings persist, merge safely, and reject unknown options without changin
     assert.equal(store.get().proxyUrl, '');
     assert.equal(store.get().proxyBypass, 'localhost,127.0.0.1,::1');
     assert.equal(store.get().proxyForceHttp1, false);
-    store.set({ proxyEnabled: true, proxyUrl: 'http://127.0.0.1:7897/', proxyBypass: '192.168.0.0/16', proxyForceHttp1: true });
+    assert.equal(store.get().proxyExternalSubagents, true);
+    assert.equal(normalizeSettings({ proxyExternalSubagents: 'false' }).proxyExternalSubagents, true);
+    store.set({ proxyEnabled: true, proxyUrl: 'http://127.0.0.1:7897/', proxyBypass: '192.168.0.0/16', proxyForceHttp1: true, proxyExternalSubagents: false });
     assert.equal(store.get().proxyEnabled, true);
     assert.equal(store.get().proxyUrl, 'http://127.0.0.1:7897');
     assert.equal(store.get().proxyBypass, 'localhost,127.0.0.1,::1,192.168.0.0/16');
     assert.equal(store.get().proxyForceHttp1, true);
+    assert.equal(store.get().proxyExternalSubagents, false);
     store.set({ proxyEnabled: false, proxyUrl: '', proxyBypass: 'localhost,127.0.0.1,::1', proxyForceHttp1: false });
+    assert.equal(store.get().proxyExternalSubagents, false);
     assert.equal(store.get().sidebarProjectLimit, 0);
     store.set({ sidebarProjectLimit: 3 }); assert.equal(store.get().sidebarProjectLimit, 3);
     store.set({ sidebarProjectLimit: -1 }); assert.equal(store.get().sidebarProjectLimit, -1);

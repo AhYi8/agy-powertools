@@ -145,13 +145,14 @@ test('keyring adapter propagates native secret-tool errors and uses a separate s
 test('portable allowlist rejects nested values and never exports WebDAV, proxy, paths or AI keys', () => {
   const raw = { ...DEFAULT_SETTINGS, webdavUrl: origin, customFont: '/local/fonts', proxyUrl: 'http://account:private@proxy:8000', syncDir: '/private/data', apiKey: 'sk-super-secret', nested: { password: 'secret' }, updateChannel: 'beta' };
   const portable = portableSettings(raw);
-  for (const key of ['customFont', 'proxyUrl', 'syncDir', 'apiKey', 'nested', 'updateChannel', ...Object.keys(WEBDAV_DEFAULTS)]) assert(!Object.hasOwn(portable, key), key);
+  for (const key of ['customFont', 'proxyUrl', 'proxyExternalSubagents', 'syncDir', 'apiKey', 'nested', 'updateChannel', ...Object.keys(WEBDAV_DEFAULTS)]) assert(!Object.hasOwn(portable, key), key);
   for (const key of Object.keys(WEBDAV_DEFAULTS)) {
     assert(NON_PORTABLE_SETTING_KEYS.has(key));
     assert(!Object.hasOwn(exportSettingsPayload(raw).settings, key));
   }
   assert.throws(() => portableSettings({ compact: { value: true } }, { strict: true }), { code: 'webdavSnapshot' });
   assert.throws(() => portableSettings({ proxyEnabled: true }, { strict: true }), { code: 'webdavSnapshot' });
+  assert.throws(() => portableSettings({ proxyExternalSubagents: false }, { strict: true }), { code: 'webdavSnapshot' });
   assert.throws(() => portableSettings({ composerWorkingBeamThickness: 10 }, { strict: true }), { code: 'webdavSnapshot' });
   assert.equal(portableSettings({ composerWorkingBeamThickness: 60 }, { strict: true }).composerWorkingBeamThickness, 60);
   assert.equal(portable.compact, DEFAULT_SETTINGS.compact);

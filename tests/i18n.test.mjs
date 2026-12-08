@@ -664,6 +664,40 @@ test('attribute localization preserves dynamic React title/placeholder updates w
 });
 
 import { getLocalePack, SUPPORTED_LANGUAGES } from '../lib/locales/index.mjs';
+
+test('external subagent proxy toggle copy is available in all 13 locales', () => {
+  const title = 'External subagents inherit the application proxy';
+  const body = 'When off, newly launched external subagents stop inheriting the Powertools proxy. They keep any explicitly configured proxy and otherwise use the system proxy or default network behavior.';
+  const zhTitle = '外部子智能体继承独立代理';
+  const zhBody = '关闭后，新启动的外部子智能体将停止继承 Powertools 的独立代理。如已明确设置自定义代理，子智能体会继续使用该代理。否则使用系统代理或默认网络设置。';
+  const panels = readFileSync(new URL('../lib/native-panels.js', import.meta.url), 'utf8');
+  assert.ok(panels.includes(`text('${zhTitle}','${title}'),text('${zhBody}','${body}')`));
+  const document = { nodeType: 9, createTreeWalker: () => ({ nextNode: () => null }), querySelectorAll: () => [] };
+  const context = vm.createContext({
+    document, __agyToZhTw: toZhTw, NodeFilter: { SHOW_TEXT: 4 },
+    MutationObserver: class { observe() {} disconnect() {} }
+  });
+  vm.runInContext(readFileSync(new URL('../lib/native-i18n.js', import.meta.url), 'utf8'), context);
+  const { uiText } = context.__agyI18n;
+  assert.equal(SUPPORTED_LANGUAGES.length, 13);
+  for (const lang of SUPPORTED_LANGUAGES) {
+    const pack = getLocalePack(lang);
+    context.__agyLocalePack = pack;
+    const localized = [uiText(zhTitle, title, lang), uiText(zhBody, body, lang)];
+    if (pack) {
+      assert.deepEqual(localized, [pack.uiEntries[title], pack.uiEntries[body]], lang);
+      assert.notEqual(localized[0], title, lang);
+      assert.notEqual(localized[1], body, lang);
+    } else if (lang === 'zh-TW') {
+      assert.equal(localized[0], '外部子智能體繼承獨立代理');
+      assert.match(localized[1], /系統代理或預設網路設定/);
+    } else {
+      assert.deepEqual(localized, lang === 'en' ? [title, body] : [zhTitle, zhBody]);
+    }
+    assert.ok(localized.every(value => typeof value === 'string' && value.length > 0), lang);
+    assert.doesNotMatch(localized.join(' '), /[\u00b7\u2022\u2027\u30fb]/u, lang);
+  }
+});
 import { nativeSource, swarmI18nSource } from '../lib/native-host.mjs';
 
 const packLanguages = SUPPORTED_LANGUAGES.filter(language => getLocalePack(language));

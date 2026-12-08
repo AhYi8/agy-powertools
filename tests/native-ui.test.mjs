@@ -5507,7 +5507,7 @@ test('PR #102 & macOS direct-launch RPCs: native-host guards quota attribution a
   }
 });
 
-test('Settings macDirectLauncher row renders only on macOS, toggles Create vs Reveal+Delete, copies CLI, handles errors, and has zero middle dots', async () => {
+test('Settings renders platform-specific launcher actions and the standalone proxy inheritance toggle', async () => {
   const panelsSrc = readFileSync(new URL('../lib/native-panels.js', import.meta.url), 'utf8');
   const i18nSrc = readFileSync(new URL('../lib/native-i18n.js', import.meta.url), 'utf8');
   const expand = node => {
@@ -5534,6 +5534,7 @@ test('Settings macDirectLauncher row renders only on macOS, toggles Create vs Re
     let currentComp = null;
     let slotIdx = 0;
     let status = initialStatus;
+    let options = { enabled: true, language, macAutoRelaunch: true, proxyEnabled: false, proxyExternalSubagents: true };
     const calls = [];
     const ctx = vm.createContext({
       document: {
@@ -5613,7 +5614,7 @@ test('Settings macDirectLauncher row renders only on macOS, toggles Create vs Re
       platform,
       defaults: { enabled: true, language },
       project: { name: 'Agy Powertools', githubUrl: '', subscriptionUrl: '' },
-      options: () => ({ enabled: true, language, macAutoRelaunch: true }),
+      options: () => options,
       state: () => ({ contextWindow: { maxTokens: 1000000 } }),
       settingsError: () => '',
       proxyStatus: () => null,
@@ -5632,13 +5633,28 @@ test('Settings macDirectLauncher row renders only on macOS, toggles Create vs Re
         return status;
       },
       revealMacDirectLauncher: async () => { calls.push('reveal'); return { ok: true, revealed: true }; },
-      change: async () => {},
+      change: async patch => { options = { ...options, ...patch }; },
       subscribe: () => () => {},
       revision: () => 0
     });
     const render = () => expandStateful({ type: panels.Settings, props: {}, children: [] });
     return { panels, render, calls, prevExpand };
   };
+
+  const proxy = renderSettings({ platform: 'linux', language: 'en' });
+  findByTestId(proxy.render(), 'agy-settings-cat-accounts').props.onClick();
+  const parentToggle = findByTestId(proxy.render(), 'agy-setting-proxyEnabled');
+  assert.equal(findByTestId(proxy.render(), 'agy-setting-proxyExternalSubagents'), null);
+  await parentToggle.props.onCheckedChange(true);
+  const proxyTree = proxy.render();
+  const rowProxy = findByTestId(proxyTree, 'agy-setting-row-proxyExternalSubagents');
+  const inheritanceToggle = findByTestId(rowProxy, 'agy-setting-proxyExternalSubagents');
+  assert.equal(inheritanceToggle.props.checked, true);
+  assert.equal(inheritanceToggle.props['aria-label'], 'External subagents inherit the application proxy');
+  assert.equal(inheritanceToggle.props['aria-describedby'], rowProxy.props.descriptionId);
+  await inheritanceToggle.props.onCheckedChange(false);
+  assert.equal(findByTestId(proxy.render(), 'agy-setting-proxyExternalSubagents').props.checked, false);
+  assert.equal(findByTestId(proxy.render(), 'agy-setting-proxyEnabled').props.checked, true);
 
   // Hidden completely on Windows & Linux (including under System tab)
   for (const os of ['win32', 'linux']) {
