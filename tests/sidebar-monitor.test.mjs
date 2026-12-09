@@ -1330,10 +1330,12 @@ test('Settings panel renders sidebar running beam palette, hide-spinner toggle, 
   const hookStates = new Map();
   let currentComp = 'Settings';
   let hookIdx = 0;
+  const matchMedia = query => ({ matches: /prefers-reduced-motion:\s*reduce/.test(query) });
   const ctx = vm.createContext({
     document,
     URL,
-    window: { addEventListener() {}, removeEventListener() {} },
+    matchMedia,
+    window: { matchMedia, addEventListener() {}, removeEventListener() {} },
     location: { pathname: '/powertools' },
     React: {
       Fragment: Symbol('Fragment'),
@@ -1371,7 +1373,7 @@ test('Settings panel renders sidebar running beam palette, hide-spinner toggle, 
   });
   vm.runInContext(panelsSrc, ctx);
   let panelQuotaTone = 'critical';
-  const renderWith = opts => {
+  const renderWith = (opts, extraEnv = {}) => {
     const panels = ctx.__agyPanels({
       adapter: { router: () => ({ navigate() {} }) },
       t: s => s,
@@ -1400,7 +1402,8 @@ test('Settings panel renders sidebar running beam palette, hide-spinner toggle, 
       setSidebarBeamPreview: v => { previewOn = Boolean(v); },
       subscribe: () => () => {},
       revision: () => 0,
-      platform: 'win32'
+      platform: 'win32',
+      ...extraEnv
     });
     const expand = node => {
       if (!node || typeof node !== 'object') return node;
@@ -1493,8 +1496,42 @@ test('Settings panel renders sidebar running beam palette, hide-spinner toggle, 
   assert.equal(collectText(onNodes.find(n => n.props?.['data-testid'] === 'agy-sb-style-select-pulse-outside')), '外光晕脉冲');
   onNodes.find(n => n.props?.['data-testid'] === 'agy-sb-style-select-pulse-inner').props.onClick();
   onNodes.find(n => n.props?.['data-testid'] === 'agy-sb-style-select-sweep').props.onClick();
-  // Composer working beam is a 360-degree WebGL perimeter orbit, so it MUST NOT render the inline bottom-sweep stage; keep Try preview button.
+  // Composer working beam renders a dedicated 360-degree live composer preview stage (not the bottom-sweep sidebar stage) alongside the Try preview button.
   assert.equal(onNodes.find(n => n.props?.['data-testid'] === 'agy-composer-beam-stage'), undefined);
+  const composerPreviewStage = onNodes.find(n => n.props?.['data-testid'] === 'agy-composer-beam-preview-stage');
+  assert.ok(composerPreviewStage);
+  assert.equal(composerPreviewStage.props['data-palette'], 'quota');
+  assert.equal(composerPreviewStage.props['data-quota-tone'], 'critical');
+  assert.equal(composerPreviewStage.props['data-speed'], '125');
+  assert.equal(composerPreviewStage.props['data-thickness'], '60');
+  const composerFallbackBeam = onNodes.find(n => n.props?.['data-testid'] === 'agy-composer-beam-preview-beam');
+  assert.ok(composerFallbackBeam);
+  assert.equal(composerFallbackBeam.type, 'svg');
+  assert.equal(composerFallbackBeam.props['data-active'], 'true');
+  assert.equal(composerFallbackBeam.props['data-thickness'], '60');
+  assert.equal(composerFallbackBeam.props.style['--agy-beam-speed'], '1.25');
+  const composerFallbackArc = collectNodes(composerFallbackBeam).find(n => n.type === 'path');
+  assert.equal(composerFallbackArc?.props?.strokeWidth, 1.2);
+  assert.match(composerFallbackArc.props.className, /\bpt-composer-beam-fallback-arc\b/);
+  let capturedWebglProps = null;
+  const webglTree = renderWith(
+    { enabled: true, language: 'zh-CN', composerWorkingBeam: true, composerWorkingBeamPalette: 'aurora', composerWorkingBeamSpeed: 150, composerWorkingBeamThickness: 45, sidebarRunningBeam: false, sidebarRunningGroup: false, sidebarProjectLimit: 0 },
+    {
+      ComposerWorkingBeam: props => {
+        capturedWebglProps = props;
+        return { type: 'canvas', props: { 'data-testid': props.testId, 'data-active': String(props.active) }, children: [] };
+      }
+    }
+  );
+  const webglNodes = collectNodes(webglTree);
+  assert.equal(webglNodes.find(n => n.props?.['data-testid'] === 'agy-composer-beam-preview-beam')?.type, 'canvas');
+  assert.equal(capturedWebglProps?.active, true);
+  assert.equal(capturedWebglProps?.paletteKey, 'aurora');
+  assert.equal(capturedWebglProps?.quotaTone, 'critical');
+  assert.equal(capturedWebglProps?.speedScale, 1.5);
+  assert.equal(capturedWebglProps?.thicknessScale, 0.45);
+  assert.equal(capturedWebglProps?.respectReducedMotion, undefined);
+  assert.equal(capturedWebglProps?.testId, 'agy-composer-beam-preview-beam');
   assert.ok(onNodes.find(n => n.props?.['data-testid'] === 'agy-beam-preview-toggle'));
   assert.equal(onNodes.find(n => n.props?.['data-testid'] === 'agy-sidebar-beam-palette-sync')?.props?.['aria-pressed'], true);
   onNodes.find(n => n.props?.['data-testid'] === 'agy-sidebar-beam-palette-neon').props.onClick();
@@ -1530,8 +1567,9 @@ test('Settings panel renders sidebar running beam palette, hide-spinner toggle, 
   assert.equal(collectText(innerNodes.find(n => n.props?.['data-testid'] === 'agy-sb-style-select-pulse-outside')), 'Outer pulse');
   assert.equal(/[\u00b7\u2022\u2027\u30fb]/.test(collectText(innerTree)), false);
 
-  const offTree = renderWith({ enabled: true, language: 'zh-CN', sidebarRunningBeam: false, sidebarRunningBeamPalette: 'gemini', sidebarRunningBeamStyle: 'pulse-inner', sidebarHideNativeSpinner: true, sidebarRunningGroup: true, sidebarRunningGroupCompact: true, sidebarProjectLimit: 0 });
+  const offTree = renderWith({ enabled: true, language: 'zh-CN', composerWorkingBeam: false, sidebarRunningBeam: false, sidebarRunningBeamPalette: 'gemini', sidebarRunningBeamStyle: 'pulse-inner', sidebarHideNativeSpinner: true, sidebarRunningGroup: true, sidebarRunningGroupCompact: true, sidebarProjectLimit: 0 });
   const offNodes = collectNodes(offTree);
+  assert.equal(offNodes.find(n => n.props?.['data-testid'] === 'agy-composer-beam-preview-stage'), undefined);
   assert.equal(offNodes.find(n => n.props?.['data-testid'] === 'agy-setting-row-sidebarRunningBeamStyle'), undefined);
   assert.equal(offNodes.find(n => n.props?.['data-testid'] === 'agy-setting-row-sidebarRunningBeamPalette'), undefined);
   assert.equal(offNodes.find(n => n.props?.['data-testid'] === 'agy-setting-sidebarHideNativeSpinner'), undefined);
