@@ -56,6 +56,22 @@ test('local HTML preview is opt-in and portable', t => {
   assert.equal(settings.reset().localHtmlPreview, false);
 });
 
+test('Prompt Library defaults to enabled and persists as a portable boolean', t => {
+  const directory = mkdtempSync(join(tmpdir(), 'agy-prompt-settings-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const settings = createSettingsStore(directory);
+  assert.equal(DEFAULT_SETTINGS.promptManager, true);
+  assert.equal(settings.get().promptManager, true);
+  assert.equal(normalizeSettings({ promptManager: 'false' }).promptManager, true);
+  assert.throws(() => settings.set({ promptManager: 'false' }), /设置/);
+  settings.set({ promptManager: false });
+  assert.equal(createSettingsStore(directory).get().promptManager, false);
+  const exported = exportSettingsPayload(settings.get());
+  assert.equal(exported.settings.promptManager, false);
+  assert.equal(sanitizeImportedSettings(exported).patch.promptManager, false);
+  assert.equal(settings.reset().promptManager, true);
+});
+
 test('settings persist, merge safely, and reject unknown options without changing saved data', () => {
   const directory = mkdtempSync(join(tmpdir(), 'agy-settings-'));
   try {
