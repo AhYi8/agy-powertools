@@ -223,11 +223,12 @@ export const TOOLS = [
         },
         maxSteps: {
           type: 'integer',
-          description: 'Maximum multi-turn tool steps for Direct-API targets (default 12, max 32).'
+          minimum: 0,
+          description: 'Maximum multi-turn tool steps for Direct-API targets. Use a positive integer to set a limit or 0 for unlimited steps (default).'
         },
         timeoutMs: {
           type: 'integer',
-          description: 'Optional total background worker execution timeout in milliseconds (default 1800000 = 30 min, clamped up to 3600000 = 60 min). Decoupled from per-call waitMs.'
+          description: `Optional total background worker execution timeout in milliseconds (default ${DEFAULT_WORKER_TIMEOUT_MS} = 2 hours, clamped up to ${MAX_WORKER_TIMEOUT_MS} = 4 hours). Decoupled from per-call waitMs.`
         },
         idleTimeoutMs: {
           type: 'integer',

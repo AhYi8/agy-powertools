@@ -181,6 +181,28 @@ test('run_command timeout terminates a grandchild holding inherited stdio', { ti
   }
 });
 
+test('run_command schedules the two-minute default and accepts requests up to fifteen minutes', async t => {
+  const tmp = makeTempDir();
+  t.after(tmp.clean);
+  const timer = t.mock.method(globalThis, 'setTimeout');
+  const run = async timeoutMs => {
+    timer.mock.resetCalls();
+    const result = await executeWorkspaceTool({
+      name: 'run_command',
+      args: { command: process.execPath, args: ['-e', 'console.log("done")'], timeoutMs },
+      workspaceRoot: tmp.dir,
+      permission: 'workspace-exec'
+    });
+    assert.equal(result.ok, true, result.output);
+    assert.match(result.output, /done/);
+    return timer.mock.calls.map(call => call.arguments[1]);
+  };
+
+  assert.deepEqual(await run(undefined), [120_000]);
+  assert.deepEqual(await run(900_000), [900_000]);
+  assert.deepEqual(await run(1_000_000), [900_000]);
+});
+
 test('computeLineDiffStats and globToRegExp handle edge cases accurately', () => {
   assert.deepEqual(computeLineDiffStats('', ''), { addedLines: 0, removedLines: 0 });
   assert.deepEqual(computeLineDiffStats('', 'a\nb\n'), { addedLines: 2, removedLines: 0 });
@@ -2526,12 +2548,14 @@ test('createExternalAgentMcpServer handles timeout decoupling, request cancellat
     assert.equal(missingPrompt.isError, true);
     assert.equal(missingPrompt.payload.code, 'prompt-required');
 
-    // Default worker timeoutMs is 600_000 and huge timeoutMs clamps to 1_800_000; no per-request signal passed
+    // Use the background worker timeout and leave out the per-request signal.
     await callTool('external_worker_run', { prompt: 'QUICK_1', waitMs: 500 });
+    assert.equal(DEFAULT_WORKER_TIMEOUT_MS, 7_200_000);
     assert.equal(seenRunCalls[0].timeoutMs, DEFAULT_WORKER_TIMEOUT_MS);
     assert.equal(seenRunCalls[0].signal, undefined);
 
-    await callTool('external_worker_run', { prompt: 'QUICK_2', timeoutMs: 9_999_999, waitMs: 500 });
+    await callTool('external_worker_run', { prompt: 'QUICK_2', timeoutMs: 99_999_999, waitMs: 500 });
+    assert.equal(MAX_WORKER_TIMEOUT_MS, 14_400_000);
     assert.equal(seenRunCalls[1].timeoutMs, MAX_WORKER_TIMEOUT_MS);
 
     // Start slow job with progressToken 'tok-1' and cancel the MCP request wait early -> worker MUST NOT be aborted
@@ -3562,6 +3586,82 @@ function makeDirectWorkerFixture(t, {
   const readSession = sid => JSON.parse(readFileSync(sessionPath(sid), 'utf8'));
   return { dataDir, cwd, providerStore, service, sessionPath, readSession };
 }
+
+test('Direct API workers run past 32 steps by default with unbounded progress', async t => {
+  let modelTurns = 0;
+  const progress = [];
+  const { cwd, service, readSession } = makeDirectWorkerFixture(t, {
+    completeAgentTurnFn: async () => ++modelTurns <= 36
+      ? { toolCalls: [{ name: 'list_dir', arguments: { path: '.' } }] }
+      : { text: 'Finished after 36 tool steps' }
+  });
+  const result = await service.runWorker({
+    prompt: 'List the workspace repeatedly', cwd, onProgress: event => progress.push(event)
+  });
+
+  assert.equal(result.ok, true, result.error);
+  assert.equal(result.steps, 37);
+  assert.equal(result.text, 'Finished after 36 tool steps');
+  assert.equal(result.truncatedByMaxSteps, false);
+  assert.equal(progress.find(event => event.phase === 'thinking' && event.step === 36).detail, 'Step 36: waiting for model');
+  assert.ok(progress.every(event => event.maxSteps === 0));
+  assert.equal(readSession(result.sessionId).maxSteps, 0);
+  assert.equal(service.getSessionDetail({ sessionId: result.sessionId }).session.maxSteps, 0);
+});
+
+test('Direct API workers stop after five identical all-failing tool steps', async t => {
+  let modelTurns = 0;
+  const { cwd, service, readSession } = makeDirectWorkerFixture(t, {
+    completeAgentTurnFn: async () => {
+      const step = ++modelTurns;
+      if (step > 5) return { text: 'The breaker did not stop the worker' };
+      const calls = [
+        { id: `read_${step}`, name: 'read_file', arguments: step % 2
+          ? { path: 'missing.txt', startLine: 1 }
+          : { startLine: 1, path: 'missing.txt' } },
+        { id: `list_${step}`, name: 'list_dir', arguments: { path: 'missing-dir' } }
+      ];
+      return { toolCalls: step % 2 ? calls : calls.reverse() };
+    }
+  });
+  const result = await service.runWorker({ prompt: 'Read missing paths', cwd });
+
+  assert.equal(result.ok, false);
+  assert.equal(result.status, 'failed');
+  assert.equal(result.code, 'repeated-tool-failure');
+  assert.match(result.error, /same failing tool calls for 5 consecutive steps/);
+  assert.equal(modelTurns, 5);
+  assert.equal(result.steps, 5);
+  const session = readSession(result.sessionId);
+  assert.equal(session.status, 'failed');
+  assert.equal(session.error, result.error);
+  assert.equal(session.turns[0].steps.length, 5);
+  assert.ok(session.turns[0].steps.every(step => step.toolCalls.every(call => call.ok === false)));
+});
+
+test('Direct API workers reset the failure streak on a mixed result or changed arguments', async t => {
+  let modelTurns = 0;
+  const { cwd, service, readSession } = makeDirectWorkerFixture(t, {
+    completeAgentTurnFn: async () => {
+      const step = ++modelTurns;
+      if (step === 5) writeFileSync(join(cwd, 'transient.txt'), 'available for one step');
+      if (step === 6) rmSync(join(cwd, 'transient.txt'));
+      if (step === 14) return { text: 'Recovered' };
+      return { toolCalls: [
+        { name: 'read_file', arguments: { path: step < 10 ? 'transient.txt' : 'different.txt' } },
+        { name: 'list_dir', arguments: { path: 'missing-dir' } }
+      ] };
+    }
+  });
+  const result = await service.runWorker({ prompt: 'Try changing paths', cwd });
+
+  assert.equal(result.ok, true, result.error);
+  assert.equal(result.steps, 14);
+  assert.equal(result.text, 'Recovered');
+  const steps = readSession(result.sessionId).turns[0].steps;
+  assert.deepEqual(steps.slice(0, 13).map(step => step.toolCalls.map(call => call.ok)),
+    Array.from({ length: 13 }, (_, i) => [i === 4, false]));
+});
 
 test('Issue #325 attributes MCP workers using bounded full transcript recovery and retains ambiguous live workers', async t => {
   const tmp = makeTempDir('agy-full-transcript-');

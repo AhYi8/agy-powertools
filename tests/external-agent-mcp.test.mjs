@@ -137,6 +137,55 @@ test('external_worker_run exposes and forwards Codex idleTimeoutMs for launches 
   assert.deepEqual(calls.map(options => options.sessionId), ['', 'thread_idle_mcp', 'thread_idle_mcp', '', '']);
 });
 
+test('external_worker_run honors explicit Direct API step limits and renders unlimited progress without a total', async t => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'agy-mcp-steps-'));
+  t.after(() => rmSync(dataDir, { recursive: true, force: true }));
+  const target = 'prov_test::gpt-test';
+  writeFileSync(join(dataDir, 'settings.json'), JSON.stringify({
+    externalSubagents: true, externalWorkerTarget: target
+  }));
+  let modelTurns = 0;
+  let toolSteps = 0;
+  const service = createExternalAgentService({
+    dataDir,
+    providerStore: {
+      resolveModel: () => ({
+        ok: true, protocol: 'openai', model: 'gpt-test',
+        provider: { name: 'Fixture' }, baseUrl: 'https://example.invalid/v1'
+      })
+    },
+    completeAgentTurnFn: async () => ++modelTurns <= toolSteps
+      ? { toolCalls: [{ name: 'list_dir', arguments: { path: '.' } }] }
+      : { text: 'Done' }
+  });
+  const messages = [];
+  const mcp = createExternalAgentMcpServer({ service, dataDir, writeMessage: message => messages.push(message) });
+  const schema = mcp.tools.find(tool => tool.name === 'external_worker_run').inputSchema.properties;
+  assert.equal(schema.maxSteps.minimum, 0);
+  assert.match(schema.maxSteps.description, /0 for unlimited steps \(default\)/);
+  assert.match(schema.timeoutMs.description, /default 7200000.*up to 14400000/);
+
+  for (const maxSteps of [3, 36, 0]) {
+    modelTurns = 0;
+    messages.length = 0;
+    toolSteps = maxSteps || 1;
+    const response = await mcp.handleToolCall({
+      name: 'external_worker_run',
+      arguments: { prompt: 'List the workspace', cwd: dataDir, maxSteps },
+      _meta: { progressToken: 'steps' }
+    });
+    const result = JSON.parse(response.content[0].text);
+    assert.equal(result.ok, true, result.error);
+    assert.equal(result.steps, maxSteps || 2);
+    assert.equal(modelTurns, result.steps);
+    assert.equal(result.truncatedByMaxSteps, maxSteps > 0);
+
+    const thinking = messages.find(message => message.params?.message?.includes('waiting for model')).params;
+    assert.equal(thinking.total, maxSteps || undefined);
+    assert.equal(thinking.message, `[thinking] Step 1${maxSteps ? `/${maxSteps}` : ''}: waiting for model`);
+  }
+});
+
 test('Issue #307: MCP tools expose and forward Codex images & ephemeral, block resuming ephemeral sessions, and reject images on Direct-API targets', async t => {
   const dataDir = mkdtempSync(join(tmpdir(), 'agy-mcp-307-'));
   t.after(() => rmSync(dataDir, { recursive: true, force: true }));
