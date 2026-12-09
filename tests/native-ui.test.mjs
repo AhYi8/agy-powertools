@@ -663,6 +663,103 @@ test('Powertools sidebar entry and running group mount into sidebar-navigation-i
   assert.equal(children.find(c => c.dataset?.agyPowertoolsRoot === 'sidebar-running-group')?.isConnected, false);
 });
 
+test('sidebar running group mounts inside native 2.39 flex-col section container before conversation-list-sidebar', async () => {
+  const p = page(true);
+  const makeNode = (id, className = '') => {
+    const node = {
+      id,
+      className,
+      dataset: {},
+      children: [],
+      parentElement: null,
+      nextSibling: null,
+      isConnected: true,
+      contains(target) {
+        for (let cur = target; cur; cur = cur.parentElement) if (cur === this) return true;
+        return false;
+      },
+      closest() { return null; },
+      insertBefore(el, before) {
+        if (el.parentElement) {
+          const prev = el.parentElement.children;
+          const oldIdx = prev.indexOf(el);
+          if (oldIdx >= 0) prev.splice(oldIdx, 1);
+          for (let i = 0; i < prev.length; i++) prev[i].nextSibling = prev[i + 1] || null;
+        }
+        const idx = before ? this.children.indexOf(before) : -1;
+        if (idx >= 0) this.children.splice(idx, 0, el);
+        else this.children.push(el);
+        el.parentElement = this;
+        el.isConnected = true;
+        for (let i = 0; i < this.children.length; i++) this.children[i].nextSibling = this.children[i + 1] || null;
+        return el;
+      },
+      remove() {
+        if (!this.parentElement) return;
+        const siblings = this.parentElement.children;
+        const idx = siblings.indexOf(this);
+        if (idx >= 0) siblings.splice(idx, 1);
+        for (let i = 0; i < siblings.length; i++) siblings[i].nextSibling = siblings[i + 1] || null;
+        this.parentElement = null;
+        this.isConnected = false;
+      }
+    };
+    return node;
+  };
+  const sidebarRoot = makeNode('sidebar-root', 'h-full w-full flex flex-col pb-2 bg-sidebar');
+  const navWrap = makeNode('nav-wrap', 'px-2');
+  const navContainer = makeNode('nav-items', 'flex flex-col gap-1');
+  const custLink = makeNode('cust');
+  custLink.closest = sel => sel === '[data-testid="sidebar-navigation-items"]' ? navContainer : null;
+  navContainer.insertBefore(custLink, null);
+  navWrap.insertBefore(navContainer, null);
+  sidebarRoot.insertBefore(navWrap, null);
+
+  const sectionContainer = makeNode('section-container', 'relative flex-1 min-h-0 overflow-y-auto flex flex-col py-3');
+  const convWrapper = makeNode('conv-wrapper', 'w-full relative flex-1 min-h-0 h-full');
+  const convInner = makeNode('conv-inner', 'relative h-full w-full');
+  const convList = makeNode('conv-list', 'relative w-full h-full overflow-y-auto px-2');
+  convInner.insertBefore(convList, null);
+  convWrapper.insertBefore(convInner, null);
+  sectionContainer.insertBefore(convWrapper, null);
+  sidebarRoot.insertBefore(sectionContainer, null);
+
+  p.document.createElement = () => makeNode('');
+  p.context.ReactDOM = { createRoot() { return { render() {}, unmount() {} }; } };
+  p.context.__agyNativeAdapter.installPage = () => true;
+  p.context.__agyPanels = () => ({ Page: () => null, Sidebar: () => null, dispose() {} });
+  let monitorSyncs = 0;
+  p.context.__agySidebarMonitor = () => ({
+    sync() { monitorSyncs++; },
+    RunningGroup() { return null; },
+    dispose() {}
+  });
+  p.document.querySelector = sel => {
+    if (sel === 'a[href="/customizations"]') return custLink;
+    if (sel === '[data-testid="sidebar-navigation-items"]') return navContainer;
+    if (sel === '[data-testid="conversation-list-sidebar"]') return convList;
+    return null;
+  };
+  p.context.__agyInitialSettings = { enabled: true, sidebarRunningGroup: true };
+  vm.runInContext(source, p.context);
+
+  assert.deepEqual(
+    navContainer.children.map(c => c.id || c.dataset?.agyPowertoolsRoot),
+    ['cust', 'management']
+  );
+  assert.deepEqual(
+    sectionContainer.children.map(c => c.dataset?.agyPowertoolsRoot || c.id),
+    ['sidebar-running-group', 'conv-wrapper']
+  );
+  const runningMount = sectionContainer.children[0];
+  assert.equal(runningMount.dataset.agySidebarSectionSlot, 'true');
+  assert.match(runningMount.className, /\bshrink-0\b/);
+  assert.ok(monitorSyncs >= 2);
+
+  p.context.__agyPowertools.dispose();
+  assert.equal(runningMount.isConnected, false);
+});
+
 test('cold-start proxy prompt banner appears on mismatch, handles unreachable port, dismisses, and cleans up on dispose', async () => {
   const p = page(true);
   const bodyChildren = [];

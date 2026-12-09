@@ -3271,6 +3271,57 @@ test('native group metrics match native section heading typography and geometric
   assert.equal(document.documentElement.style.length, 0);
 });
 
+test('native group metrics blend ancestor heading opacity, lock section-slot rails without protrusion, and avoid resizable padding jump', t => {
+  const { document, monitor, metric } = createNativeGroupMetricsFixture(t);
+  const headingEl = document.getElementById('heading');
+  const headingSpan = document.querySelector('#heading span');
+  headingSpan.style.fontSize = '12px';
+  headingSpan.style.fontWeight = '700';
+  headingSpan.style.color = 'rgb(10, 10, 12)';
+  headingSpan.style.lineHeight = '16px';
+
+  // Mirror Antigravity 2.39: section-header > h2.opacity-50 > button > span, plus trailing customize button
+  const sectionHeader = document.createElement('div');
+  sectionHeader.setAttribute('data-testid', 'section-header');
+  const h2 = document.createElement('h2');
+  h2.style.opacity = '0.5';
+  const customizeBtn = document.createElement('button');
+  customizeBtn.getBoundingClientRect = () => ({ left: 224, right: 244, width: 20, height: 20 });
+  headingEl.parentElement.insertBefore(sectionHeader, headingEl);
+  h2.appendChild(headingEl);
+  sectionHeader.appendChild(h2);
+  sectionHeader.appendChild(customizeBtn);
+  headingSpan.getBoundingClientRect = () => ({ left: 16, right: 40, width: 24, height: 16 });
+
+  const convList = document.createElement('div');
+  convList.setAttribute('data-testid', 'conversation-list-sidebar');
+  convList.style.paddingLeft = '8px';
+  convList.style.paddingRight = '8px';
+  document.querySelector('[role="navigation"]').appendChild(convList);
+
+  const host = document.createElement('span');
+  host.dataset.agyPowertoolsRoot = 'sidebar-running-group';
+  host.dataset.agySidebarSectionSlot = 'true';
+  host.getBoundingClientRect = () => ({ left: 0, right: 256, width: 256, height: 24 });
+  document.querySelector('[role="navigation"]').appendChild(host);
+
+  monitor.sync(true);
+  assert.equal(metric('slot-pad-x'), '8px');
+  assert.equal(metric('head-color'), 'rgba(10, 10, 12, 0.5)');
+  assert.equal(metric('group-offset-start'), '0px');
+  assert.equal(metric('group-offset-end'), '0px');
+  assert.equal(metric('head-pad-start'), '8px');
+  assert.equal(metric('head-pad-end'), '4px');
+  assert.equal(metric('compact-pad-start'), '8px');
+  assert.equal(metric('compact-pad-end'), '8px');
+
+  const css = document.querySelector('[data-agy-sidebar-monitor-style]').textContent;
+  assert.doesNotMatch(css, /\.pt-run-group\[data-resizable="true"\]\{padding:2px 0 0\}/);
+  assert.match(css, /\[data-agy-sidebar-section-slot="true"\] \.pt-run-group\{[^}]*margin-top:0/);
+  assert.match(css, /\[data-agy-sidebar-section-slot="true"\] \.pt-run-resize\{[^}]*margin-bottom:-8px/);
+  assert.match(css, /\[data-agy-sidebar-section-slot="true"\] \.pt-run-count\{[^}]*min-width:20px/);
+});
+
 test('native group metrics skip each native indicator of an active conversation', async t => {
   const indicators = {
     'current route': ({ state }) => { state.activeId = 'main'; },
