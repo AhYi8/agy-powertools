@@ -15,7 +15,7 @@ import {
   writeFileSync
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { setImmediate as nextTurn, setTimeout as delay } from 'node:timers/promises';
@@ -38,7 +38,11 @@ import {
   resolveEffectivePermission,
   resolveParentConversationId,
   resolveSafeWorkspacePath,
+  formatToolDisplayPath,
+  getTrustedReadOnlySkillRoots,
+  resolveReadOnlyToolPath,
   runCodexWorker,
+  runDirectWorker,
   writeActiveConversationContext
 } from '../lib/external-agent.mjs';
 import { runCodexExec } from '../lib/codex-bridge.mjs';
@@ -5078,6 +5082,367 @@ test('Issue #422: externalAllowModelOverride locks configured target and effort 
   assert.equal(/gpt-6\.2-astra/i.test(skillText), false);
   assert.match(skillText, /omit `target` and `reasoningEffort`/i);
   assert.match(skillText, /Allow main chat to override model & effort/);
+});
+
+function makeSkillsFixture() {
+  const root = makeTempDir('agy-skills-');
+  const dir = realpathSync(root.dir);
+  const home = join(dir, 'home');
+  const workspaceRoot = join(dir, 'workspace');
+  const outside = join(dir, 'outside');
+  mkdirSync(join(home, '.agents', 'skills', 'demo'), { recursive: true });
+  mkdirSync(workspaceRoot, { recursive: true });
+  mkdirSync(outside, { recursive: true });
+  const skillFile = join(home, '.agents', 'skills', 'demo', 'SKILL.md');
+  writeFileSync(skillFile, '# Demo skill\nAuthored by user\n', 'utf8');
+  const secretFile = join(outside, 'secret.txt');
+  writeFileSync(secretFile, 'top-secret', 'utf8');
+  return { ...root, dir, home, workspaceRoot, outside, skillFile, secretFile, realSkillFile: realpathSync(skillFile) };
+}
+
+test('read-only tools may read installed local skills under read-only and workspace-exec permissions', async () => {
+  const fx = makeSkillsFixture();
+  try {
+    const realSkillRoot = realpathSync(join(fx.home, '.agents', 'skills'));
+    assert.deepEqual(getTrustedReadOnlySkillRoots(fx.home), [realSkillRoot]);
+    assert.ok(getTrustedReadOnlySkillRoots(fx.home).every(entry => existsSync(entry)));
+
+    // The read-only resolver accepts skill paths but the sandboxed resolver never does.
+    assert.equal(resolveReadOnlyToolPath(fx.workspaceRoot, fx.skillFile, { home: fx.home }), fx.realSkillFile);
+    assert.throws(() => resolveSafeWorkspacePath(fx.workspaceRoot, fx.skillFile), err => err.code === 'PATH_ESCAPE');
+
+    // Display paths never leak "../../../" segments for external skill roots.
+    assert.equal(formatToolDisplayPath(realpathSync(fx.workspaceRoot), fx.workspaceRoot), '.');
+    assert.equal(formatToolDisplayPath(fx.workspaceRoot, join(fx.workspaceRoot, 'sub', 'a.txt')), 'sub/a.txt');
+    assert.equal(formatToolDisplayPath(realpathSync(fx.workspaceRoot), fx.realSkillFile), fx.realSkillFile.replaceAll('\\', '/'));
+
+    for (const permission of ['read-only', 'workspace-exec']) {
+      const touchFiles = new Map();
+      const listed = await executeWorkspaceTool({
+        name: 'list_dir',
+        args: { path: join(fx.home, '.agents', 'skills') },
+        workspaceRoot: fx.workspaceRoot,
+        permission,
+        touchedFiles: touchFiles,
+        home: fx.home
+      });
+      assert.equal(listed.ok, true, listed.error);
+      assert.equal(listed.path, realSkillRoot.replaceAll('\\', '/'));
+      assert.deepEqual(listed.entries, [{ name: 'demo', type: 'dir' }]);
+
+      const globbed = await executeWorkspaceTool({
+        name: 'glob_files',
+        args: { pattern: '**/*.md', path: join(fx.home, '.agents', 'skills') },
+        workspaceRoot: fx.workspaceRoot,
+        permission,
+        home: fx.home
+      });
+      assert.equal(globbed.ok, true, globbed.error);
+      assert.deepEqual(globbed.files, [fx.realSkillFile.replaceAll('\\', '/')]);
+
+      const searched = await executeWorkspaceTool({
+        name: 'search_files',
+        args: { query: 'Authored by user', path: join(fx.home, '.agents', 'skills') },
+        workspaceRoot: fx.workspaceRoot,
+        permission,
+        home: fx.home
+      });
+      assert.equal(searched.ok, true, searched.error);
+      assert.equal(searched.count, 1);
+      assert.equal(searched.matches[0], `${fx.realSkillFile.replaceAll('\\', '/')}:2: Authored by user`);
+
+      const read = await executeWorkspaceTool({
+        name: 'read_file',
+        args: { path: fx.skillFile },
+        workspaceRoot: fx.workspaceRoot,
+        permission,
+        home: fx.home
+      });
+      assert.equal(read.ok, true, read.error);
+      assert.equal(read.path, fx.realSkillFile.replaceAll('\\', '/'));
+      assert.equal(read.totalLines, 3);
+      assert.ok(read.content.startsWith('1: # Demo skill\n'));
+      assert.equal(touchFiles.size, 0);
+    }
+  } finally {
+    fx.clean();
+  }
+});
+
+test('writes and command cwd stay sandboxed for trusted local skill and rule directories', async () => {
+  const fx = makeSkillsFixture();
+  try {
+    const ruleFile = join(fx.home, '.gemini', 'config', 'rules', 'rule.md');
+    mkdirSync(dirname(ruleFile), { recursive: true });
+    writeFileSync(ruleFile, 'Authored by user', 'utf8');
+    assert.ok(getTrustedReadOnlySkillRoots(fx.home).includes(dirname(ruleFile)));
+
+    for (const path of [fx.skillFile, ruleFile]) {
+      const original = readFileSync(path, 'utf8');
+      for (const permission of ['workspace-write', 'workspace-exec']) {
+        for (const [name, args] of [
+          ['write_file', { path, content: 'overwritten' }],
+          ['edit_file', { path, target: 'Authored by user', replacement: 'tampered' }]
+        ]) {
+          const result = await executeWorkspaceTool({
+            name, args, workspaceRoot: fx.workspaceRoot, permission, home: fx.home
+          });
+          assert.equal(result.ok, false, name);
+          assert.equal(result.code, 'PATH_ESCAPE', name);
+        }
+      }
+
+      const execResult = await executeWorkspaceTool({
+        name: 'run_command',
+        args: { command: 'node --version', cwd: dirname(path) },
+        workspaceRoot: fx.workspaceRoot,
+        permission: 'workspace-exec',
+        home: fx.home
+      });
+      assert.equal(execResult.ok, false);
+      assert.equal(execResult.code, 'PATH_ESCAPE');
+      assert.equal(readFileSync(path, 'utf8'), original);
+    }
+  } finally {
+    fx.clean();
+  }
+});
+
+test('only the enumerated local skill and rule directories are trusted', async t => {
+  const fx = makeSkillsFixture();
+  t.after(fx.clean);
+  const allowedRoots = [
+    join(fx.home, '.agents', 'skills'),
+    join(fx.home, '.gemini', 'antigravity', 'builtin', 'skills'),
+    join(fx.home, '.gemini', 'antigravity', 'skills'),
+    join(fx.home, '.gemini', 'config', 'skills'),
+    join(fx.home, '.gemini', 'config', 'rules'),
+    join(fx.home, '.claude', 'skills'),
+    join(fx.home, '.codex', 'skills')
+  ];
+  const pluginFile = join(fx.home, '.gemini', 'config', 'plugins', 'demo', 'SKILL.md');
+  for (const path of [...allowedRoots, dirname(pluginFile)]) {
+    mkdirSync(path, { recursive: true });
+  }
+  writeFileSync(pluginFile, 'Plugin data', 'utf8');
+  const result = await executeWorkspaceTool({
+    name: 'read_file', args: { path: pluginFile }, workspaceRoot: fx.workspaceRoot, home: fx.home
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.code, 'PATH_ESCAPE');
+  assert.deepEqual(getTrustedReadOnlySkillRoots(fx.home).sort(), allowedRoots.sort());
+  assert.deepEqual(getTrustedReadOnlySkillRoots(join(fx.dir, 'missing-home')), []);
+});
+
+test('read_file attaches images from trusted skill directories through the bounded reader', async t => {
+  const fx = makeSkillsFixture();
+  t.after(fx.clean);
+  const path = join(dirname(fx.skillFile), 'diagram.png');
+  writeFileSync(path, PNG_FIXTURE);
+  const read = () => executeWorkspaceTool({
+    name: 'read_file', args: { path }, workspaceRoot: fx.workspaceRoot, home: fx.home
+  });
+
+  const image = await read();
+  assert.equal(image.ok, true, image.error);
+  assert.equal(image.mimeType, 'image/png');
+  assert.equal(image.path, path.replaceAll('\\', '/'));
+
+  writeFileSync(path, PNG_FIXTURE.subarray(0, 8));
+  assert.equal((await read()).code, 'invalid-image');
+
+  writeFileSync(path, PNG_FIXTURE);
+  truncateSync(path, MAX_IMAGE_READ_BYTES + 1);
+  const tooLarge = await read();
+  assert.equal(tooLarge.code, 'file-too-large');
+  assert.equal(tooLarge.maxBytes, MAX_IMAGE_READ_BYTES);
+});
+
+test('trusted skill roots skip directory links at the root and at intermediate segments', async t => {
+  const fx = makeSkillsFixture();
+  t.after(fx.clean);
+  const outsideRoot = join(fx.outside, 'skills');
+  mkdirSync(outsideRoot);
+  const outsideFile = join(outsideRoot, 'fixture.txt');
+  writeFileSync(outsideFile, 'Outside the trusted directories', 'utf8');
+  const dirLinkType = process.platform === 'win32' ? 'junction' : 'dir';
+
+  const rootLinkHome = join(fx.dir, 'root-link-home');
+  const ancestorLinkHome = join(fx.dir, 'ancestor-link-home');
+  mkdirSync(join(rootLinkHome, '.agents'), { recursive: true });
+  mkdirSync(ancestorLinkHome);
+  symlinkSync(outsideRoot, join(rootLinkHome, '.agents', 'skills'), dirLinkType);
+  symlinkSync(fx.outside, join(ancestorLinkHome, '.agents'), dirLinkType);
+
+  for (const home of [rootLinkHome, ancestorLinkHome]) {
+    assert.deepEqual(getTrustedReadOnlySkillRoots(home), []);
+    for (const path of [join(home, '.agents', 'skills', 'fixture.txt'), outsideFile]) {
+      const result = await executeWorkspaceTool({
+        name: 'read_file', args: { path }, workspaceRoot: fx.workspaceRoot, home
+      });
+      assert.equal(result.ok, false);
+      assert.equal(result.code, 'PATH_ESCAPE');
+    }
+  }
+
+  const homeAlias = join(fx.dir, 'home-alias');
+  symlinkSync(fx.home, homeAlias, dirLinkType);
+  assert.deepEqual(getTrustedReadOnlySkillRoots(homeAlias), [join(fx.home, '.agents', 'skills')]);
+});
+
+test('read-only tools still reject paths outside both the workspace and trusted skill roots', async () => {
+  const fx = makeSkillsFixture();
+  try {
+    const relativeSecret = resolve(fx.workspaceRoot, '..', 'outside', 'secret.txt');
+    for (const [name, args] of [
+      ['read_file', { path: fx.secretFile }],
+      ['list_dir', { path: fx.outside }],
+      ['glob_files', { pattern: '**/*.txt', path: fx.outside }],
+      ['search_files', { query: 'top-secret', path: fx.outside }],
+      ['read_file', { path: relativeSecret }]
+    ]) {
+      const result = await executeWorkspaceTool({
+        name,
+        args,
+        workspaceRoot: fx.workspaceRoot,
+        permission: 'read-only',
+        home: fx.home
+      });
+      assert.equal(result.ok, false, `${name} unexpectedly succeeded`);
+      assert.equal(result.code, 'PATH_ESCAPE');
+    }
+
+    // An unrelated home has no trusted roots, so skill paths become unreadable again.
+    const otherHome = join(fx.dir, 'other-home');
+    mkdirSync(otherHome, { recursive: true });
+    assert.deepEqual(getTrustedReadOnlySkillRoots(otherHome), []);
+    const unhomed = await executeWorkspaceTool({
+      name: 'read_file',
+      args: { path: fx.skillFile },
+      workspaceRoot: fx.workspaceRoot,
+      permission: 'read-only',
+      home: otherHome
+    });
+    assert.equal(unhomed.ok, false);
+    assert.equal(unhomed.code, 'PATH_ESCAPE');
+  } finally {
+    fx.clean();
+  }
+});
+
+test('symlinks inside trusted skill roots cannot escape the allowed read roots', async t => {
+  const fx = makeSkillsFixture();
+  t.after(fx.clean);
+  const skillRoot = join(fx.home, '.agents', 'skills');
+  const linkDir = join(skillRoot, 'escape-dir');
+  const inRootLink = join(skillRoot, 'inside-link');
+  const dirLinkType = process.platform === 'win32' ? 'junction' : 'dir';
+  symlinkSync(fx.outside, linkDir, dirLinkType);
+  symlinkSync(dirname(fx.skillFile), inRootLink, dirLinkType);
+
+  const execute = (name, args) => executeWorkspaceTool({
+    name, args, workspaceRoot: fx.workspaceRoot, home: fx.home
+  });
+
+  await t.test('a file symlink to an outside file is rejected', async t => {
+    const linkFile = join(dirname(fx.skillFile), 'leak.txt');
+    try {
+      symlinkSync(fx.secretFile, linkFile, 'file');
+    } catch (err) {
+      if (process.platform !== 'win32' || err.code !== 'EPERM') throw err;
+      t.skip('File symlink creation requires additional Windows privileges');
+      return;
+    }
+
+    assert.throws(
+      () => resolveReadOnlyToolPath(fx.workspaceRoot, linkFile, { home: fx.home }),
+      err => err.code === 'PATH_ESCAPE'
+    );
+    const result = await execute('read_file', { path: linkFile });
+    assert.equal(result.ok, false);
+    assert.equal(result.code, 'PATH_ESCAPE');
+  });
+
+  for (const [name, path] of [['list_dir', linkDir], ['read_file', join(linkDir, 'secret.txt')]]) {
+    assert.throws(
+      () => resolveReadOnlyToolPath(fx.workspaceRoot, path, { home: fx.home }),
+      err => err.code === 'PATH_ESCAPE'
+    );
+    const result = await execute(name, { path });
+    assert.equal(result.ok, false);
+    assert.equal(result.code, 'PATH_ESCAPE');
+  }
+
+  const escapedGlob = await execute('glob_files', { pattern: '**/*', path: skillRoot });
+  assert.equal(escapedGlob.ok, true, escapedGlob.error);
+  assert.equal(escapedGlob.files.some(file => file.includes('secret.txt') || file.includes('leak.txt')), false);
+  assert.ok(escapedGlob.files.includes(fx.realSkillFile.replaceAll('\\', '/')));
+
+  const escapedSearch = await execute('search_files', { query: 'top-secret', path: skillRoot });
+  assert.equal(escapedSearch.ok, true, escapedSearch.error);
+  assert.equal(escapedSearch.count, 0);
+
+  const insideRead = await execute('read_file', { path: join(inRootLink, 'SKILL.md') });
+  assert.equal(insideRead.ok, true, insideRead.error);
+  assert.ok(insideRead.content.includes('Authored by user'));
+});
+
+test('runDirectWorker threads home so direct-API workers can read local skills but never write them', async t => {
+  const fx = makeSkillsFixture();
+  t.after(fx.clean);
+  const dataDir = join(fx.dir, 'data');
+  mkdirSync(dataDir, { recursive: true });
+  const providerStore = {
+    resolveModel: () => ({
+      ok: true,
+      provider: { id: 'prov_test', name: 'Direct' },
+      protocol: 'openai',
+      baseUrl: 'https://api.example.invalid/v1',
+      apiKey: 'test-key',
+      model: 'gpt-test'
+    })
+  };
+  const calls = [];
+  const completeAgentTurnFn = async options => {
+    calls.push(options);
+    const turn = calls.length;
+    if (turn === 1) {
+      return {
+        ok: true,
+        text: '',
+        toolCalls: [{ id: 'call-1', name: 'read_file', arguments: { path: fx.skillFile } }],
+        usage: { inputTokens: 10, outputTokens: 5 },
+        finishReason: 'tool_calls'
+      };
+    }
+    return { ok: true, text: 'done', toolCalls: [], usage: { inputTokens: 10, outputTokens: 5 }, finishReason: 'stop' };
+  };
+
+  const result = await runDirectWorker({
+    target: 'prov_test::gpt-test',
+    prompt: 'Read the demo skill',
+    cwd: fx.workspaceRoot,
+    permission: 'read-only',
+    dataDir,
+    home: fx.home,
+    providerStore,
+    completeAgentTurnFn,
+    completeTextFn: completeAgentTurnFn,
+    enableProviderWebSearch: false,
+    now: (() => {
+      let clock = 0;
+      return () => (clock += 10);
+    })()
+  });
+
+  assert.equal(result.ok, true, result.error);
+  assert.equal(result.text, 'done');
+  // The tool schema handed to the model advertises local skills for read-only tools only.
+  assert.match(
+    calls[0].tools.find(tool => tool.name === 'read_file').parameters.properties.path.description,
+    /local skills\/rules/
+  );
+  assert.equal(calls[0].tools.some(tool => tool.name === 'write_file'), false);
 });
 
 test('Issue #496: dead host external workers reconcile to disk, unblock abort/clear/delete/continue, and preserve completed sessions', async () => {
