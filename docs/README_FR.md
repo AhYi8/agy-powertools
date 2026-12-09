@@ -142,6 +142,8 @@ Powertools maintient deux canaux de publication, **Stable** et **Bêta**, qui pa
 ### Nouveautés de v2.21 Bêta
 
 - La **bibliothèque de prompts** est activée par défaut. Insérez un prompt depuis le menu `+` de la zone de saisie ou enregistrez le texte sélectionné par un clic droit.
+- **Tri des projets et aperçu du faisceau** : tri naturel des projets de la barre latérale avec inversion croissant/décroissant en un clic et classement automatique, plus un aperçu en direct du faisceau de bordure dans les réglages.
+- **Extensions des sous-agents externes** : isolation optionnelle dans un Git worktree dédié avec diff, fusion et nettoyage, prise en charge des images locales et des dossiers de compétences en lecture seule pour les travailleurs API directs, et arrêt à la demande.
 
 ### Nouveautés de v2.20.0 Stable
 
@@ -322,6 +324,23 @@ Les extensions ci-dessous sont maintenues et publiées indépendamment par des a
 ---
 
 ## Historique des versions
+
+### v2.21.0-beta.2
+
+**Nouveautés**
+- **sidebar** Tri naturel des projets de la barre latérale par nom (préfixes numériques triés par valeur, projets de plugins toujours à la fin), avec bascule croissant/décroissant en un clic dans le menu de la barre latérale et les réglages, ainsi que reclassement automatique à la création ou au renommage (#490)
+- **subagents** Ajout d'un mode Git worktree isolé en option avec outils de diff, de fusion et de nettoyage pour modifier le code en parallèle sans écraser la copie principale (#465, PR #498)
+- **subagents** Prise en charge des pièces jointes image locales et des dossiers de compétences locaux en lecture seule pour les travailleurs API directs, avec un outil permettant d'arrêter un travailleur en cours à la demande (PR #501, PR #509, PR #510)
+- **ui** Ajout d'un aperçu en direct du faisceau de bordure actif dans les réglages avec mise à jour immédiate de la palette, de la vitesse et de l'épaisseur (PR #489)
+- **quota** Détection automatique de l'adresse e-mail Orca, interrupteur d'attribution de quota par source externe et correction des cycles réinitialisés à 100 % (PR #503)
+
+**Correctifs**
+- **perf** Suppression de la boucle CPU en arrière-plan lorsque la traduction automatique des titres de nouvelles conversations est activée (#491, PR #506) et accélération du démarrage sur Antigravity 2.39 (PR #505)
+- **subagents** Réconciliation des travailleurs restés « en cours » après un arrêt brutal de l'hôte afin de pouvoir les arrêter ou les effacer (#496, #515, PR #504), suppression de la limite d'étapes par défaut en API directe avec coupe-circuit en cas d'échecs répétés (#499), conservation des limites de contexte et de sortie des modèles récupérés et relèvement de la limite de sortie Anthropic par défaut à 16 384 (#512, #514)
+- **progress** Correction du chronomètre des outils parallèles, du suivi d'activité et des badges en double dans l'aperçu (PR #513)
+- **proxy** Allongement du délai de négociation TLS du proxy et nouvelle tentative en cas de coupure passagère (PR #500)
+- **i18n** Traduction de la réflexion et des résumés d'étapes dans les questions annexes (`/btw`) (#508, PR #511) et finition des derniers libellés en chinois traditionnel sur l'écran d'accueil (#497)
+- **ui** Suppression des éléments résiduels (anneau, épinglage de l'aperçu et modification du titre) lorsque les options d'interface sont désactivées (PR #502) et correction de la copie de fichiers sur macOS pour les chemins contenant des espaces ou des caractères non ASCII (#507)
 
 ### v2.21.0-beta.1
 

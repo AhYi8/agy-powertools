@@ -142,6 +142,8 @@ Powertools maintains two release channels, **Stable** and **Beta**, sharing the 
 ### New in v2.21 Beta
 
 - **Prompt Library** is on by default. Insert prompts from the composer `+` menu or right-click selected text to save it.
+- **Sidebar project sorting and beam preview**: Sort sidebar projects naturally by leading numbers with one-click ascending/descending toggle and auto-filing, plus a live inline preview for the working composer border beam in Settings.
+- **External subagent upgrades**: Optional isolated Git worktree mode with diff/merge/cleanup controls, local image attachments and read-only local skill directories for Direct-API workers, and on-demand worker abort.
 
 ### Highlights in v2.20.0 Stable
 
@@ -322,6 +324,23 @@ The extensions below are maintained and published independently by community aut
 ---
 
 ## Changelog
+
+### v2.21.0-beta.2
+
+**Features**
+- **sidebar** Sort sidebar projects naturally by name (numbered prefixes in numeric order, plugin projects always last) with one-click ascending/descending toggle in Customize Sidebar and Settings plus auto-filing for new or renamed projects (#490)
+- **subagents** Add opt-in isolated Git worktrees with diff, merge, and cleanup tools so external subagents can edit code in parallel without clobbering the main checkout (#465, PR #498)
+- **subagents** Support local image attachments and read-only local skill directories for Direct-API workers, and add an abort tool to stop running workers on demand (PR #501, PR #509, PR #510)
+- **ui** Add a live inline preview for the working composer border beam in Settings with instant palette, speed, and thickness updates (PR #489)
+- **quota** Auto-detect Orca external source emails, add per-source quota attribution toggles, and clamp 100% quota reset cycles (PR #503)
+
+**Bug Fixes**
+- **perf** Stop background CPU loops when automatic new-chat title translation is enabled (#491, PR #506) and speed up Antigravity 2.39 startup hook discovery and cold-start polling (PR #505)
+- **subagents** Reconcile orphaned running workers after host crashes so they can be stopped or cleared (#496, #515, PR #504), remove the default Direct-API step cap with a repeated-failure circuit breaker (#499), preserve fetched model context/output limits, and raise the default Anthropic output limit to 16,384 (#512, #514)
+- **progress** Fix concurrent tool timing, active tool tracking, and duplicate badges in Overview (PR #513)
+- **proxy** Raise proxy TLS handshake timeouts and retry transient connection drops (PR #500)
+- **i18n** Translate thinking blocks and activity summaries in side questions (`/btw`) (#508, PR #511) and finish remaining Traditional Chinese home screen labels (#497)
+- **ui** Skip residual composer ring, Overview pin, and title changes when UI toggles are turned off (PR #502) and fix macOS file copy for paths containing non-ASCII characters or spaces (#507)
 
 ### v2.21.0-beta.1
 

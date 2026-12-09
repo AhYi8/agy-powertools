@@ -142,6 +142,8 @@ Powertools pflegt zwei Veröffentlichungskanäle, **Stabil** und **Beta**, die d
 ### Neuerungen in v2.21 Beta
 
 - Die **Promptbibliothek** ist standardmäßig aktiviert. Prompts lassen sich im `+`-Menü des Eingabefelds einfügen und markierter Text lässt sich per Rechtsklick speichern.
+- **Projektsortierung und Rahmenvorschau**: Natürliche Sortierung der Seitenleistenprojekte nach führenden Zahlen (mit Ein-Klick-Umschaltung aufsteigend/absteigend und automatischer Einsortierung) sowie Live-Vorschau für den Arbeitsrahmen in den Einstellungen.
+- **Erweiterungen für externe Subagenten**: Optionale Git-Worktree-Isolation mit Diff, Merge und Bereinigung, lokale Bildanhänge und schreibgeschützte lokale Skill-Ordner für Direct-API-Worker sowie gezielter Abbruch laufender Worker.
 
 ### Highlights in v2.20.0 Stable
 
@@ -322,6 +324,23 @@ Die folgenden Erweiterungen werden unabhängig von Community-Autoren gepflegt un
 ---
 
 ## Changelog
+
+### v2.21.0-beta.2
+
+**Neue Funktionen**
+- **sidebar** Natürliche Namenssortierung für Seitenleistenprojekte (führende Zahlen numerisch, Plugin-Projekte stets am Ende) mit Ein-Klick-Umschaltung zwischen aufsteigend und absteigend im Seitenleistenmenü und in den Einstellungen sowie automatischer Einsortierung bei neuen oder umbenannten Projekten (#490)
+- **subagents** Optionale isolierte Git-Worktrees mit Werkzeugen für Diff, Merge und Bereinigung, damit externe Subagenten parallel arbeiten können, ohne den Hauptarbeitsbaum zu überschreiben (#465, PR #498)
+- **subagents** Lokale Bildanhänge und schreibgeschützte lokale Skill-Verzeichnisse für Direct-API-Worker sowie ein Werkzeug zum Abbrechen laufender Worker bei Bedarf (PR #501, PR #509, PR #510)
+- **ui** Live-Vorschau für den aktiven Eingabefeld-Lichtrahmen in den Einstellungen mit direkter Aktualisierung von Farbpalette, Geschwindigkeit und Stärke (PR #489)
+- **quota** Automatische Erkennung der Orca-Kontoadresse, getrennte Kontingent-Schalter pro externer Quelle und Korrektur von 100-%-Rücksetzzyklen (PR #503)
+
+**Fehlerbehebungen**
+- **perf** Hintergrund-CPU-Schleife bei aktivierter automatischer Titelübersetzung behoben (#491, PR #506) und Startanbindung sowie Kaltstart-Erkennung für Antigravity 2.39 beschleunigt (PR #505)
+- **subagents** Nach einem Host-Absturz hängende Worker werden bereinigt und lassen sich wieder stoppen oder entfernen (#496, #515, PR #504); Standard-Schrittbegrenzung für Direct-API-Worker zugunsten einer Schutzabschaltung bei wiederholten Fehlern entfernt (#499); Kontext- und Ausgabegrenzen abgerufener Modelle bleiben erhalten und das Standard-Ausgabelimit für Anthropic auf 16.384 erhöht (#512, #514)
+- **progress** Zeitmessung paralleler Werkzeuge, Aktivitätsanzeige und doppelte Abzeichen in der Übersicht korrigiert (PR #513)
+- **proxy** Zeitlimit für den Proxy-TLS-Handshake erhöht und automatische Wiederholung bei kurzen Verbindungsabbrüchen ergänzt (PR #500)
+- **i18n** Denkprozesse und Aktivitätszusammenfassungen in Nebenfragen (`/btw`) werden mitübersetzt (#508, PR #511) und verbleibende Startseiten-Texte in traditionellem Chinesisch ergänzt (#497)
+- **ui** Keine zurückbleibenden Ringe, Übersichts-Pins oder Titeländerungen mehr, wenn die UI-Schalter deaktiviert sind (PR #502), und Dateikopieren unter macOS für Pfade mit Leerzeichen oder Nicht-ASCII-Zeichen repariert (#507)
 
 ### v2.21.0-beta.1
 

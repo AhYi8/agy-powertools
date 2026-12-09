@@ -142,6 +142,8 @@ Powertools mantiene dos canales de lanzamiento, **Estable** y **Beta**, que comp
 ### Novedades de v2.21 Beta
 
 - La **biblioteca de prompts** está activada de forma predeterminada. Inserta prompts desde el menú `+` del compositor o guarda el texto seleccionado con un clic derecho.
+- **Orden de proyectos y vista previa del borde**: orden natural de los proyectos de la barra lateral por número inicial (cambio ascendente/descendente en un clic y colocación automática) y vista previa en vivo del borde luminoso en los ajustes.
+- **Mejoras en subagentes externos**: aislamiento opcional en Git worktree con diff, fusión y limpieza, adjuntos de imágenes locales y directorios locales de habilidades en solo lectura para trabajadores API directos, y detención bajo demanda.
 
 ### Novedades en v2.20.0 Estable
 
@@ -322,6 +324,23 @@ Las extensiones siguientes son mantenidas y publicadas de forma independiente po
 ---
 
 ## Registro de cambios
+
+### v2.21.0-beta.2
+
+**Nuevas funciones**
+- **sidebar** Orden natural por nombre para los proyectos de la barra lateral (números iniciales en orden numérico y proyectos de complementos siempre al final), con cambio ascendente/descendente en un clic desde el menú de la barra lateral y los ajustes, además de colocación automática al crear o renombrar proyectos (#490)
+- **subagents** Modo opcional de Git worktree aislado con herramientas de diff, fusión y limpieza para que los subagentes externos editen en paralelo sin sobrescribir la copia principal (#465, PR #498)
+- **subagents** Soporte para imágenes locales y directorios locales de habilidades en solo lectura en trabajadores API directos, junto con una herramienta para detener trabajadores en curso bajo demanda (PR #501, PR #509, PR #510)
+- **ui** Vista previa en vivo del borde luminoso de actividad en los ajustes con actualización inmediata de paleta, velocidad y grosor (PR #489)
+- **quota** Detección automática del correo de cuentas Orca, interruptor de atribución de cuota por fuente externa y corrección de ciclos reiniciados al 100 % (PR #503)
+
+**Correcciones**
+- **perf** Detiene los bucles de alto uso de CPU en segundo plano al activar la traducción automática de títulos nuevos (#491, PR #506) y acelera el enganche inicial y el sondeo en frío en Antigravity 2.39 (PR #505)
+- **subagents** Concilia los trabajadores atascados en curso tras un cierre inesperado del host para poder detenerlos o limpiarlos (#496, #515, PR #504), elimina el límite de pasos por defecto en API directa añadiendo corte tras fallos repetidos (#499), conserva los límites de contexto y salida al consultar modelos y sube el límite de salida predeterminado de Anthropic a 16 384 (#512, #514)
+- **progress** Corrige la medición de herramientas en paralelo, el seguimiento activo y las insignias duplicadas en la vista general (PR #513)
+- **proxy** Amplía el tiempo de espera del saludo TLS del proxy y reintenta cortes temporales de conexión (PR #500)
+- **i18n** Traduce los bloques de pensamiento y resúmenes de pasos en preguntas laterales (`/btw`) (#508, PR #511) y completa las etiquetas pendientes de la pantalla de inicio en chino tradicional (#497)
+- **ui** Evita restos del anillo del compositor, el fijado de la vista general y cambios de título cuando los interruptores de interfaz están apagados (PR #502) y corrige la copia de archivos en macOS con espacios o caracteres no ASCII en la ruta (#507)
 
 ### v2.21.0-beta.1
 

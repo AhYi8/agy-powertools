@@ -142,6 +142,8 @@ Powertools, aynı yerel ayarları ve kullanım verilerini paylaşan **Kararlı**
 ### v2.21 Beta sürümündeki yenilikler
 
 - **İstem Kitaplığı** varsayılan olarak açıktır. Yazım kutusunun `+` menüsünden istem ekleyebilir veya seçili metne sağ tıklayıp kaydedebilirsiniz.
+- **Proje sıralama ve ışık önizlemesi**: Kenar çubuğu projelerini baştaki sayılara göre doğal sırayla düzenleme (tek tıkla artan/azalan geçişi ve otomatik yerleştirme) ile ayarlarda yazım kutusu ışık çerçevesi için canlı önizleme.
+- **Harici alt ajan geliştirmeleri**: İsteğe bağlı izole Git worktree ile fark, birleştirme ve temizleme araçları; Direct-API çalışanları için yerel görsel ekleri ve salt okunur yerel beceri klasörleri; çalışan görevleri isteğe bağlı durdurma.
 
 ### v2.20.0 Kararlı Sürümdeki Yenilikler
 
@@ -322,6 +324,23 @@ Aşağıdaki uzantılar topluluk yazarları tarafından bağımsız olarak geli�
 ---
 
 ## Sürüm Notları
+
+### v2.21.0-beta.2
+
+**Yeni özellikler**
+- **sidebar** Kenar çubuğu projeleri için ada göre doğal sıralama eklendi (sayısal önekler sayı değerine göre, eklenti projeleri her zaman sonda); kenar çubuğu menüsünde ve ayarlarda tek tıkla artan/azalan değiştirme ile yeni veya yeniden adlandırılan projeleri otomatik yerleştirme (#490)
+- **subagents** Harici alt ajanların ana çalışma kopyasını ezmeden paralel düzenleme yapabilmesi için isteğe bağlı izole Git worktree modu ile diff, birleştirme ve temizleme araçları eklendi (#465, PR #498)
+- **subagents** Direct-API çalışanları için yerel görsel ekleri ve salt okunur yerel beceri dizinleri desteklendi; çalışan görevleri istendiğinde durdurma aracı eklendi (PR #501, PR #509, PR #510)
+- **ui** Ayarlardaki çalışma ışığı çerçevesine renk, hız ve kalınlık değişimlerini anında gösteren canlı önizleme eklendi (PR #489)
+- **quota** Orca harici kaynak hesap e-postası otomatik algılanır, kaynak başına kota eşleştirme anahtarı ve %100 sıfırlama döngüsü düzeltmesi eklendi (PR #503)
+
+**Düzeltmeler**
+- **perf** Otomatik yeni sohbet başlığı çevirisi açıkken oluşan arka plan yüksek CPU döngüsü giderildi (#491, PR #506) ve Antigravity 2.39 başlangıç bağlantısı hızlandırıldı (PR #505)
+- **subagents** Ana süreç beklenmedik biçimde kapandığında çalışıyor durumunda takılı kalan harici alt ajanlar artık durdurulup temizlenebilir (#496, #515, PR #504); Direct-API varsayılan adım sınırı kaldırılıp art arda tekrarlanan hatalarda otomatik durdurma eklendi (#499); alınan modellerin bağlam ve çıktı sınırları korunur ve Anthropic varsayılan çıktı sınırı 16.384'e çıkarıldı (#512, #514)
+- **progress** Genel bakışta paralel araç süre ölçümü, etkin araç takibi ve yinelenen rozetler düzeltildi (PR #513)
+- **proxy** Proxy TLS el sıkışma zaman aşımı artırıldı ve geçici bağlantı kopmalarında otomatik yeniden deneme eklendi (PR #500)
+- **i18n** Yan sorularda (`/btw`) düşünme blokları ve adım özetleri çeviri kapsamına alındı (#508, PR #511) ve Geleneksel Çince ana ekran etiketleri tamamlandı (#497)
+- **ui** Arayüz anahtarları kapatıldığında kalan halka, genel bakış sabitleme ve başlık değişiklikleri temizlendi (PR #502); macOS'ta boşluk veya ASCII dışı karakter içeren dosya yollarını kopyalama sorunu giderildi (#507)
 
 ### v2.21.0-beta.1
 

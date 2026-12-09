@@ -142,6 +142,8 @@ Powertools duy trì hai kênh phát hành là **Ổn định (Stable)** và **Be
 ### Điểm mới trong v2.21 Beta
 
 - **Thư viện prompt** được bật mặc định. Chèn prompt từ menu `+` của khung nhập hoặc nhấp chuột phải vào văn bản đã chọn để lưu.
+- **Sắp xếp dự án và xem trước viền sáng**: sắp xếp tự nhiên các dự án ở thanh bên theo số đứng đầu (đổi tăng dần/giảm dần một chạm và tự đưa vào đúng chỗ) kèm xem trước trực tiếp viền sáng trong phần cài đặt.
+- **Nâng cấp tác nhân phụ bên ngoài**: tùy chọn tách Git worktree riêng với công cụ xem diff, hợp nhất và dọn dẹp; hỗ trợ ảnh cục bộ và thư mục kỹ năng chỉ đọc cho tác nhân Direct-API; dừng tác vụ đang chạy theo yêu cầu.
 
 ### Điểm nổi bật trong v2.20.0 Stable
 
@@ -322,6 +324,23 @@ Các tiện ích dưới đây do tác giả cộng đồng duy trì và phát h
 ---
 
 ## Lịch sử phiên bản
+
+### v2.21.0-beta.2
+
+**Tính năng mới**
+- **sidebar** Thêm sắp xếp dự án thanh bên theo tên tự nhiên (số đứng đầu xếp theo giá trị, dự án plugin luôn ở cuối), đổi chiều tăng/giảm một chạm từ menu thanh bên và cài đặt, tự đưa dự án mới hoặc đổi tên vào đúng vị trí (#490)
+- **subagents** Thêm tùy chọn tách Git worktree độc lập kèm công cụ xem diff, hợp nhất và dọn dẹp để tác nhân phụ sửa mã song song không ghi đè thư mục chính (#465, PR #498)
+- **subagents** Hỗ trợ đính kèm ảnh cục bộ và đọc thư mục kỹ năng chỉ đọc trên máy cho tác nhân Direct-API, đồng thời thêm công cụ dừng tác nhân đang chạy khi cần (PR #501, PR #509, PR #510)
+- **ui** Thêm khung xem trước trực tiếp cho viền sáng khung nhập trong cài đặt, phản hồi ngay khi đổi bảng màu, tốc độ và độ dày (PR #489)
+- **quota** Tự nhận diện email tài khoản nguồn ngoài Orca, thêm công tắc phân bổ hạn mức theo từng nguồn và hiệu chỉnh chu kỳ đặt lại 100% (PR #503)
+
+**Sửa lỗi**
+- **perf** Khắc phục vòng lặp chiếm CPU nền khi bật tự động dịch tiêu đề cuộc trò chuyện mới (#491, PR #506) và tăng tốc kết nối khi khởi động lạnh trên Antigravity 2.39 (PR #505)
+- **subagents** Xử lý tác nhân phụ bị kẹt ở trạng thái đang chạy sau khi tiến trình chủ thoát đột ngột để có thể dừng hoặc xóa (#496, #515, PR #504); bỏ giới hạn bước mặc định của Direct-API kèm ngắt mạch khi lỗi lặp liên tiếp (#499); giữ lại giới hạn ngữ cảnh và đầu ra khi tải danh sách mô hình và nâng giới hạn đầu ra mặc định của Anthropic lên 16.384 (#512, #514)
+- **progress** Sửa lỗi tính giờ công cụ chạy song song, theo dõi công cụ đang hoạt động và huy hiệu trùng lặp trong tổng quan (PR #513)
+- **proxy** Tăng thời gian chờ bắt tay TLS của proxy và tự thử lại khi mất kết nối tạm thời (PR #500)
+- **i18n** Dịch phần suy luận và tóm tắt bước trong câu hỏi phụ (`/btw`) (#508, PR #511), đồng thời hoàn thiện các nhãn tiếng Trung phồn thể còn sót trên màn hình chính (#497)
+- **ui** Không còn để lại vòng chỉ báo, ghim tổng quan hoặc đổi tiêu đề khi tắt hết các công tắc giao diện (PR #502) và sửa lỗi sao chép tệp trên macOS với đường dẫn có dấu cách hoặc ký tự ngoài ASCII (#507)
 
 ### v2.21.0-beta.1
 
