@@ -1026,7 +1026,7 @@ test('ask supports ignoreDisabled for tests, rejects CLI targets, and enforces 6
   }
 });
 
-test('scripts/external-agent-mcp.mjs exposes exact 3 clean Direct-API tools and enforces disabled state over stdio JSON-RPC', async () => {
+test('scripts/external-agent-mcp.mjs exposes exact 5 clean Direct-API tools and enforces disabled state over stdio JSON-RPC', async () => {
   const tmp = makeTempDir('agy-mcp-');
   try {
     writeFileSync(join(tmp.dir, 'settings.json'), JSON.stringify({
@@ -1088,7 +1088,13 @@ test('scripts/external-agent-mcp.mjs exposes exact 3 clean Direct-API tools and 
 
       const listToolsRes = await sendRpc({ jsonrpc: '2.0', id: 3, method: 'tools/list' });
       const toolNames = listToolsRes.result.tools.map(t => t.name);
-      assert.deepEqual(toolNames, ['external_list_workers', 'external_ask', 'external_worker_run', 'external_wait_workers']);
+      assert.deepEqual(toolNames, [
+        'external_list_workers',
+        'external_ask',
+        'external_worker_run',
+        'external_wait_workers',
+        'external_stop_worker'
+      ]);
       const listTool = listToolsRes.result.tools.find(t => t.name === 'external_list_workers');
       const askTool = listToolsRes.result.tools.find(t => t.name === 'external_ask');
       const runTool = listToolsRes.result.tools.find(t => t.name === 'external_worker_run');
@@ -2152,13 +2158,14 @@ test('scripts/external-agent-mcp.mjs real stdio JSON-RPC supports fast 1-call co
         params: { protocolVersion: '2024-11-05', capabilities: {}, clientInfo: { name: 'test', version: '1.0' } }
       });
 
-      // 1. Verify exact 4 tools
+      // 1. Verify exact 5 tools
       const listTools = await sendRpc({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
       assert.deepEqual(listTools.result.tools.map(t => t.name), [
         'external_list_workers',
         'external_ask',
         'external_worker_run',
-        'external_wait_workers'
+        'external_wait_workers',
+        'external_stop_worker'
       ]);
 
       // 2. Fast worker completes in 1 call before waitMs
@@ -2416,12 +2423,13 @@ test('createExternalAgentMcpServer handles timeout decoupling, request cancellat
   }), 'utf8');
 
   try {
-    // Verify exported TOOLS has exact 4 entries
+    // Verify exported TOOLS has exact 5 entries
     assert.deepEqual(EXTERNAL_MCP_TOOLS.map(t => t.name), [
       'external_list_workers',
       'external_ask',
       'external_worker_run',
-      'external_wait_workers'
+      'external_wait_workers',
+      'external_stop_worker'
     ]);
 
     // 1. Mock service tests: timeout defaults/clamping, detached signal, duplicate call coalescing, progress scoping, pruning
@@ -5111,6 +5119,7 @@ test('Issue #496: dead host external workers reconcile to disk, unblock abort/cl
           record: {
             sessionId,
             runId: `run_${sessionId}`,
+            parentConversationId: 'conv-dead-owner',
             pid,
             backend: 'codex',
             role: 'Zombie Codex',
@@ -5134,6 +5143,7 @@ test('Issue #496: dead host external workers reconcile to disk, unblock abort/cl
           backend: 'codex',
           sessionId,
           runId: `run_${sessionId}`,
+          parentConversationId: 'conv-dead-owner',
           role: 'Zombie Codex',
           target: 'codex::gpt-test',
           codexThreadId: 'thread_existing',
@@ -5190,6 +5200,18 @@ test('Issue #496: dead host external workers reconcile to disk, unblock abort/cl
     assert.deepEqual(cleared1.active, []);
     assert.equal(existsSync(join(liveDir, `${staleId}.json`)), false);
     assert.equal(existsSync(join(sessionsDir, `${staleId}.json`)), false);
+
+    const mcpDeadId = 'codex_dead_mcp';
+    writeZombie(mcpDeadId);
+    const mcp = createExternalAgentMcpServer({
+      service, dataDir, env: { ANTIGRAVITY_CONVERSATION_ID: 'conv-dead-owner' }
+    });
+    const stop = await mcp.handleToolCall({ name: 'external_stop_worker', arguments: { sessionId: mcpDeadId } });
+    const stopped = JSON.parse(stop.content[0].text);
+    assert.equal(stopped.aborted, false);
+    assert.equal(stopped.status, 'stale');
+    assert.deepEqual(readdirSync(abortDir), []);
+    service.deleteSession({ sessionId: mcpDeadId });
 
     // 2. Clicking Stop (abortWorker) directly on a dead-host worker reconciles both files to aborted without leaving an orphan .abort marker
     const directAbortId = 'codex_dead_abort';
