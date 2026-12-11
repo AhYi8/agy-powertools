@@ -5,9 +5,9 @@
   <p>13 UI languages, context and usage stats, multi-account switching, quota estimation, no-TUN proxy, multi-device sync, SSH and WSL2 support, third-party model subagents</p>
   <!-- plugin-badges:start -->
   <p>
-    <a href="https://github.com/WhiteBr1ck/agy-powertools/releases"><img src="https://img.shields.io/github/v/release/WhiteBr1ck/agy-powertools?label=Release&color=2563eb" height="20" alt="Release" /></a>
-    <a href="https://github.com/WhiteBr1ck/agy-powertools/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/WhiteBr1ck/agy-powertools/ci.yml?label=CI" height="20" alt="CI" /></a>
-    <a href="LICENSE"><img src="https://img.shields.io/github/license/WhiteBr1ck/agy-powertools?label=License&color=16a34a" height="20" alt="MIT License" /></a>
+    <a href="https://github.com/AhYi8/agy-powertools/releases"><img src="https://img.shields.io/github/v/release/AhYi8/agy-powertools?label=Release&color=2563eb" height="20" alt="Release" /></a>
+    <a href="https://github.com/AhYi8/agy-powertools/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/AhYi8/agy-powertools/ci.yml?label=CI" height="20" alt="CI" /></a>
+    <a href="LICENSE"><img src="https://img.shields.io/github/license/AhYi8/agy-powertools?label=License&color=16a34a" height="20" alt="MIT License" /></a>
     <img src="https://img.shields.io/badge/Antigravity-2.33--2.39%2B-0f172a" height="20" alt="Antigravity 2.33-2.39+" />
     <img src="https://img.shields.io/badge/Node.js-%3E%3D22.13-339933" height="20" alt="Node.js >= 22.13" />
     <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20WSL2-475569" height="20" alt="Platform" />
@@ -29,6 +29,8 @@
 </p>
 
 > Attaches to Antigravity 2.0 over the local debugging interface and reads local session databases and logs in read-only mode. It does not modify client installation files or open external web pages.
+>
+> **About this fork**: This repository ([`AhYi8/agy-powertools`](https://github.com/AhYi8/agy-powertools)) is a customized fork based on upstream [`WhiteBr1ck/agy-powertools`](https://github.com/WhiteBr1ck/agy-powertools) (`v2.20.0` Stable). Alongside all upstream Stable features, it maintains an enhanced **Prompt Manager** workflow (`#PromptName` autocomplete & native-style Lexical chips, inline user-bubble pills, single-prompt preview expansion, `#...` copy restoration, and a dedicated Prompts tab).
 
 ---
 
@@ -115,7 +117,7 @@
 - **Context, speed, and quota indicators**: Shows context category breakdown, cache reuse, and compaction counts next to the composer, alongside throughput and cache-hit dual curves, time to first token, and optional concentric `5h + Weekly` quota rings and perimeter halos.
 - **Local usage dashboard and multi-device sync**: Adds a `Powertools` sidebar page (and optional titlebar quick popover) combining desktop and `agy` CLI usage, with 16 display currencies using live exchange rates and optional shared-folder or SSH aggregation across devices (chat bodies are never synced).
 - **Layout, full-text search, and Overview**: Offers compact spacing, user message bubble tinting, local font controls, and custom CSS; extends native search to message bodies, code blocks, and terminal commands; renders task progress, subagent status, and quotas in Overview, plus taskbar unread counts when background chats finish.
-- **Session actions and input helpers**: Fork a new chat from any reply, edit sent messages in place, export conversations to Markdown, open files in external editors with line jumps via **Open with >**, drag folders to create projects, convert local files over 20 MB to native mentions, and optionally turn long pasted text into `.txt` attachments.
+- **Session actions and input helpers**: Includes **Prompt Manager & `#` quick insert** (grouped management tab, `#` autocomplete & Lexical chips, payload expansion on send, inline user-bubble pills with per-prompt preview and `#...` copy restoration), plus fork from any reply, inline message edit, Markdown export, **Open with >**, folder-drop project creation, 20 MB mention conversion, and optional `.txt` paste collapse.
 - **Multi-account switching and no-TUN proxy (off by default)**: Isolates multiple Google accounts via Windows Credential Manager, macOS Keychain, or Linux Secret Service with optional auto-switch on depletion and a Gemini-only dual-window view; routes Antigravity over HTTP or SOCKS5 with local proxy detection, connectivity checks, and Force HTTP/1.1.
 - **SSH remote and WSL2 support**: Reads remote sessions and usage telemetry in desktop SSH windows without installing anything on the server; handles Windows + WSL2 cross-system bridging, credential isolation, and relaunches.
 - **Experimental AI features (off by default)**: Provides thinking translation (built-in login-free engine or custom AI model), automatic new-chat title translation, inline `Tab` intent prediction, 4-protocol custom providers (OpenAI, OpenAI Responses, Anthropic, Gemini), and MCP external subagents powered by local Codex or custom models.
@@ -178,21 +180,29 @@ The following features from `v2.20.0-beta.x` are now included in `v2.20.0` Stabl
 
 Send this prompt to Antigravity or another local coding agent:
 
-> Please install Agy Powertools from https://github.com/WhiteBr1ck/agy-powertools . Read README_EN.md and docs/INSTALL_AGENT.md first, and run the unified installer provided by the project using local Node.js or Antigravity's bundled runtime. Keep all other plugins, account settings, and chat history intact, and do not force-close the running client. Verify the installed version afterward and remind me if a client restart is needed.
+> Please install Agy Powertools (AhYi8 fork) from https://github.com/AhYi8/agy-powertools . Read README_EN.md and docs/INSTALL_AGENT.md first, clone or download the `main` branch, and run the unified installer provided by the project using local Node.js or Antigravity's bundled runtime. Keep all other plugins, account settings, and chat history intact, and do not force-close the running client. Verify the installed version afterward and remind me if a client restart is needed.
 
 See [Agent installation guide](docs/INSTALL_AGENT.md) for details.
 
 ### Option 2: Command line
 
-Download and extract the latest ZIP from [Releases](https://github.com/WhiteBr1ck/agy-powertools/releases) (or clone this repository), then run:
+Clone the `main` branch of this repository (or extract the [main branch ZIP](https://github.com/AhYi8/agy-powertools/archive/refs/heads/main.zip) / [Releases](https://github.com/AhYi8/agy-powertools/releases)), then run inside the project directory:
 
 ```powershell
-# Windows (PowerShell)
+# 1. Clone this repository (skip if using an extracted source ZIP)
+git clone https://github.com/AhYi8/agy-powertools.git
+cd agy-powertools
+
+# 2. Windows (PowerShell) install
 powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
 ```
 
 ```sh
-# macOS / Linux / WSL2
+# 1. Clone this repository (skip if using an extracted source ZIP)
+git clone https://github.com/AhYi8/agy-powertools.git
+cd agy-powertools
+
+# 2. macOS / Linux / WSL2 install
 sh ./install.sh
 ```
 
@@ -200,7 +210,7 @@ Reinstalling keeps saved settings and does not force-close Antigravity. Restart 
 
 ### Updates and uninstall
 
-- **In-app updates**: Open **Powertools -> Settings -> About -> Check for updates** and click **Install update**. Packages are SHA-256 verified and roll back automatically if startup fails.
+- **Updating this fork (recommended)**: Run `git pull` inside your cloned directory to sync `AhYi8/agy-powertools` `main`, then re-run `install.ps1` or `install.sh`. Keep automatic update installation off in **Powertools -> Settings -> About** so upstream releases do not overwrite this fork's custom Prompt Manager UI.
 - **Uninstall**: Run `powershell -NoProfile -ExecutionPolicy Bypass -File .\uninstall.ps1` (Windows) or `sh ./uninstall.sh` (macOS / Linux / WSL2). Append `--keep-settings` to preserve preferences. Native chat history, accounts, and other plugins are untouched.
 
 ---
@@ -255,6 +265,7 @@ All options apply live across the 6 categorized tabs in **Powertools -> Settings
 | Auto-collapse MCP tool cards (Beta) | Off | Collapses finished (or default) MCP tool cards without hiding active, pending, or failed cards |
 | Full-text search in native picker | On | Searches message bodies, code blocks, and terminal commands inside native search |
 | Branching / Edit / Export / File menu | On | Session forking, inline edit, Markdown export, **Open with >**, and `ssh` paste parsing |
+| Prompt manager & `#` quick insert | On | Grouped Prompts tab, `#` autocomplete & chips, payload expansion, inline bubble pills & `#...` copy |
 | Auto-attach long pasted text | Off | Converts plain text over threshold (`1K-8K` chars) into private `.txt` attachments |
 | Office preview (Beta) | Off | Offline `.xlsx`, `.csv`, `.tsv`, and `.docx` preview with search, sheets, and outline |
 | Local HTML preview (Beta) | Off | Opens local `.html` / `.htm` files inside the built-in browser over a random loopback token |
@@ -375,6 +386,6 @@ The extensions below are maintained and published independently by community aut
 
 ## License & Links
 
-- **License**: [MIT License](LICENSE)
-- **Issues**: [GitHub Issues](https://github.com/WhiteBr1ck/agy-powertools/issues) (include your OS, Antigravity version, and plugin version)
+- **License**: [MIT License](LICENSE) (forked from [`WhiteBr1ck/agy-powertools`](https://github.com/WhiteBr1ck/agy-powertools))
+- **Issues**: [GitHub Issues](https://github.com/AhYi8/agy-powertools/issues) (include your OS, Antigravity version, and plugin version)
 - **Community**: [LINUX DO](https://linux.do/)

@@ -5,9 +5,9 @@
   <p>13 种界面语言、上下文与用量统计、多账号切换、额度估算、免 TUN 代理、多设备同步、SSH 与 WSL2 支持、第三方模型子代理</p>
   <!-- plugin-badges:start -->
   <p>
-    <a href="https://github.com/WhiteBr1ck/agy-powertools/releases"><img src="https://img.shields.io/github/v/release/WhiteBr1ck/agy-powertools?label=Release&color=2563eb" height="20" alt="Release" /></a>
-    <a href="https://github.com/WhiteBr1ck/agy-powertools/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/WhiteBr1ck/agy-powertools/ci.yml?label=CI" height="20" alt="CI" /></a>
-    <a href="LICENSE"><img src="https://img.shields.io/github/license/WhiteBr1ck/agy-powertools?label=License&color=16a34a" height="20" alt="MIT License" /></a>
+    <a href="https://github.com/AhYi8/agy-powertools/releases"><img src="https://img.shields.io/github/v/release/AhYi8/agy-powertools?label=Release&color=2563eb" height="20" alt="Release" /></a>
+    <a href="https://github.com/AhYi8/agy-powertools/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/AhYi8/agy-powertools/ci.yml?label=CI" height="20" alt="CI" /></a>
+    <a href="LICENSE"><img src="https://img.shields.io/github/license/AhYi8/agy-powertools?label=License&color=16a34a" height="20" alt="MIT License" /></a>
     <img src="https://img.shields.io/badge/Antigravity-2.33--2.39%2B-0f172a" height="20" alt="Antigravity 2.33-2.39+" />
     <img src="https://img.shields.io/badge/Node.js-%3E%3D22.13-339933" height="20" alt="Node.js >= 22.13" />
     <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20WSL2-475569" height="20" alt="Platform" />
@@ -29,6 +29,8 @@
 </p>
 
 > 通过本机调试接口挂载在 Antigravity 2.0 内部，只读解析本地会话数据库与日志文件，不修改客户端安装文件，也不打开外部网页。
+>
+> **关于本仓库**：本仓库（[`AhYi8/agy-powertools`](https://github.com/AhYi8/agy-powertools)）是基于上游项目 [`WhiteBr1ck/agy-powertools`](https://github.com/WhiteBr1ck/agy-powertools)（`v2.20.0` 稳定版）维护的定制分支。在完整保留上游稳定版功能的基础上，独立维护并强化了 **Prompt 管理** 工作流（`#Prompt名` 自动补全与 Lexical 原生徽章、用户气泡同行胶囊、点按预览单个 Prompt 原文、点击复制按钮还原 `#...` 形式及独立「Prompt 管理」页）。
 
 ---
 
@@ -115,7 +117,7 @@
 - **上下文、速度与额度指示**：输入框旁可查看上下文分类拆解、缓存复用比例与压缩次数，查看速度码表、近期吞吐与缓存命中双曲线及首字耗时，并可选显示 `5 小时 + 周限额` 同心双环指示器与外框光环。
 - **本地用量统计与多设备汇总**：左侧栏提供 `Powertools` 管理页（也可从标题栏快捷浮窗打开），汇总桌面端与 `agy` CLI 用量，支持 16 种显示币种实时汇率与中文 `万/亿` 单位；可选通过共享目录或 SSH 汇总多台设备的统计数据，不同步聊天正文。
 - **排版、检索与右侧概览**：支持紧凑排版、用户消息气泡着色、本地字体字重与自定义 CSS；扩展原生搜索以匹配历史对话正文、代码块和终端命令；右侧概览解析任务步骤、展示进度条、子智能体状态与当前额度，并在后台会话完成时显示任务栏未读计数。
-- **会话操作与输入辅助**：支持从任意历史回复分支新会话、原位编辑已发消息、导出对话为 Markdown、文件右键「打开方式 >」（支持跳转行号）、拖拽文件夹创建项目，以及大文件自动转原生文件引用、长文本粘贴转 `.txt` 附件（默认关闭）。
+- **会话操作与输入辅助**：内置**Prompt 管理与 `#` 快捷调用**（独立分组管理页、输入框 `#` 触发与 Lexical 徽章样式、发送自动展开原文、用户气泡同行胶囊预览与 `#...` 形式复制），同时支持从任意历史回复分支新会话、原位编辑已发消息、导出对话为 Markdown、文件右键「打开方式 >」（支持跳转行号）、拖拽文件夹创建项目，以及大文件自动转原生文件引用、长文本粘贴转 `.txt` 附件（默认关闭）。
 - **多账号切换与免 TUN 代理（默认关闭）**：基于 Windows 凭据管理器、macOS 钥匙串或 Linux Secret Service 本地隔离多个 Google 账号，支持耗尽自动切号与仅显示 Gemini 双槽位视图；独立代理支持 HTTP / SOCKS5、自动探测本机端口、连通性检查与强制 HTTP/1.1。
 - **SSH 远端与 WSL2 适配**：在桌面端连接 SSH 远端窗口时直接读取远端会话与用量，不需要在服务器安装插件；Windows + WSL2 环境下自动处理跨系统连接、凭据隔离与重启。
 - **实验性 AI 与子智能体（默认关闭）**：在设置页「高级功能」中提供思维过程翻译（内置免登录免费翻译或自定义 AI 模型）、新会话标题自动翻译、输入框 `Tab` 意图预测、四协议自定义供应商（OpenAI、OpenAI Responses、Anthropic、Gemini），以及将本地代码库任务委派给本机 Codex 或自定义模型的外部子智能体。
@@ -178,21 +180,29 @@ Powertools 提供 **稳定版（Stable）** 与 **测试版（Beta）** 两条�
 
 将下面这段提示发给 Antigravity 或其他可执行本地命令的 Agent：
 
-> 请帮我安装 Agy Powertools：https://github.com/WhiteBr1ck/agy-powertools 。先阅读 README 和 docs/INSTALL_AGENT.md，使用项目提供的统一安装器，优先使用已有 Node.js 或 Antigravity 自带运行环境。保留其他插件、账户设置和聊天记录，不要强制退出当前客户端。安装后核对版本并告诉我结果；需要重启时最后提醒我。
+> 请帮我安装 Agy Powertools（AhYi8 定制版）：https://github.com/AhYi8/agy-powertools 。先阅读 README 和 docs/INSTALL_AGENT.md，拉取或下载 `main` 分支后使用项目提供的统一安装器，优先使用已有 Node.js 或 Antigravity 自带运行环境。保留其他插件、账户设置和聊天记录，不要强制退出当前客户端。安装后核对版本并告诉我结果；需要重启时最后提醒我。
 
 详细步骤见 [Agent 安装指南](docs/INSTALL_AGENT.md)。
 
 ### 方式二：命令行安装
 
-从 [Releases](https://github.com/WhiteBr1ck/agy-powertools/releases) 下载最新 ZIP 解压（或克隆仓库），在项目目录运行：
+克隆本仓库 `main` 分支（或下载 [main 分支源码 ZIP](https://github.com/AhYi8/agy-powertools/archive/refs/heads/main.zip) / [Releases](https://github.com/AhYi8/agy-powertools/releases) 解压），在项目目录运行：
 
 ```powershell
-# Windows (PowerShell)
+# 1. 克隆本仓库（如已下载源码 ZIP 解压则跳过此步）
+git clone https://github.com/AhYi8/agy-powertools.git
+cd agy-powertools
+
+# 2. Windows (PowerShell) 安装
 powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
 ```
 
 ```sh
-# macOS / Linux / WSL2
+# 1. 克隆本仓库（如已下载源码 ZIP 解压则跳过此步）
+git clone https://github.com/AhYi8/agy-powertools.git
+cd agy-powertools
+
+# 2. macOS / Linux / WSL2 安装
 sh ./install.sh
 ```
 
@@ -200,7 +210,7 @@ sh ./install.sh
 
 ### 更新与卸载
 
-- **应用内更新**：前往 **Powertools -> 设置 -> 关于 -> 检查更新**，点击 **立即更新**；安装包经过 SHA-256 校验，启动异常会自动回滚旧版。
+- **本仓库定制版更新（推荐）**：进入克隆目录运行 `git pull` 拉取 `AhYi8/agy-powertools` 最新 `main` 分支，再重新执行上面的 `install.ps1` / `install.sh` 覆盖安装即可。为避免插件内置自动更新拉取上游版本覆盖本仓库的 Prompt 定制功能，建议在 **Powertools -> 设置 -> 关于** 中保持关闭自动安装更新。
 - **卸载**：运行 `powershell -NoProfile -ExecutionPolicy Bypass -File .\uninstall.ps1`（Windows）或 `sh ./uninstall.sh`（macOS / Linux / WSL2）。末尾加 `--keep-settings` 可保留个人配置。卸载不会影响原有聊天记录、账号和其他插件。
 
 ---
@@ -255,6 +265,7 @@ sh ./install.sh
 | MCP 工具卡片自动收起 (Beta) | 关闭 | 原生 MCP 工具卡片完成后（或默认）自动收起，保护运行中、等待审批与出错卡片 |
 | 原生搜索全文检索 | 开启 | 在原生搜索弹窗中同步检索对话正文、代码块与终端命令 |
 | 分支 / 编辑 / 导出 / 文件右键 | 开启 | 会话分支、原位编辑、导出 Markdown、右键「打开方式 >」与粘贴 `ssh` 命令 |
+| Prompt 管理与 `#` 快捷调用 | 开启 | 独立分组管理页、输入框 `#` 触发与微章样式、发送展开原文、用户气泡胶囊预览与 `#...` 形式复制 |
 | 粘贴长文本自动转为附件 | 关闭 | 粘贴超过阈值（`1K-8K` 字符）的纯文本时转为会话私有 `.txt` 附件 |
 | Office 文档预览 (Beta) | 关闭 | 离线预览 `.xlsx`、`.csv`、`.tsv` 与 `.docx`（搜索、分页、工作表与大纲） |
 | 内置浏览器本地 HTML 预览 (Beta) | 关闭 | 通过本地随机令牌回环地址安全预览本机 `.html` / `.htm` 文件及同目录资源 |
@@ -375,6 +386,6 @@ sh ./install.sh
 
 ## 协议与链接
 
-- **开源协议**：[MIT License](LICENSE)
-- **问题反馈**：[GitHub Issues](https://github.com/WhiteBr1ck/agy-powertools/issues)（提交时请附上操作系统、Antigravity 版本和插件版本）
+- **开源协议**：[MIT License](LICENSE)（基于 [`WhiteBr1ck/agy-powertools`](https://github.com/WhiteBr1ck/agy-powertools) 二次开发）
+- **问题反馈**：[GitHub Issues](https://github.com/AhYi8/agy-powertools/issues)（提交时请附上操作系统、Antigravity 版本和插件版本）
 - **友情链接**：[LINUX DO](https://linux.do/) - 新的理想型社区

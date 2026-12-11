@@ -5,9 +5,9 @@
   <p>13개 UI 언어, 컨텍스트 및 사용량 통계, 다중 계정 전환, 할당량 추정, 비-TUN 프록시, 멀티 기기 동기화, SSH 및 WSL2 지원, 서드파티 모델 서브에이전트</p>
   <!-- plugin-badges:start -->
   <p>
-    <a href="https://github.com/WhiteBr1ck/agy-powertools/releases"><img src="https://img.shields.io/github/v/release/WhiteBr1ck/agy-powertools?label=Release&color=2563eb" height="20" alt="Release" /></a>
-    <a href="https://github.com/WhiteBr1ck/agy-powertools/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/WhiteBr1ck/agy-powertools/ci.yml?label=CI" height="20" alt="CI" /></a>
-    <a href="../LICENSE"><img src="https://img.shields.io/github/license/WhiteBr1ck/agy-powertools?label=License&color=16a34a" height="20" alt="MIT License" /></a>
+    <a href="https://github.com/AhYi8/agy-powertools/releases"><img src="https://img.shields.io/github/v/release/AhYi8/agy-powertools?label=Release&color=2563eb" height="20" alt="Release" /></a>
+    <a href="https://github.com/AhYi8/agy-powertools/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/AhYi8/agy-powertools/ci.yml?label=CI" height="20" alt="CI" /></a>
+    <a href="../LICENSE"><img src="https://img.shields.io/github/license/AhYi8/agy-powertools?label=License&color=16a34a" height="20" alt="MIT License" /></a>
     <img src="https://img.shields.io/badge/Antigravity-2.33--2.39%2B-0f172a" height="20" alt="Antigravity 2.33-2.39+" />
     <img src="https://img.shields.io/badge/Node.js-%3E%3D22.13-339933" height="20" alt="Node.js >= 22.13" />
     <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20WSL2-475569" height="20" alt="Platform" />
@@ -29,6 +29,8 @@
 </p>
 
 > 로컬 디버깅 인터페이스를 통해 Antigravity 2.0에 연결하고, 로컬 세션 데이터베이스와 로그를 읽기 전용 모드로 읽어옵니다. 클라이언트 설치 파일을 수정하거나 외부 웹페이지를 열지 않습니다.
+>
+> **저장소 안내**: 이 저장소([`AhYi8/agy-powertools`](https://github.com/AhYi8/agy-powertools))는 원본 [`WhiteBr1ck/agy-powertools`](https://github.com/WhiteBr1ck/agy-powertools)(`v2.20.0` Stable) 기반의 커스텀 포크입니다. 원본의 안정 기능을 모두 유지하면서 확장된 **Prompt 관리** 기능(`#` 자동완성 및 칩, 말풍선 인라인 배지 미리보기 및 `#...` 형식 복사)을 제공합니다. `git clone https://github.com/AhYi8/agy-powertools.git` 또는 [main 브랜치 ZIP](https://github.com/AhYi8/agy-powertools/archive/refs/heads/main.zip)으로 아래 설치 스크립트를 실행하세요.
 
 ---
 
@@ -178,13 +180,13 @@ Powertools는 동일한 로컬 설정과 사용량 데이터를 공유하는 **�
 
 Antigravity 또는 다른 로컬 코딩 에이전트에 다음 프롬프트를 보내세요:
 
-> https://github.com/WhiteBr1ck/agy-powertools 에서 Agy Powertools를 설치해 주세요. 먼저 README_EN.md와 docs/INSTALL_AGENT.md를 읽고, 로컬 Node.js 또는 Antigravity 내장 런타임으로 프로젝트에서 제공하는 통합 설치 스크립트를 실행해 주세요. 다른 플러그인, 계정 설정, 대화 기록은 모두 유지하고 실행 중인 클라이언트를 강제 종료하지 마세요. 설치 후 버전을 확인하고 클라이언트 재시작이 필요한지 알려주세요.
+> https://github.com/AhYi8/agy-powertools 에서 Agy Powertools를 설치해 주세요. 먼저 README_EN.md와 docs/INSTALL_AGENT.md를 읽고, 로컬 Node.js 또는 Antigravity 내장 런타임으로 프로젝트에서 제공하는 통합 설치 스크립트를 실행해 주세요. 다른 플러그인, 계정 설정, 대화 기록은 모두 유지하고 실행 중인 클라이언트를 강제 종료하지 마세요. 설치 후 버전을 확인하고 클라이언트 재시작이 필요한지 알려주세요.
 
 자세한 내용은 [에이전트 설치 가이드](INSTALL_AGENT.md)를 참고하세요.
 
 ### 방법 2: 명령줄 설치
 
-[Releases](https://github.com/WhiteBr1ck/agy-powertools/releases)에서 최신 ZIP을 다운로드해 압축을 풀거나 이 저장소를 클론한 뒤 아래 명령을 실행하세요:
+[Releases](https://github.com/AhYi8/agy-powertools/releases)에서 최신 ZIP을 다운로드해 압축을 풀거나 이 저장소를 클론한 뒤 아래 명령을 실행하세요:
 
 ```powershell
 # Windows (PowerShell)
@@ -376,5 +378,5 @@ sh ./install.sh
 ## 라이선스 및 링크
 
 - **라이선스**: [MIT License](../LICENSE)
-- **이슈 보고**: [GitHub Issues](https://github.com/WhiteBr1ck/agy-powertools/issues) (OS, Antigravity 버전, 플러그인 버전을 함께 기재해 주세요)
+- **이슈 보고**: [GitHub Issues](https://github.com/AhYi8/agy-powertools/issues) (OS, Antigravity 버전, 플러그인 버전을 함께 기재해 주세요)
 - **커뮤니티**: [LINUX DO](https://linux.do/)

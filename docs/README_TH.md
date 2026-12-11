@@ -5,9 +5,9 @@
   <p>อินเทอร์เฟซ 13 ภาษา, สถิติบริบทและการใช้งาน, การสลับหลายบัญชี, การประมาณโควตา, พร็อกซีแบบไม่ใช้ TUN, การซิงค์หลายอุปกรณ์, รองรับ SSH และ WSL2, ซับเอเจนต์โมเดลบุคคลที่สาม</p>
   <!-- plugin-badges:start -->
   <p>
-    <a href="https://github.com/WhiteBr1ck/agy-powertools/releases"><img src="https://img.shields.io/github/v/release/WhiteBr1ck/agy-powertools?label=Release&color=2563eb" height="20" alt="Release" /></a>
-    <a href="https://github.com/WhiteBr1ck/agy-powertools/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/WhiteBr1ck/agy-powertools/ci.yml?label=CI" height="20" alt="CI" /></a>
-    <a href="../LICENSE"><img src="https://img.shields.io/github/license/WhiteBr1ck/agy-powertools?label=License&color=16a34a" height="20" alt="MIT License" /></a>
+    <a href="https://github.com/AhYi8/agy-powertools/releases"><img src="https://img.shields.io/github/v/release/AhYi8/agy-powertools?label=Release&color=2563eb" height="20" alt="Release" /></a>
+    <a href="https://github.com/AhYi8/agy-powertools/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/AhYi8/agy-powertools/ci.yml?label=CI" height="20" alt="CI" /></a>
+    <a href="../LICENSE"><img src="https://img.shields.io/github/license/AhYi8/agy-powertools?label=License&color=16a34a" height="20" alt="MIT License" /></a>
     <img src="https://img.shields.io/badge/Antigravity-2.33--2.39%2B-0f172a" height="20" alt="Antigravity 2.33-2.39+" />
     <img src="https://img.shields.io/badge/Node.js-%3E%3D22.13-339933" height="20" alt="Node.js >= 22.13" />
     <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20WSL2-475569" height="20" alt="Platform" />
@@ -29,6 +29,8 @@
 </p>
 
 > เชื่อมต่อกับ Antigravity 2.0 ผ่านอินเทอร์เฟซดีบักในเครื่อง และอ่านฐานข้อมูลเซสชันรวมถึงไฟล์บันทึกในโหมดอ่านอย่างเดียว ไม่แก้ไขไฟล์ติดตั้งของไคลเอนต์และไม่เปิดหน้าเว็บภายนอก
+>
+> **เกี่ยวกับ Fork นี้**: คลังโค้ดนี้ ([`AhYi8/agy-powertools`](https://github.com/AhYi8/agy-powertools)) เป็น Fork ที่ปรับแต่งต่อยอดจาก [`WhiteBr1ck/agy-powertools`](https://github.com/WhiteBr1ck/agy-powertools) (`v2.20.0` Stable) โดยคงฟีเจอร์เสถียรทั้งหมดไว้และเพิ่มระบบ **จัดการพรอมต์** แบบสมบูรณ์ (แทรกด่วนด้วย `#`, ป้าย Lexical, พรีวิวเฉพาะพรอมต์ในบอลลูน และคัดลอกกลับเป็นรูปแบบ `#...`) สามารถใช้ `git clone https://github.com/AhYi8/agy-powertools.git` หรือดาวน์โหลด [ZIP สาขา main](https://github.com/AhYi8/agy-powertools/archive/refs/heads/main.zip) แล้วรันตัวติดตั้งด้านล่าง
 
 ---
 
@@ -178,13 +180,13 @@ Powertools มีช่องทางการเผยแพร่สองช
 
 ส่งพรอมป์ต์นี้ให้ Antigravity หรือเอเจนต์เขียนโค้ดในเครื่องตัวอื่น:
 
-> ช่วยติดตั้ง Agy Powertools จาก https://github.com/WhiteBr1ck/agy-powertools ให้หน่อย อ่าน README_EN.md และ docs/INSTALL_AGENT.md ก่อน จากนั้นใช้ตัวติดตั้งรวมที่โปรเจกต์เตรียมไว้โดยใช้ Node.js ในเครื่องหรือรันไทม์ที่มากับ Antigravity เก็บปลั๊กอินอื่น การตั้งค่าบัญชี และประวัติแชตไว้ทั้งหมด และอย่าบังคับปิดไคลเอนต์ที่กำลังเปิดอยู่ หลังติดตั้งเสร็จช่วยตรวจสอบเวอร์ชันและแจ้งเตือนหากต้องรีสตาร์ทไคลเอนต์
+> ช่วยติดตั้ง Agy Powertools จาก https://github.com/AhYi8/agy-powertools ให้หน่อย อ่าน README_EN.md และ docs/INSTALL_AGENT.md ก่อน จากนั้นใช้ตัวติดตั้งรวมที่โปรเจกต์เตรียมไว้โดยใช้ Node.js ในเครื่องหรือรันไทม์ที่มากับ Antigravity เก็บปลั๊กอินอื่น การตั้งค่าบัญชี และประวัติแชตไว้ทั้งหมด และอย่าบังคับปิดไคลเอนต์ที่กำลังเปิดอยู่ หลังติดตั้งเสร็จช่วยตรวจสอบเวอร์ชันและแจ้งเตือนหากต้องรีสตาร์ทไคลเอนต์
 
 ดูรายละเอียดเพิ่มเติมที่ [คู่มือการติดตั้งสำหรับเอเจนต์](INSTALL_AGENT.md)
 
 ### วิธีที่ 2: ติดตั้งผ่านบรรทัดคำสั่ง
 
-ดาวน์โหลดและแตกไฟล์ ZIP ล่าสุดจาก [Releases](https://github.com/WhiteBr1ck/agy-powertools/releases) (หรือโคลนรีโพซิทอรีนี้) จากนั้นรันคำสั่งในโฟลเดอร์โปรเจกต์:
+ดาวน์โหลดและแตกไฟล์ ZIP ล่าสุดจาก [Releases](https://github.com/AhYi8/agy-powertools/releases) (หรือโคลนรีโพซิทอรีนี้) จากนั้นรันคำสั่งในโฟลเดอร์โปรเจกต์:
 
 ```powershell
 # Windows (PowerShell)
@@ -376,5 +378,5 @@ sh ./install.sh
 ## สัญญาอนุญาตและลิงก์
 
 - **สัญญาอนุญาต**: [MIT License](../LICENSE)
-- **แจ้งปัญหา**: [GitHub Issues](https://github.com/WhiteBr1ck/agy-powertools/issues) (โปรดระบุระบบปฏิบัติการ เวอร์ชัน Antigravity และเวอร์ชันปลั๊กอิน)
+- **แจ้งปัญหา**: [GitHub Issues](https://github.com/AhYi8/agy-powertools/issues) (โปรดระบุระบบปฏิบัติการ เวอร์ชัน Antigravity และเวอร์ชันปลั๊กอิน)
 - **ชุมชน**: [LINUX DO](https://linux.do/)

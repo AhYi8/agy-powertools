@@ -5,9 +5,9 @@
   <p>13 langues d'interface, statistiques de contexte et d'utilisation, changement multi-compte, estimation de quota, proxy sans TUN, synchronisation multi-appareils, prise en charge SSH et WSL2, sous-agents sur modèles tiers</p>
   <!-- plugin-badges:start -->
   <p>
-    <a href="https://github.com/WhiteBr1ck/agy-powertools/releases"><img src="https://img.shields.io/github/v/release/WhiteBr1ck/agy-powertools?label=Release&color=2563eb" height="20" alt="Release" /></a>
-    <a href="https://github.com/WhiteBr1ck/agy-powertools/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/WhiteBr1ck/agy-powertools/ci.yml?label=CI" height="20" alt="CI" /></a>
-    <a href="../LICENSE"><img src="https://img.shields.io/github/license/WhiteBr1ck/agy-powertools?label=License&color=16a34a" height="20" alt="Licence MIT" /></a>
+    <a href="https://github.com/AhYi8/agy-powertools/releases"><img src="https://img.shields.io/github/v/release/AhYi8/agy-powertools?label=Release&color=2563eb" height="20" alt="Release" /></a>
+    <a href="https://github.com/AhYi8/agy-powertools/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/AhYi8/agy-powertools/ci.yml?label=CI" height="20" alt="CI" /></a>
+    <a href="../LICENSE"><img src="https://img.shields.io/github/license/AhYi8/agy-powertools?label=License&color=16a34a" height="20" alt="Licence MIT" /></a>
     <img src="https://img.shields.io/badge/Antigravity-2.33--2.39%2B-0f172a" height="20" alt="Antigravity 2.33-2.39+" />
     <img src="https://img.shields.io/badge/Node.js-%3E%3D22.13-339933" height="20" alt="Node.js >= 22.13" />
     <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20WSL2-475569" height="20" alt="Plateforme" />
@@ -29,6 +29,8 @@
 </p>
 
 > Se raccorde à Antigravity 2.0 via l'interface locale de débogage et lit les bases de données de session et journaux locaux en lecture seule. Il ne modifie pas les fichiers d'installation du client et n'ouvre aucune page web externe.
+>
+> **À propos de ce fork** : ce dépôt ([`AhYi8/agy-powertools`](https://github.com/AhYi8/agy-powertools)) est un fork personnalisé basé sur [`WhiteBr1ck/agy-powertools`](https://github.com/WhiteBr1ck/agy-powertools) (`v2.20.0` Stable). Il conserve toutes les fonctionnalités stables amont et ajoute un gestionnaire de prompts amélioré (autocomplétion `#`, badges Lexical, bulles en ligne avec aperçu individuel et copie `#...`). Clonez `https://github.com/AhYi8/agy-powertools.git` ou téléchargez l’[archive main](https://github.com/AhYi8/agy-powertools/archive/refs/heads/main.zip) puis lancez les scripts d’installation ci-dessous.
 
 ---
 
@@ -178,13 +180,13 @@ Les fonctionnalités suivantes issues de `v2.20.0-beta.x` sont désormais intég
 
 Envoyez ce prompt à Antigravity ou à un autre agent de code local :
 
-> Veuillez installer Agy Powertools depuis https://github.com/WhiteBr1ck/agy-powertools . Lisez d'abord README_EN.md et docs/INSTALL_AGENT.md, puis exécutez l'installeur unifié fourni par le projet avec Node.js local ou le runtime fourni avec Antigravity. Conservez intacts tous les autres plugins, paramètres de compte et historiques de conversation, et ne fermez pas de force le client en cours d'exécution. Vérifiez ensuite la version installée et rappelez-moi si un redémarrage du client est nécessaire.
+> Veuillez installer Agy Powertools depuis https://github.com/AhYi8/agy-powertools . Lisez d'abord README_EN.md et docs/INSTALL_AGENT.md, puis exécutez l'installeur unifié fourni par le projet avec Node.js local ou le runtime fourni avec Antigravity. Conservez intacts tous les autres plugins, paramètres de compte et historiques de conversation, et ne fermez pas de force le client en cours d'exécution. Vérifiez ensuite la version installée et rappelez-moi si un redémarrage du client est nécessaire.
 
 Voir le [Guide d'installation par agent](INSTALL_AGENT.md) pour les détails.
 
 ### Option 2 : Ligne de commande
 
-Téléchargez et décompressez la dernière archive ZIP depuis [Releases](https://github.com/WhiteBr1ck/agy-powertools/releases) (ou clonez ce dépôt), puis exécutez :
+Téléchargez et décompressez la dernière archive ZIP depuis [Releases](https://github.com/AhYi8/agy-powertools/releases) (ou clonez ce dépôt), puis exécutez :
 
 ```powershell
 # Windows (PowerShell)
@@ -376,5 +378,5 @@ Les extensions ci-dessous sont maintenues et publiées indépendamment par des a
 ## Licence et liens
 
 - **Licence** : [Licence MIT](../LICENSE)
-- **Problèmes** : [GitHub Issues](https://github.com/WhiteBr1ck/agy-powertools/issues) (indiquez votre système d'exploitation, la version d'Antigravity et la version du plugin)
+- **Problèmes** : [GitHub Issues](https://github.com/AhYi8/agy-powertools/issues) (indiquez votre système d'exploitation, la version d'Antigravity et la version du plugin)
 - **Communauté** : [LINUX DO](https://linux.do/)
